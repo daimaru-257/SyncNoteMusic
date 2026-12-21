@@ -47,6 +47,7 @@ async function doTest(){
  playlists=[{name:'모음',ids:['demo3','demo1']}];showPage(0);
  check(listing.length===2&&listing[0].id==='demo3','Ordered playlist');playlists=[];showPage('albums');
  changeQueue(demos,demos[0]);openQueue();check($('queueRows').children.length===6,'Queue');$('queueDialog').close();
+ await verifySearch27();
  await check26();
  await checkStudio();
  await checkMaker();
@@ -65,6 +66,7 @@ async function doTest(){
  seek(1140);await wait(150);check(at===1&&$('current').textContent==='우리의 여름이 저물어','Seek & lyrics');
  await new Promise(res=>{probeReady=res;send('refresh')});
  check(localSongs.length===1&&!!nowTrack.revision,'Refresh index and lyrics revision');
+ await verifyDevices27();
  openLine(2);$('more').click();$('update').click();check(timing(2)===2600,'Single line edit');
  switchTo('edit');$('later').click();check(timing(1)===1100,'Adjust');
  $('save').click();

@@ -16,7 +16,7 @@ internal class TagIndex {
  public bool embedded;
 }
 internal class Song {
- public string id,title,album,artist,folder,folderName,filename,format,lyric;
+ public string portable,id,title,album,artist,folder,folderName,filename,format,lyric;
  public long date;
  public string albumArtist,revision;
  public bool embedded,customCover;
@@ -120,6 +120,7 @@ internal class Song {
     path=file;id=Key(file);folder=Path.GetDirectoryName(file);folderName=new DirectoryInfo(folder).Name;filename=Path.GetFileName(file);
     title=Path.GetFileNameWithoutExtension(path);format=Path.GetExtension(path).Substring(1).ToLowerInvariant();album=folderName;artist="알 수 없는 아티스트";
     var info=new FileInfo(file);
+    portable=PlayerWindow.PortableKey(filename,info.Length);
     string stamp=info.LastWriteTimeUtc.Ticks+"-"+info.Length;
     TagIndex old;
     cache.TryGetValue(id,out old);

@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("SyncNote Music")]
 [assembly: AssemblyProduct("SyncNote Music")]
 [assembly: AssemblyDescription("로컬 음악 플레이어와 싱크 가사 편집기")]
-[assembly: AssemblyVersion("2.6.0.0")]
-[assembly: AssemblyFileVersion("2.6.0.0")]
+[assembly: AssemblyVersion("2.7.0.0")]
+[assembly: AssemblyFileVersion("2.7.0.0")]
 
 internal static class Program {
     internal static bool Testing;
@@ -60,6 +60,10 @@ internal static class Program {
     }
     [STAThread]
     static int Main(string[] args){
+        if(args.Length==1&&args[0]=="--check-lrclib"){
+            try{return PlayerWindow.CheckSearch27();}
+            catch(Exception ex){Console.Error.WriteLine(ex.GetBaseException().Message);return 1;}
+        }
         bool verify=args.Length==1&&args[0]=="--verify";
         Testing=verify||(args.Length==1&&args[0]=="--self-test");
         try{
@@ -201,6 +205,7 @@ internal sealed partial class PlayerWindow:Form{
             Message testKey=Message.Create(Handle,0x0312,(IntPtr)6402,IntPtr.Zero);
             WndProc(ref testKey);return;
         }
+        if(msg!=null&&msg.StartsWith("link27:",StringComparison.Ordinal)){CallBridge27(msg.Substring(7));return;}
         if(Commands(msg,e))return;
         if(Program.Testing&&msg.StartsWith("snap:")){Snapshot(msg.Substring(5));return;}
         if(Program.Testing&&msg=="probe"){Probe();return;}

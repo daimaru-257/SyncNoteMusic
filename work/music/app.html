@@ -51,7 +51,7 @@
  <button class="cover bigArt" data-go="now" title="재생 화면 열기"></button>
  <div class="info"><div><strong class="songName"></strong><span class="artistName"></span></div><button data-heart data-icon="heart" title="좋아요"></button><button data-add data-icon="more" title="플레이리스트에 추가"></button></div>
  <div class="verse miniVerse"></div>
- <div class="miniEdit"><button data-go="edit" data-icon="pen">싱크 편집</button></div>
+ <div class="miniEdit"><button id="onlineMini" title="온라인 가사 검색 (Ctrl+L)" data-icon="search">가사 검색</button><button data-go="edit" data-icon="pen">싱크 편집</button></div>
 </div>
 </div>
 <div id="wide">
@@ -90,6 +90,7 @@
 <dialog id="prefs" class="popup">
  <form method="dialog"><h2>설정<button class="close bare" data-icon="close" title="닫기"></button></h2></form>
  <p>보관함 테마</p><div class="choice"><button data-theme="light">라이트</button><button data-theme="dark">다크</button><button data-theme="auto">앨범 색상</button></div>
+ <div class="linkActions"><button id="findFromPrefs" data-icon="search">온라인 가사 검색</button><button id="devicesOpen" data-icon="folder">기기 연동</button></div>
  <button id="eqFromPrefs" data-icon="tuner">이퀄라이저 · 음향 · 미디어 키</button><button id="soundPrefs" data-icon="sliders">재생 · 가사 · 취침 타이머</button>
  <p>음악 폴더와 파일</p><div id="sources"></div>
  <p>등록한 폴더는 실행할 때 하위 폴더까지 다시 읽습니다. 보관함에서 제외해도 원본 파일은 유지됩니다.</p>
@@ -169,4 +170,50 @@
  <p id="audioNote"></p>
  <label>다른 앱 사용 중에도 미디어 키 받기<input id="hot26" type="checkbox"></label>
  <p id="keysNote"></p>
+</dialog>
+<dialog id="online27" class="popup extraPanel">
+ <form method="dialog"><h2>온라인 가사 검색<button class="close bare" data-icon="close" title="닫기"></button></h2></form>
+ <form id="searchForm27">
+  <label>곡 제목<input id="title27" required maxlength="180" autocomplete="off"></label>
+  <label>아티스트<input id="artist27" placeholder="선택 사항" maxlength="180" autocomplete="off"></label>
+  <button class="primary" id="go27" data-icon="search">검색</button>
+ </form>
+ <p id="privacy27">검색을 누르면 입력한 제목과 아티스트만 LRCLIB에 보냅니다. 음원과 로컬 가사는 전송하지 않습니다.</p>
+ <div class="split26"><strong id="found27" role="status"></strong><label class="option27"><input id="timed27" type="checkbox">싱크 가사만</label></div>
+ <div id="choices27"></div>
+ <div id="previewPane27" hidden>
+  <div class="split26"><strong id="previewTitle27"></strong><small id="previewType27"></small></div>
+  <pre id="verse27" tabindex="0"></pre>
+  <div class="linkActions"><button id="try27" data-icon="play">맞춰 듣기</button><button id="apply27" class="primary"></button></div>
+ </div>
+ <p id="findNote27">선택한 가사는 미리 볼 수 있습니다. LRC 저장 전에는 파일이 바뀌지 않습니다.</p>
+</dialog>
+<dialog id="devices27" class="popup extraPanel">
+ <form method="dialog"><h2>기기 연동<button class="close bare" data-icon="close" title="닫기"></button></h2></form>
+ <div class="split26"><strong id="localCode27">이 PC</strong><button id="unlink27">연결 해제</button></div>
+ <div class="line26"><span id="folder27"></span><button id="pick27" data-icon="folder">폴더 선택</button></div>
+ <p>두 PC에서 같은 공유 폴더나 동기화 폴더를 선택하세요. 음원은 각 PC에 따로 등록해 주세요.</p>
+ <div id="exchange27" hidden>
+  <div class="tabs26"><button id="pushTab27">이 PC에서 보내기</button><button id="pullTab27">다른 PC에서 받기</button></div>
+  <div id="pullTop27" hidden>
+   <div class="line26"><select id="peers27" aria-label="가져올 기기"></select><button id="refresh27" data-icon="reset">새로 고침</button></div>
+   <strong id="matched27"></strong>
+  </div>
+  <div id="categories27">
+   <label><input id="position27" type="checkbox" checked>재생 위치와 대기열<span></span></label>
+   <label><input id="likes27" type="checkbox" checked>좋아요<span></span></label>
+   <label><input id="lists27" type="checkbox" checked>플레이리스트<span></span></label>
+   <label><input id="offsets27" type="checkbox" checked>곡별 싱크 보정값<span></span></label>
+  </div>
+  <div id="outOptions27">
+   <label class="option27"><input id="automatic27" type="checkbox">재생 중 30초마다 자동 보내기</label>
+   <p>목록 이름과 곡 식별자 등 선택한 정보가 JSON 파일로 저장됩니다. 음원, 가사 본문, 원본 경로는 제외합니다. 신뢰하는 폴더만 선택하세요.</p>
+  </div>
+  <div id="inOptions27" hidden>
+   <label class="option27"><input id="overwrite27" type="checkbox">이 PC의 기존 싱크 보정값도 바꾸기</label>
+   <p>좋아요는 합치고, 내용이 다른 동명 목록은 별도로 만듭니다. 일치하지 않거나 중복된 음원은 건너뜁니다. 이어받은 곡은 일시 정지 상태로 엽니다.</p>
+  </div>
+  <button id="transfer27" class="primary">선택 항목 보내기</button>
+ </div>
+ <p id="syncStatus27" role="status"></p>
 </dialog>

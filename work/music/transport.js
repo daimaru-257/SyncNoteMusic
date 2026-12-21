@@ -26,7 +26,7 @@ function applyTrack(pack){
  highlight();
 }
 function canAdvance(){
- return mode!=='edit'&&abA===null&&!dirty&&loop<0&&!$('single').open&&!$('editor').open;
+ return !$('online27').open&&!$('devices27').open&&mode!=='edit'&&abA===null&&!dirty&&loop<0&&!$('single').open&&!$('editor').open;
 }
 function nextSlot(){
  if(!deck.length||repeatMode===2)return -1;

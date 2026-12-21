@@ -1,0 +1,64 @@
+.linkActions{display:flex;gap:9px;margin-top:10px}
+.linkActions button{flex:1;font-size:13px;padding:5px 9px}
+#desk #mini .miniEdit{gap:7px}
+#desk #mini .miniEdit button{padding-inline:12px}
+#desk #mini .miniEdit .icon{height:16px;width:16px}
+#online27,#devices27{width:min(94%,610px);color:#faf9ff}
+#online27 :is(#found27,#previewTitle27),#devices27 #matched27{font-size:14px}
+#searchForm27{display:grid;grid-template-columns:1.15fr 1fr auto;align-items:end;gap:10px}
+#searchForm27 label{margin:0;display:grid;justify-content:stretch;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;font-size:12px;color:#cccadd}
+#searchForm27 input{width:100%}
+#searchForm27 #go27{min-height:36px}
+#online27 p,#devices27 p{margin-block:8px;line-height:1.45}
+#online27 .split26{padding-top:9px;margin-top:8px}
+.extraPanel label.option27{justify-content:start;margin-block:4px;font-size:13px;white-space:nowrap;gap:7px}
+#choices27{max-height:clamp(118px,23vh,224px);overflow:auto;scrollbar-width:thin;margin-top:6px}
+#online27 .hit27{display:flex;align-items:center;width:100%;gap:12px;padding:5px 12px;border:1px solid transparent;background:none;text-align:left}
+#online27 .hit27:hover{background:#ffffff0a}
+#online27 .hit27[aria-pressed=true]{background:#9579ff21;border-color:#b99fff70}
+.hit27 div{flex:1;min-width:0}
+.hit27 div>*,#previewTitle27,#categories27 span,#folder27{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hit27 div small{margin-top:3px}
+.hit27>span{color:#ccc6dc;background:#ffffff0a;font-size:11px;border-radius:7px;padding:4px 7px}
+.hit27>span.isTimed{color:#8ef6db;background:#71fcdb13}
+#online27 #previewType27{white-space:nowrap}
+#verse27{margin:8px 0;background:#12121a;border-radius:12px;position:relative;padding:9px 14px;max-height:clamp(90px,18vh,172px);overflow:auto;scrollbar-width:thin;white-space:pre-wrap;overflow-wrap:anywhere;color:#dad9e9;font:inherit;line-height:1.8}
+.previewLine{display:flex;gap:14px}
+.previewLine time{font-size:12px;color:#a59abb;min-width:37px;font-variant-numeric:tabular-nums}
+#verse27 .previewActive,#verse27 .previewActive time{color:#90efd4}
+#devices27 #folder27{flex:1;color:#cbc8dc;background:#15151e;padding:10px 13px;border-radius:9px;font-size:13px;direction:rtl;text-align:left;unicode-bidi:plaintext}
+#categories27{padding:6px 13px;background:#ffffff07;border:1px solid #ffffff0d;border-radius:14px;margin:13px 0}
+#categories27 label{display:flex;justify-content:start;gap:11px;margin:0;min-height:36px;white-space:nowrap;font-size:13px}
+#categories27 label+label{border-top:1px solid #ffffff0c}
+#categories27 label:has(:disabled){opacity:.54}
+#categories27 span{margin-left:auto;color:#cdbbff;font-size:12px}
+#devices27 .tabs26{margin-top:15px}
+#devices27 #transfer27{width:100%;min-height:38px;margin-top:6px}
+#devices27 #syncStatus27{color:#b0e8e2;font-size:13px;min-height:18px}
+#online27 :disabled,#devices27 :disabled{opacity:.5}
+@media(max-width:560px){
+ #searchForm27{grid-template-columns:1fr 1fr;gap:6px}
+ #searchForm27 #go27{grid-column:1/-1}
+ #online27 .hit27{gap:5px;padding-inline:6px}
+ .linkActions button,#devices27 .tabs26 button{font-size:12px;padding-inline:6px}
+ .linkActions button .icon{display:none}
+ #categories27{padding-inline:8px}
+}
+@media(max-width:860px){#searchEditor27{padding-inline:4px}}
+@media(max-width:560px){#searchEditor27{display:none}}
+#devices27{padding-block:16px}
+#devices27 h2{margin:0}
+#devices27 .split26{border-top:none;padding-top:0;margin-top:4px}
+#devices27 .line26{margin:7px 0}
+#devices27 #categories27{margin:10px 0;padding-block:3px}
+#devices27 #categories27 label{min-height:33px}
+#devices27 .tabs26{margin-top:10px}
+#devices27 #syncStatus27{margin-bottom:0}
+#devices27 #folder27{direction:ltr;white-space:nowrap}
+#devices27 #exchange27 #transfer27{margin-top:2px}
+#devices27 :is(#pullTop27,#outOptions27,#inOptions27) p{line-height:1.35;margin-block:5px}
+#online27 #choices27{max-height:clamp(116px,24vh,215px)}
+#online27 h2{margin-bottom:10px}
+#online27 #findNote27{margin-bottom:0}
+@media(max-height:650px){#devices27{padding:12px 16px}#devices27 #categories27 label{min-height:29px}#devices27 .tabs26{margin-top:6px}#devices27 #categories27{margin-block:7px}}
+

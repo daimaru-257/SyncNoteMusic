@@ -49,7 +49,7 @@ function stats(t){return historyById[t.id]||{ms:0,plays:0,last:0}}
 function flushHistory(){if(historyTimer){clearTimeout(historyTimer);historyTimer=0;storePref('listens',historyById);storePref('daily26',daily26)}}
 function listeningTick(finalSample=false){
  const when=performance.now(),pos=audio.currentTime,elapsed=when-sampleWhen;
- if(nowTrack&&sampleTrack===nowTrack.id&&duration&&(finalSample||!audio.paused)&&!audio.seeking&&mode!=='edit'&&loop<0&&abA===null&&!beat&&!$('syncMaker').open&&sampleWhen>0&&elapsed>0){
+ if(nowTrack&&sampleTrack===nowTrack.id&&duration&&(finalSample||!audio.paused)&&!audio.seeking&&mode!=='edit'&&loop<0&&abA===null&&!listen27&&!beat&&!$('syncMaker').open&&sampleWhen>0&&elapsed>0){
   const moved=(pos-samplePos)*1000/audio.playbackRate;
   if(moved>0&&Math.abs(moved-elapsed)<Math.max(160,elapsed*.15)){
    const n=historyById[nowTrack.id]??=stats(nowTrack);
