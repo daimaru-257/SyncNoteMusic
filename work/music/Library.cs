@@ -9,9 +9,18 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using System.Web.Script.Serialization;
 
+internal class TagIndex {
+ public string title,artist,album,albumArtist,stamp;
+ public int number,artSize;
+ public long artPos,added;
+ public bool embedded;
+}
 internal class Song {
  public string id,title,album,artist,folder,folderName,filename,format,lyric;
  public long date;
+ public string albumArtist,revision;
+ public bool embedded,customCover;
+ [ScriptIgnore] public TagIndex tags;
  public int number;
  public bool cover;
  [ScriptIgnore] public string path,art,sub;
@@ -24,6 +33,7 @@ internal class Song {
     switch(key.ToUpperInvariant()){
       case "TITLE":case "TIT2":case "©NAM":title=value;break;
       case "ARTIST":case "TPE1":case "©ART":artist=value;break;
+      case "ALBUMARTIST":case "ALBUM ARTIST":case "TPE2":case "AART":albumArtist=value;break;
       case "ALBUM":case "TALB":case "©ALB":album=value;break;
       case "TRACKNUMBER":case "TRCK":int.TryParse(value.Split('/')[0],out number);break;
     }
@@ -49,6 +59,7 @@ internal class Song {
     while(s.Position+10<=end){
         string tag=Code(b);int n=Big(b,4,v==4);b.ReadUInt16();
         long next=s.Position+n;if(n<1||next>end)break;
+        if(tag=="SYLT"||tag=="USLT")embedded=true;
         if(tag=="APIC"&&n>8&&n<16000000){
             int enc=b.ReadByte();
             while(s.Position<next&&b.ReadByte()!=0){}
@@ -56,7 +67,7 @@ internal class Song {
             if(enc==1||enc==2){while(s.Position+1<next&&b.ReadUInt16()!=0){}}
             else while(s.Position<next&&b.ReadByte()!=0){}
             if(type==3||!cover)SetCover(s.Position,next-s.Position);
-        }else if((tag=="TIT2"||tag=="TPE1"||tag=="TALB"||tag=="TRCK")&&n<64000){
+        }else if((tag=="TIT2"||tag=="TPE1"||tag=="TPE2"||tag=="TALB"||tag=="TRCK")&&n<64000){
             int enc=b.ReadByte();Text(tag,Decode(b.ReadBytes(n-1),enc));
         }
         s.Position=next;
@@ -104,15 +115,31 @@ internal class Song {
     }
  }
  public static string Key(string file){return Convert.ToBase64String(Encoding.UTF8.GetBytes(file.ToUpperInvariant())).TrimEnd('=').Replace('+','-').Replace('/','_');}
- public Song(string file,Dictionary<string,string> bindings){
+ public Song(string file,Sources sources,Dictionary<string,TagIndex> cache){
+    var bindings=sources.bindings;
     path=file;id=Key(file);folder=Path.GetDirectoryName(file);folderName=new DirectoryInfo(folder).Name;filename=Path.GetFileName(file);
     title=Path.GetFileNameWithoutExtension(path);format=Path.GetExtension(path).Substring(1).ToLowerInvariant();album=folderName;artist="알 수 없는 아티스트";
-    date=new DateTimeOffset(File.GetLastWriteTimeUtc(path)).ToUnixTimeMilliseconds();
+    var info=new FileInfo(file);
+    string stamp=info.LastWriteTimeUtc.Ticks+"-"+info.Length;
+    TagIndex old;
+    cache.TryGetValue(id,out old);
+    date=old!=null&&old.added>0?old.added:DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    if(old!=null&&old.stamp==stamp){
+        title=old.title;artist=old.artist;album=old.album;albumArtist=old.albumArtist;number=old.number;embedded=old.embedded;
+        if(old.artPos>=0&&old.artSize>0&&old.artPos<=info.Length-old.artSize)SetCover(old.artPos,old.artSize);
+    }else{
     try{
         using(var b=new BinaryReader(Open(path))){
             if(format=="mp3")Mp3(b);else if(format=="flac")Flac(b);else if(format=="m4a"||format=="mp4")Atoms(b,b.BaseStream.Length,0,"");
         }
     }catch(Exception){}
+    }
+    if(String.IsNullOrWhiteSpace(albumArtist))albumArtist=artist;
+    tags=new TagIndex{title=title,artist=artist,album=album,albumArtist=albumArtist,number=number,artSize=artSize,artPos=artPos,added=date,stamp=stamp,embedded=embedded};
+    string chosen;
+    if(sources.covers.TryGetValue(id,out chosen)&&File.Exists(chosen)){
+        art=chosen;cover=customCover=true;artSize=0;artPos=0;
+    }
     if(!cover)foreach(string a in new[]{"cover.jpg","folder.jpg","cover.png","folder.png","front.jpg","cover.webp"}){
         string p=Path.Combine(folder,a);if(File.Exists(p)){art=p;cover=true;break;}
     }
@@ -120,6 +147,7 @@ internal class Song {
     if(bindings.TryGetValue(id,out custom)&&File.Exists(custom))sub=custom;
     else foreach(string ext in new[]{".lrc",".srt",".vtt"}){string p=Path.ChangeExtension(file,ext);if(File.Exists(p)){sub=p;break;}}
     lyric=Path.GetFileName(sub);
+    revision=stamp+"-"+(sub==null?"":File.GetLastWriteTimeUtc(sub).Ticks+"-"+lyric);
  }
  public static FileStream Open(string path){return new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);}
  public byte[] Image(){
@@ -133,6 +161,7 @@ internal class Song {
 internal class Sources{
  public List<string> roots=new List<string>();
  public List<string> files=new List<string>();
+ public Dictionary<string,string> covers=new Dictionary<string,string>();
  public Dictionary<string,string> bindings=new Dictionary<string,string>();
 }
 internal sealed partial class PlayerWindow{
@@ -171,8 +200,22 @@ internal sealed partial class PlayerWindow{
       var snapshot=json.Deserialize<Sources>(json.Serialize(library));
       var next=await Task.Run(delegate{
           var map=new Dictionary<string,Song>();
+          var cache=new Dictionary<string,TagIndex>();
+          var codec=new JavaScriptSerializer{MaxJsonLength=Int32.MaxValue};
+          string index=Path.Combine(Program.Home,"tags-v1.json");
+          try{if(File.Exists(index))cache=codec.Deserialize<Dictionary<string,TagIndex>>(File.ReadAllText(index))??cache;}catch{}
+          int hits=0;
           foreach(string file in snapshot.files.Concat(snapshot.roots.SelectMany(Under)).Distinct(StringComparer.OrdinalIgnoreCase)){
-              try{if(File.Exists(file)){Song item=new Song(file,snapshot.bindings);map[item.id]=item;}}catch{}
+              try{if(File.Exists(file)){Song item=new Song(file,snapshot,cache);map[item.id]=item;
+                  TagIndex old;if(cache.TryGetValue(item.id,out old)&&old!=null&&old.stamp==item.tags.stamp)hits++;}}catch{}
+          }
+          if(Program.Testing)Console.WriteLine("Index hits: "+hits+"/"+map.Count);
+          if(hits!=map.Count||cache.Count!=map.Count){
+             try{
+               var temp=index+Guid.NewGuid().ToString("N")+".tmp";
+               File.WriteAllText(temp,codec.Serialize(map.ToDictionary(pair=>pair.Key,pair=>pair.Value.tags)),new UTF8Encoding(false));
+               if(File.Exists(index))File.Replace(temp,index,null);else File.Move(temp,index);
+             }catch{}
           }
           return map;
       });
@@ -237,6 +280,19 @@ internal sealed partial class PlayerWindow{
     if(msg=="drop"){
         try{AddPaths(e.AdditionalObjects.OfType<CoreWebView2File>().Select(x=>x.Path).ToArray());}catch{Notify("파일 또는 폴더 추가 버튼을 이용하세요.");}
         return true;
+    }
+    if(msg.StartsWith("cover:")||msg.StartsWith("uncover:")){
+        if(scanning)return true;
+        var ids=msg.Substring(msg.IndexOf(':')+1).Split(',').Where(k=>catalog.ContainsKey(k)).ToArray();
+        if(ids.Length==0)return true;
+        if(msg.StartsWith("cover:")){
+          using(var picker=new OpenFileDialog{Title="보관함 표지 선택",Filter="표지 이미지|*.jpg;*.jpeg;*.png;*.webp",RestoreDirectory=true}){
+            if(picker.ShowDialog(this)!=DialogResult.OK)return true;
+            if(new FileInfo(picker.FileName).Length>16000000){Notify("16MB 이하 이미지를 선택해 주세요.");return true;}
+            foreach(var id in ids)library.covers[id]=picker.FileName;
+          }
+        }else foreach(var id in ids)library.covers.Remove(id);
+        WriteDb();Scan("art");return true;
     }
     if(msg=="refresh"){Scan("refresh");return true;}
     if(msg.StartsWith("remove:")){

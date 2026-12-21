@@ -11,6 +11,7 @@
  <button data-icon="person" data-page="artists">아티스트</button>
  <button data-icon="folder" data-page="folders">폴더</button>
  <button data-icon="heart" data-page="favs">좋아요</button>
+ <button data-icon="spark" data-page="smart">스마트 목록</button>
  </div>
  <h4 class="line">플레이리스트<button data-icon="plus" id="makeList" title="플레이리스트 만들기"></button></h4>
  <div id="userLists"></div>
@@ -32,6 +33,11 @@
  <select id="order" aria-label="정렬"><option value="latest">최근 추가순</option><option value="abc">이름순</option><option value="artist">아티스트순</option><option value="number">트랙순</option><option value="manual">추가한 순서</option></select>
  <button data-icon="grid" id="gridView" title="격자로 보기"></button><button data-icon="menu" id="listView" title="목록으로 보기"></button>
  </div></div>
+ <div id="smartPanel" hidden>
+ <div id="summary"></div>
+ <select id="smartSelect" aria-label="스마트 목록 선택"></select><div id="filters"></div>
+ <div id="smartHint"></div>
+ </div>
  <div id="shelf"></div>
 </div>
 <div id="mini">
@@ -47,7 +53,7 @@
  <div class="wideTop">
  <div class="wordmark"><i class="logo"></i>SyncNote</div>
  <div class="segments"><button data-go="library">보관함</button><button class="selected" data-go="now">지금 재생 중</button></div>
- <div class="rightActions"><button id="quickSave" data-icon="save" title="LRC 저장"></button><button data-go="edit" data-icon="pen">싱크 편집</button><button data-icon="expand" id="full" title="전체 화면 (F11)"></button></div>
+ <div class="rightActions"><button id="subToggle" title="번역 표시" data-icon="translate"></button><button id="quickSave" data-icon="save" title="LRC 저장"></button><button data-go="edit" data-icon="pen">싱크 편집</button><button data-icon="expand" id="full" title="전체 화면 (F11)"></button></div>
  </div>
  <div class="wideMain">
  <div class="sleeve">
@@ -71,17 +77,57 @@
  <button id="repeatAll" data-icon="repeat" title="반복 재생"></button>
  </div>
  <div class="volBar"><button id="mainMute" data-icon="volume" title="음소거"></button><input aria-label="음량" id="mainVol" type="range" min="0" max="100" value="70"></div>
- <div class="dockIcons"><button id="toNow" data-icon="disc" title="재생 화면"></button><button data-go="focus" data-icon="bubble" title="가사 크게 보기"></button><button id="queueBtn" data-icon="queue" title="재생 대기열"></button></div>
+ <div class="dockIcons"><button id="eqQuick" data-icon="tuner" title="이퀄라이저 (Ctrl + E)"></button><button id="playOpts" data-icon="sliders" title="재생 설정 및 취침 타이머"></button><button id="toNow" data-icon="disc" title="재생 화면"></button><button data-go="focus" data-icon="bubble" title="가사 크게 보기"></button><button id="queueBtn" data-icon="queue" title="재생 대기열"></button></div>
  <div class="fOffset"><span>싱크</span><button id="minus" data-icon="minus" title="0.1초 앞당기기"></button><b id="delta">0.00초</b><button id="plus" data-icon="plus" title="0.1초 늦추기"></button></div>
 </div>
 </div>
 <dialog id="prefs" class="popup">
  <form method="dialog"><h2>설정<button class="close bare" data-icon="close" title="닫기"></button></h2></form>
  <p>보관함 테마</p><div class="choice"><button data-theme="light">라이트</button><button data-theme="dark">다크</button><button data-theme="auto">앨범 색상</button></div>
+ <button id="eqFromPrefs" data-icon="tuner">이퀄라이저</button><button id="soundPrefs" data-icon="sliders">재생 · 가사 · 취침 타이머</button>
  <p>음악 폴더와 파일</p><div id="sources"></div>
  <p>등록한 폴더는 실행할 때 하위 폴더까지 다시 읽습니다. 보관함에서 제외해도 원본 파일은 유지됩니다.</p>
  <footer><button id="rescan" data-icon="reset">새로 고침</button><button id="manageFolder" data-icon="folderPlus">폴더 추가</button></footer>
  <footer><button id="guideBtn" data-icon="help">사용법</button><button id="demoToggle"></button></footer>
+</dialog>
+<dialog id="listening" class="popup">
+ <form method="dialog"><h2>재생 설정<button class="close bare" data-icon="close" title="닫기"></button></h2></form>
+ <div class="listenTabs"><button id="audioTab" aria-pressed="true">곡 전환 · 타이머</button><button id="lyricsTab" aria-pressed="false">가사 · 배경</button></div>
+ <div id="transitions" class="settingBlock">
+ <label>다음 곡 미리 읽기<input id="warm" type="checkbox"></label>
+ <label>무간격 재생 <input id="gapless" type="checkbox"></label>
+ <label>크로스페이드<select id="fade"><option value="0">끔</option><option value="1">1초</option><option value="2">2초</option><option value="3">3초</option><option value="5">5초</option><option value="8">8초</option></select></label>
+ <label>같은 앨범은 겹치지 않게 재생<input id="keepAlbum" type="checkbox"></label>
+ <p>1배속에서 미리 준비한 곡은 간격 없이 이어집니다. 크로스페이드가 우선하며 긴 곡이나 큰 파일은 일반 재생됩니다.</p>
+ </div>
+ <div id="versePrefs" class="settingBlock" hidden>
+ <label>가사 화면에 앨범 배경 사용<input id="albumBackdrop" type="checkbox"></label>
+ <label>유리 효과<input id="glass" type="checkbox"></label>
+ <label>번역 함께 보기<input id="showSub" type="checkbox"></label>
+ <label>같은 시각의 한글과 외국어 묶기<input id="pairLines" type="checkbox"></label>
+ <label>가사 화면에서 조작부 자동 숨김<input id="immersive" type="checkbox"></label>
+ <label>전주 · 간주 표시<input id="breaks" type="checkbox"></label>
+ <p>“원문 || 번역” 또는 같은 시각의 두 줄을 지원합니다. 듀엣은 묶기를 꺼 주세요. 가사 화면에서 I 키를 누르면 조작부를 바로 숨길 수 있습니다.</p>
+ </div>
+ <div class="settingBlock" id="sleepPrefs">
+ <label>취침 타이머<span id="remaining"></span></label>
+ <div class="choice" id="sleeps"></div></div>
+</dialog>
+<dialog id="equalizer" class="popup">
+ <form method="dialog"><h2>이퀄라이저<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+ <div class="eqTitle"><button id="eqPower" aria-pressed="false"><i></i><span>사용 안 함</span></button>
+ <div id="eqCaption"></div></div>
+ <div id="presets"></div>
+ <div id="equalizerPlot"><canvas width="1200" height="170" id="responseChart" aria-label="설정한 음역별 증폭량"></canvas></div>
+ <div id="bands"></div>
+ <div class="eqBottom"><label><input type="checkbox" id="eqBypass">싱크 편집 중에는 효과 끄기</label><button id="eqReset" data-icon="reset">초기화</button></div>
+ <p id="eqMessage"></p>
+</dialog>
+<dialog id="queueDialog" class="popup">
+ <form method="dialog"><h2>재생 대기열<span id="queueCount"></span><button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+ <div class="queueTip"><span id="queueTransition"></span><button id="queueUndo" title="대기열 변경 되돌리기 (Ctrl+Z)">되돌리기</button></div>
+ <div id="queueRows"></div>
+ <div class="queueActions"><button id="trimQueue">현재 곡만 남기기</button><button id="queueSave" class="primary" data-icon="plus">목록으로 저장</button></div>
 </dialog>
 <dialog id="sheet" class="popup">
  <form method="dialog"><h2><span id="sheetTitle"></span><button class="bare close" data-icon="close" title="닫기"></button></h2></form>

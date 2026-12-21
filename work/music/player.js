@@ -1,4 +1,6 @@
-const $=id=>document.getElementById(id),audio=$('audio'),list=$('list'),wave=$('wave'),canvas=wave.querySelector('canvas');
+const $=id=>document.getElementById(id);
+let audio=$('audio');
+const list=$('list'),wave=$('wave'),canvas=wave.querySelector('canvas');
 const on=(id,fn)=>$(id).addEventListener('click',fn);
 const show=(id,s)=>$(id).textContent=s;
 const make=(tag,cls,txt)=>{const el=document.createElement(tag);el.className=cls;el.textContent=txt;return el};
@@ -29,7 +31,7 @@ function drawList(){
  checkTimes();render(true);
 }
 function checkTimes(){
- issues=diagnose(doc,delta,duration);
+ issues=inspectWords(doc,doc.adjust+delta,duration,diagnose(doc,delta,duration));
  const n=issues.messages.length;
  $('check').innerHTML=icon(n?'warn':'ok')+(n?'시간 확인 '+n+'건':doc.rows.length?'시간 오류 없음':'가사 없음');
  $('check').classList.toggle('warn',!!n);$('check').disabled=!doc.rows.length;
@@ -40,7 +42,9 @@ function checkTimes(){
  });
  $('offset').value=(delta>0?'+':'')+(delta/1000).toFixed(delta%10?3:2);
  $('offset').style.width=Math.max(68,$('offset').value.length*13)+'px';
- $('loop').disabled=!doc.rows.length||!duration;
+ $('loop').disabled=!doc.rows.length||!duration;paintRange();
+ markState();
+ $('syncWords').disabled=!duration||!doc.rows.length;
 }
 function showLine(i,inGap){
  const rows=doc.rows;
@@ -51,18 +55,14 @@ function showLine(i,inGap){
   while(first>0&&rows[first-1].start===center)first--;
   for(let j=first;j<=i;j++){
    const row=rows[j];if(j>first)cur.append('\n');
-   let pos=0,mark=null;
-   function piece(s){if(!s)return;const node=make('span','',s);if(mark!==null)spans.push({node,time:mark});cur.append(node)}
-   for(const m of row.text.matchAll(wordPattern)){
-    const t=parseTime(m[1]);if(!isFinite(t))continue;
-    piece(row.text.slice(pos,m.index));mark=t;pos=m.index+m[0].length;
-   }
-   piece(row.text.slice(pos));
+   const [original,...extra]=row.text.split(/\s+\|\|\s+/);
+   appendWords(cur,original);
+   if(extra.length&&config.showSub)cur.append(make('span','editorSub',plain(extra.join(' '))));
   }
  }
  if(!cur.textContent)cur.textContent=rows.length?'♪':'가사 파일을 열어 주세요';
  const prev=rows[valid?first-1:i],next=rows[last+1];
- show('before',prev?plain(prev.text):'');show('after',next?plain(next.text):'');
+ show('before',prev?previewText(prev.text):'');show('after',next?previewText(next.text):'');
  cur.scrollTop=0;
  cur.style.fontSize=cur.textContent.length>48?'clamp(16px, 2.7cqw, 32px)':cur.textContent.length>24?'clamp(18px, 3.4cqw, 36px)':'';
 }
@@ -70,6 +70,8 @@ let wasGap=false;
 function render(force=false){
  const ms=msNow(),t=ms-delta-doc.adjust;
  const i=activeIndex(doc.rows,t),row=doc.rows[i],gap=!!(row&&row.end!==null&&t>=row.end);
+ const interlude=breakAt(i,t);
+ if(interlude!==lastBreak){lastBreak=interlude;force=true}
  if(force||i!==at||gap!==wasGap){
   if(at>=0)list.children[at]?.classList.remove('active');
   if(i>=0&&!gap)list.children[i].classList.add('active');
@@ -78,7 +80,11 @@ function render(force=false){
   if($('follow').checked&&performance.now()>=followHold&&i>=0&&!document.querySelector('dialog[open]'))scrollLine(i,!force);
   at=i;wasGap=gap;
  }
- for(const w of spans)w.node.classList.toggle('sung',w.time<=t);
+ for(const w of spans){
+   w.node.classList.toggle('sung',w.time<=t);
+   w.node.classList.toggle('singing',w.time<=t&&t<w.end);
+ }
+ if(beat)beatClock();
  show('now',clock(ms));show('total',clock(duration));
  const percent=duration?clamp(ms/duration,0,1):0;
  $('cursor').style.left=percent*100+'%';wave.setAttribute('aria-valuenow',(ms/1000).toFixed(2));
@@ -127,7 +133,11 @@ function bounds(i){
  return [a,b];
 }
 function seek(ms,keep=false){
- if(!keep)stopLoop();
+ finishFade();
+ if(!keep){
+  stopLoop();
+  if(abB!==null&&(ms<abA||ms>=abB))clearRange();
+ }
  if(duration)audio.currentTime=clamp(ms,0,duration)/1000;
  else virtualTime=Math.max(0,ms);
  render();
@@ -142,11 +152,12 @@ function startLoop(i){
  if(!duration||!doc.rows.length)return;
  const [a,b]=bounds(i);
  if(b-a<80||timing(i)>=duration){stopLoop();return toast('반복할 구간이 너무 짧거나 음원 범위 밖입니다.')}
- loop=i;$('loop').setAttribute('aria-pressed','true');seek(a,true);start();
+ clearRange();loop=i;$('loop').setAttribute('aria-pressed','true');seek(a,true);start();
 }
 on('loop',()=>loop>=0?stopLoop():startLoop(Math.max(0,at)));
 function tick(){
  if(audio.paused)return;
+ rangeTick();
  if(loop>=0){
   const [a,b]=bounds(loop);
   if(msNow()>=b)seek(a,true);
@@ -155,10 +166,12 @@ function tick(){
 }
 function start(){
  if(!duration){$('musicInput').click();return}
- if(audio.ended||msNow()>=duration)seek(0);
+ if(abB!==null&&(msNow()<abA||msNow()>=abB))seek(abA,true);
+ else if(audio.ended||msNow()>=duration)seek(0);
  audio.play().catch(e=>{if(e.name!=='AbortError')toast('재생할 수 없습니다. 음원 형식을 확인하세요.')});
 }
 function toggle(){if(audio.paused)start();else audio.pause()}
+function wirePlayer(){
 audio.onplay=()=>{buttonIcon('play','pause','일시 정지 (Space)');document.body.classList.add('playing');cancelAnimationFrame(frame);tick()};
 audio.onpause=()=>{buttonIcon('play','play','재생 (Space)');document.body.classList.remove('playing');cancelAnimationFrame(frame);render()};
 audio.onended=()=>{if(loop>=0)startLoop(loop);else render()};
@@ -170,6 +183,8 @@ audio.ontimeupdate=()=>{
  }
  if(document.hidden||audio.paused)render();
 };
+}
+wirePlayer();
 on('play',toggle);on('prev',()=>jump((loop>=0?loop:at)-1));on('next',()=>jump((loop>=0?loop:at)+1));
 on('back',()=>seek(msNow()-5000));on('forward',()=>seek(msNow()+5000));
 $('speed').onchange=()=>audio.playbackRate=+$('speed').value;
@@ -194,7 +209,7 @@ function offset(value){
  if(!doc.rows.length)return;
  delta=clamp(Math.round(value),-9999999,9999999);
  if(loop>=0){const [a,b]=bounds(loop);if(b-a<80||timing(loop)>=duration)stopLoop()}
- dirty=true;checkTimes();render(true);
+ rememberOffset();checkTimes();render(true);
 }
 on('earlier',()=>offset(delta-100));on('later',()=>offset(delta+100));on('reset',()=>offset(0));
 $('offset').onchange=e=>{const v=Number(e.target.value.replace(',','.'));if(isFinite(v))offset(v*1000);else{checkTimes();toast('초 단위 숫자를 입력하세요.')}};

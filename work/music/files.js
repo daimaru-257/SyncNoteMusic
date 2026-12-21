@@ -39,7 +39,7 @@ async function readPeaks(file){
 }
 function replaceLyrics(data,name,fromMp3=false){
  embedded=fromMp3;
- stopLoop();doc=data;lyricName=name;delta=0;dirty=false;virtualTime=0;
+ stopLoop();doc=data;lyricName=name;delta=savedOffset();dirty=false;virtualTime=0;
  if(!duration&&doc.rows.length)virtualTime=Math.max(0,timing(0));
  setTrack();drawList();
 }
@@ -106,7 +106,10 @@ on('edit',openEditor);on('fix',()=>{$('report').close();openEditor()});
 on('clearText',()=>{$('raw').value='';$('raw').focus();show('error','')});
 on('apply',()=>{
  const data=parseLyrics($('raw').value);
- if(!data.rows.length){show('error','[00:01.00]가사처럼 시작 시간을 넣어 주세요.');return}
+ if(!data.rows.length){
+   if(data.raw.trim()&&!data.sub){openMaker(data.raw);return}
+   show('error','가사 내용을 입력해 주세요.');return
+ }
  if(data.notes.length&&!confirm(data.notes[0]+'\n이대로 적용할까요? 읽을 수 없는 행은 재생과 저장에서 제외됩니다.'))return;
  if(isDemo&&data.raw!==doc.raw)leaveExample();
  if(!url&&data.rows.length)toast('가사를 적용했습니다. 음원을 열어 재생하세요.');

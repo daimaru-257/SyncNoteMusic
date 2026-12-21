@@ -1,0 +1,127 @@
+
+#makeSync{color:#d7c9ff;border-color:#665588;background:#352b50}
+body[data-screen=edit] .listfoot{gap:6px;padding:0 4%}
+body[data-screen=edit] .listfoot button{padding:0 10px;gap:5px}
+body[data-screen=edit] .listfoot #check{margin-right:auto;padding:0 2px}
+body[data-screen=edit] .listfoot button svg{width:16px}
+#syncMaker{padding:0;width:min(94vw,920px);max-width:none;max-height:94dvh;overflow:auto;background:#1b1b26;border:1px solid #ffffff23;box-shadow:0 32px 96px #0606139c;border-radius:21px;color:#f6f4fc}
+#syncMaker[data-phase=input]{width:min(94vw,640px)}
+#syncMaker::backdrop{backdrop-filter:blur(9px);background:#080913ae}
+#syncMaker[data-phase=input] :is(#mkSession,#mkApply,#mkEdit,#mkUndo,#mkRedo),#syncMaker[data-phase=tap] :is(#mkInput,#mkBegin,#mkDiscard){display:none}
+.mkHeading,.mkSource,.mkHelp,.mkFooter,.mkTransport,.mkTime,.mkCap,.mkListTitle{display:flex;align-items:center;gap:10px}
+.mkHeading{padding:19px 24px;border-bottom:1px solid #ffffff11;background:#ffffff03}
+.mkHeading>div{min-width:0}
+.mkHeading>i{display:grid;place-items:center;width:40px;height:40px;background:#433262;border-radius:14px;color:#d7baff;margin-right:3px;flex:none}
+.mkHeading i svg{width:23px;height:23px}
+#makerTitle{font-size:18px}
+#mkTitle{font-size:13px;color:#b3b0c3;margin-top:4px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#mkStatus{margin-left:auto;white-space:nowrap;color:#9ddcca;font-size:12px}
+#mkInput{padding:20px 25px 0}
+.mkSource{margin-bottom:12px}
+.mkSource label{font-weight:600;margin-right:auto;font-size:14px}
+.mkSource button{font-size:12px;min-height:32px;padding:0 12px}
+#mkText{width:100%;resize:vertical;height:clamp(132px,33vh,360px);font:15px/1.85 "Malgun Gothic",sans-serif;letter-spacing:-.02em;border-radius:13px;padding:16px;white-space:pre-wrap}
+#mkText:focus{border-color:#a88aee}
+.mkHelp{justify-content:space-between;margin-top:9px;color:#aaa6bf;font-size:12px}
+#mkLines{color:#c7b1ff;font-weight:600}
+#mkInput p{font-size:13px;margin:12px 0 0;line-height:1.65}
+.mkFooter{border-top:1px solid #ffffff12;padding:14px 24px;margin-top:15px}
+.mkFooter button{font-size:13px}
+#mkEdit{margin-right:12px}
+#mkApply,#mkBegin{margin-left:auto}
+#mkError{color:#ffbe8d;font-size:13px;margin:8px 24px 0}
+#mkError:empty{display:none}
+#mkSession{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;padding:20px 22px 0;height:clamp(370px,60vh,565px)}
+#mkLeft,#mkRight,#mkCue{display:flex;flex-direction:column;min-height:0}
+#mkCue{flex:1;min-height:130px;position:relative;overflow:hidden;border-radius:16px;background:radial-gradient(ellipse at 0 12%,color-mix(in srgb,var(--tone) 39%,transparent),transparent 85%),linear-gradient(117deg,#342c54,#403368 55%,#292440);border:1px solid #ffffff17}
+.mkCap,.mkTime,.mkListTitle{justify-content:space-between}
+.mkCap{padding:15px 17px 0;color:#e7dcff;font-size:12px;font-weight:600}
+#mkProgress{font-variant-numeric:tabular-nums;color:#dbd3ef}
+#mkCard{display:flex;min-height:0;flex-direction:column;justify-content:center;text-align:center;gap:clamp(7px,1.8vh,22px);flex:1;padding:5px 20px 15px}
+#mkCard div{color:#e3def1ad;font-size:15px;line-height:1.55;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-height:1.55em}
+#mkNow{font-size:clamp(20px,2.5vw,30px);letter-spacing:-.055em;overflow:auto;line-height:1.45;word-break:keep-all;overflow-wrap:anywhere;text-shadow:0 2px 12px #1c0c4244}
+#mkNow.mkLong{font-size:18px}
+.mkTrack{height:4px;background:#ffffff12}
+#mkDone{display:block;background:#9af3d9;height:100%;transition:width .2s}
+#mkWave{height:clamp(34px,6.5vh,64px);margin-top:17px;position:relative}
+#mkSeek{position:absolute;inset:0;opacity:0;margin:0;padding:0;cursor:pointer;appearance:none;height:100%}
+#mkSeek::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+#mkWave:focus-within{outline:1px solid #a486ea}
+.mkTime{font-size:12px;font-variant-numeric:tabular-nums;color:#c5c2d5;margin-top:4px}
+#mkElapsed{color:#fff}
+.mkTransport{justify-content:center;gap:18px;margin:4px 0 15px;position:relative}
+#mkSpeed{position:absolute;left:0;font-size:12px;padding:7px;background:#ffffff09;border-radius:9px;appearance:auto}
+#mkListen{position:absolute;right:0}
+#mkPlay{width:45px;height:45px;border-radius:50%;padding:0}
+#mkPlay svg{width:22px;height:22px}
+#mkMark{width:100%;min-height:46px;font-size:15px;border-radius:12px}
+#mkMark kbd{font:11px "Segoe UI",sans-serif;background:#ffffff20;box-shadow:none;border:1px solid #ffffff44;color:white;padding:1px 7px}
+#mkRight{background:#14141d;border:1px solid #ffffff11;border-radius:15px;overflow:hidden}
+.mkListTitle{font-size:13px;padding:15px 16px;border-bottom:1px solid #ffffff0d}
+.mkListTitle span{font-size:11px;color:#aca7c2}
+#mkRows{position:relative;flex:1;min-height:0;overflow:auto;padding:6px;scrollbar-width:thin;scrollbar-color:#49475d transparent}
+.mkRow{display:grid;width:100%;grid-template-columns:20px minmax(0,1fr) auto;text-align:left;gap:8px;font-size:13px;padding:12px 8px;min-height:48px;background:transparent;border:1px solid transparent;font-weight:500;color:#b5b2c6}
+.mkNo,.mkRow time{font-size:11px;font-variant-numeric:tabular-nums;color:#888699}
+.mkRow time{letter-spacing:0}
+.mkLyric{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mkRow.mkTimed{color:#f7f5ff}
+.mkRow.mkTimed time{color:#83dac5}
+.mkRow.mkChosen{background:#352b50;border-color:#6f56a5;color:white;font-weight:700}
+.mkRow.mkChosen :is(.mkNo,time){color:#d1b7ff}
+@media(max-width:1120px){body[data-screen=edit] .listfoot button{font-size:12px;padding:0 7px}}
+@media(max-width:720px){
+ #mkSession{gap:10px;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(132px,1fr);height:auto;max-height:none;padding:12px 14px 0}
+ #mkRight{max-height:22vh;min-height:132px}
+ #mkCue{height:154px;flex:none}
+ #mkCard{gap:6px}
+ .mkCap{padding:9px 13px 0}
+ #mkCard div{font-size:13px}
+ #mkWave{margin-top:10px;height:32px}
+ .mkTransport{margin:1px 0 8px;gap:6px}
+ #mkPlay{height:36px;width:36px}
+ #mkMark{min-height:37px;font-size:13px}
+ .mkHeading,.mkFooter{padding:10px 14px;gap:4px}
+ .mkHeading>i{display:none}
+ .mkHeading #mkStatus{font-size:10px}
+ #mkTitle{font-size:11px}
+ #makerTitle{font-size:16px}
+ .mkListTitle{padding:9px 12px}
+ .mkRow{min-height:34px;padding:7px 6px}
+ .mkFooter{margin-top:8px}
+ .mkFooter button{font-size:12px}
+ #mkInput{padding:14px 14px 0}
+ .mkSource button{padding:0 8px}
+ #mkApply{padding:0 9px}
+}
+@media(max-height:540px) and (max-width:720px){
+ #mkSession{grid-template-rows:auto 95px;gap:6px;padding-top:7px}
+ #mkRight{min-height:85px;max-height:95px}
+ .mkListTitle,#mkPrev,#mkWave,.mkHeading #mkTitle{display:none}
+ #mkCue{height:90px;min-height:90px}
+ #mkCard{gap:2px;padding:2px 10px 5px}
+ #mkCard #mkNext{font-size:11px}
+ .mkHeading,.mkFooter{padding:4px 12px}
+ #mkEdit{margin-right:2px}
+ #mkNow{font-size:17px}
+}
+@media(max-height:600px) and (min-width:721px){#mkSession{height:345px;padding-top:10px}#mkCue{min-height:110px}.mkHeading,.mkFooter{padding:8px 16px}.mkTransport{margin:2px 0 8px}#mkCard{gap:5px}.mkCap{padding-top:8px}}
+@media(max-width:440px){body[data-screen=edit] .listfoot button svg{display:none}.mkSource label{font-size:12px}.mkSource{gap:4px}.mkFooter button svg{width:14px}#mkApply svg{display:none}}
+@media(max-width:720px) and (max-height:540px){
+ #syncMaker[data-phase=tap]{max-height:96dvh}
+ #syncMaker[data-phase=tap] .mkHeading,#syncMaker[data-phase=tap] .mkFooter{padding-block:3px}
+ #mkSession{grid-template-rows:auto clamp(62px,19vh,83px);gap:5px;padding-top:5px}
+ #mkRight{min-height:0;max-height:none}
+ #mkCue{height:78px;min-height:78px}
+ .mkCap{padding:4px 12px 0}
+ #mkCard #mkNext{line-height:1.2}
+ .mkTransport{margin-bottom:3px}
+ #mkMark,.mkFooter button{min-height:32px}
+ #mkError{margin-top:3px;font-size:11px}
+}
+@media(max-width:720px) and (min-height:541px) and (max-height:690px){
+ #mkSession{grid-template-rows:auto 120px}
+ #mkRight{min-height:110px}
+ #mkCue{height:115px}
+ #mkCard #mkPrev{display:none}
+}
+

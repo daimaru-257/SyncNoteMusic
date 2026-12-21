@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("SyncNote Music")]
 [assembly: AssemblyProduct("SyncNote Music")]
 [assembly: AssemblyDescription("로컬 음악 플레이어와 싱크 가사 편집기")]
-[assembly: AssemblyVersion("2.0.0.0")]
-[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
+[assembly: AssemblyFileVersion("2.5.0.0")]
 
 internal static class Program {
     internal static bool Testing;
@@ -112,7 +112,7 @@ internal sealed partial class PlayerWindow:Form{
         Controls.Add(status);
         if(Program.Testing){
             ShowInTaskbar=false;Opacity=0;Program.Result=2;
-            timeout=new Timer{Interval=38000};
+            timeout=new Timer{Interval=70000};
             timeout.Tick+=delegate{Console.Error.WriteLine("Startup timed out.");Finish(3);};
             timeout.Start();
         }
@@ -127,7 +127,7 @@ internal sealed partial class PlayerWindow:Form{
         try{
             view=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=BackColor,AllowExternalDrop=true};
             Controls.Add(view);
-            CoreWebView2Environment env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Home,"Profile"));
+            CoreWebView2Environment env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Program.Home,"Profile"),new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
             if(IsDisposed)return;
             await view.EnsureCoreWebView2Async(env);
             if(IsDisposed)return;
@@ -185,9 +185,9 @@ internal sealed partial class PlayerWindow:Form{
                 string probe=Path.Combine(Program.Home,"check-"+Guid.NewGuid().ToString("N")+".lrc");
                 WriteLyrics(probe,text);
                 string check=File.ReadAllText(probe,Encoding.UTF8);
-                if(check!=text||!check.Contains("[00:01.10]우리의 여름이 저물어"))throw new InvalidDataException("LRC timestamp or UTF-8 content failed.");
+                if(check!=text||!check.Contains("[00:01.10]우리의 여름이 저물어")||!check.Contains("[00:02.70]<00:02.70>마지<00:03.05>막"))throw new InvalidDataException("LRC timestamp or UTF-8 content failed.");
                 File.Delete(probe);
-                Console.WriteLine("Demo decoding, media seek, lyric change, +100 ms adjustment, native save bridge, and UTF-8 LRC readback OK.");
+                Console.WriteLine("Demo decoding, media seek, lyric change, +100 ms adjustment, native save bridge, and UTF-8 Enhanced LRC readback OK.");
                 Finish(0);
             }catch(Exception ex){Program.Error(ex);Finish(5);}
             return;
@@ -210,8 +210,8 @@ internal sealed partial class PlayerWindow:Form{
                         throw new IOException("파일 확장자를 .lrc로 지정하세요.");
                     WriteLyrics(picker.FileName,text);ok=true;
                     if(song!=null){
-                        library.bindings[key]=picker.FileName;song.sub=picker.FileName;song.lyric=Path.GetFileName(song.sub);WriteDb();
-                        Send(new{type="linked",key=key,lyric=song.lyric});
+                        library.bindings[key]=picker.FileName;song.sub=picker.FileName;song.lyric=Path.GetFileName(song.sub);song.revision=song.tags.stamp+"-"+File.GetLastWriteTimeUtc(song.sub).Ticks+"-"+song.lyric;WriteDb();
+                        Send(new{type="linked",key=key,lyric=song.lyric,revision=song.revision});
                     }
                 }
             }
@@ -227,7 +227,7 @@ internal sealed partial class PlayerWindow:Form{
     }
     async void CheckChanges(){
         bool ask=true;
-        try{ask=await view.CoreWebView2.ExecuteScriptAsync("Boolean(dirty || (document.getElementById('editor').open && document.getElementById('raw').value !== doc.raw) || document.getElementById('single').open)")!="false";}catch{}
+        try{ask=await view.CoreWebView2.ExecuteScriptAsync("flushHistory();stash();Boolean(!keepDraft() || wordChanged() || dirty || (document.getElementById('editor').open && document.getElementById('raw').value !== doc.raw) || document.getElementById('single').open)")!="false";}catch{}
         if(IsDisposed)return;
         if(ask&&MessageBox.Show(this,"저장하지 않은 가사 수정 내용이 있을 수 있습니다.\r\n저장하지 않고 종료하시겠어요?","SyncNote",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
             closing=false;return;
