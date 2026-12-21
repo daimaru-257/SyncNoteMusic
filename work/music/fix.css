@@ -1,0 +1,44 @@
+@media(max-width:840px){body[data-screen=edit] .brand{display:none}}
+#desk .miniVerse .active .sung{color:inherit}
+body[data-screen=focus] .primaryVerse{padding-top:0;gap:clamp(10px,2.1vh,36px);transform:translateY(-1.5vh)}
+body[data-screen=focus] .primaryVerse .lyric{text-shadow:0 2px 11px #00151f}
+body[data-screen=focus] #desk .primaryVerse .lyric.faint{opacity:.4}
+body[data-screen=focus] #desk .sleeve .info svg{width:1.34em;height:1.34em}
+body[data-screen=focus] .primaryVerse .lyric{max-width:100%}
+body[data-screen=focus] #desk .primaryVerse .active{max-height:24vh}
+body[data-screen=focus] .wideMain:has(.lyric.long) .faint{display:none}
+#desk .cover.unknown{overflow:hidden}
+body[data-screen=now] .backArt:after{display:none}
+body[data-screen=now] #desk .primaryVerse .lyric{opacity:.66}
+body[data-screen=now] #desk .primaryVerse .lyric.active{opacity:1}
+body[data-screen=now] #desk .primaryVerse .lyric.faint{opacity:.4}
+body[data-screen=library] #mini .info{align-items:center}
+body[data-screen=library] #desk .tools #groupPlay{padding:7px}
+#desk .entryMain{min-width:0}
+#desk .scrub #position:focus-visible{outline:2px solid var(--coral);outline-offset:3px}
+#desk .wideTop,#desk .miniHeader,.wordmark{user-select:none}
+#desk .sleeve .info span,#desk .sleeve .info strong{overflow:hidden}
+@media(max-width:610px){
+ body[data-screen=library] #desk #dock #mainPlay,body[data-screen=focus] #desk #dock #mainPlay{height:36px}
+ body[data-screen=focus] .primaryVerse{padding-top:8vh}
+ #desk .fOffset{gap:2px!important}
+ #desk .sleeve .info .songName,#desk .sleeve .info .artistName{font-size:14px}
+ #desk .sleeve .info button{padding:2px}
+ #desk .wideMain{gap:8px}
+ #desk .seekbar time{font-size:11px}
+ #desk #dock{gap:5px}
+ #desk #dock .transportMain{gap:2px!important}
+ .browseHead #shelfName{font-size:19px}
+ #desk .tools #order{max-width:65px}
+ #desk #dock #mainPlay{height:36px}
+}
+body[data-screen=library] #desk #dock #mainPlay,body[data-screen=focus] #desk #dock #mainPlay{height:clamp(45px,4vw,68px)}
+@media(max-height:630px){
+ #mini .bigArt{width:min(23vh,100%)}
+ #mini .miniVerse{margin:4px 0;min-height:95px;gap:6px}
+ #mini .info{margin-top:8px}
+ .miniHeader{margin:5px 0}
+ #mini .miniEdit button{padding:6px 14px}
+ #mini .songName{font-size:17px}
+ #mini .artistName{font-size:12px}
+}

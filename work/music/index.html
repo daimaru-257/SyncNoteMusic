@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; media-src blob:; connect-src 'none'">
+<title>SyncNote · 싱크 가사 확인</title>
+<style>STYLE_HERE</style>
+</head>
+<body>
+<header><nav>
+<div class="brand"><svg width="38" height="38" viewBox="0 0 38 38"><defs><linearGradient id="accent" x1="0" x2="1" y1="0" y2="0.8"><stop stop-color="#cfadff"/><stop offset="1" stop-color="#8b61ff"/></linearGradient></defs><path d="M3 16v7M11 10v18M19 4v30M27 11v15M35 16v5" fill="none" stroke="url(#accent)" stroke-width="4.8" stroke-linecap="round"/></svg>SyncNote</div>
+<div class="actions">
+<button id="music" data-icon="note">음원 열기</button>
+<button id="lyrics" data-icon="file">가사 열기</button>
+<button id="save" class="primary" data-icon="save">LRC 저장</button>
+<button id="help" class="bare" data-icon="help" title="사용법 및 단축키"></button>
+</div>
+</nav></header>
+<main>
+<div class="left">
+<section class="player">
+<div id="stage">
+<div class="top"><span class="tag"><i></i>가사 미리보기</span><button id="expand" title="미리보기 확대" class="glass" data-icon="expand"></button></div>
+<div id="lines"><div id="before"></div><div id="current"></div><div id="after"></div></div>
+</div>
+<div id="console">
+<div class="track">
+<div class="art"></div>
+<div class="tracktext"><div><strong id="title"></strong><small id="demo">데모</small></div><span id="artist"></span></div>
+<button id="loop" data-icon="repeat" aria-pressed="false" title="현재 줄을 시작 1초 전부터 반복 재생">한 줄 반복</button>
+</div>
+<div id="wave" role="slider" tabindex="0" aria-label="재생 위치" aria-valuemin="0"><canvas></canvas><i id="cursor"></i><output id="hover"></output></div>
+<div class="times"><span id="now">00:00.00</span><span id="total">00:00.00</span></div>
+<div class="controls">
+<div class="rate"><select id="speed" title="재생 속도" aria-label="재생 속도"><option value=".5">0.5×</option><option value=".75">0.75×</option><option value=".9">0.9×</option><option value="1" selected>1.0×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2.0×</option></select><span data-icon="down"></span></div>
+<div class="transport">
+<button id="prev" class="bare" data-icon="prev" title="이전 가사 (↑)"></button>
+<button id="back" class="bare jump" data-icon="back" title="5초 뒤로 (←)">5</button>
+<button id="play" data-icon="play" title="재생 (Space)"></button>
+<button id="forward" class="bare jump" data-icon="forward" title="5초 앞으로 (→)">5</button>
+<button id="next" class="bare" data-icon="next" title="다음 가사 (↓)"></button>
+</div>
+<div class="volume"><button id="mute" class="bare" title="음소거" data-icon="volume"></button><input type="range" min="0" max="100" value="70" id="volume" aria-label="음량"></div>
+</div>
+</div>
+</section>
+<section class="shift">
+<div class="adjustLabel"><span data-icon="sliders"></span><b>전체 싱크 조정</b></div>
+<div class="stepper">
+<button id="earlier" title="가사를 0.1초 앞당기기 ([)">−0.1초</button>
+<label title="전체 가사 이동 시간(초)"><input id="offset" inputmode="decimal" aria-label="전체 가사 이동 시간(초)" value="0.00" maxlength="9">초</label>
+<button id="later" title="가사를 0.1초 늦추기 (])">+0.1초</button>
+<button id="reset" class="bare" data-icon="reset" title="전체 싱크 조정 초기화"></button>
+</div>
+</section>
+</div>
+<section class="timeline">
+<div class="listhead"><h2>가사 타임라인</h2><span id="count"></span><label>자동 스크롤<input type="checkbox" id="follow" checked><i></i></label></div>
+<div id="list"></div>
+<div class="listfoot"><button class="bare" id="check"></button><button id="edit" data-icon="pen">가사 편집</button></div>
+</section>
+</main>
+<div class="drop">음원과 가사 파일을 여기에 놓으세요</div>
+<div id="toast" role="status"></div>
+<input type="file" hidden id="musicInput" accept="audio/*,.mp3,.wav,.flac,.m4a,.ogg,.aac,.opus,.weba">
+<input type="file" hidden id="lyricsInput" accept=".lrc,.srt,.vtt,.txt">
+<audio id="audio" preload="auto"></audio>
+<dialog id="editor">
+<form method="dialog"><h2>가사 편집<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+<p>시간이 표시된 LRC, SRT, VTT 가사를 붙여넣거나 수정하세요. 전체 싱크 조정값은 적용 후에도 유지됩니다.</p>
+<textarea id="raw" spellcheck="false" aria-label="가사 원문" placeholder="[00:01.00]첫 번째 가사&#10;[00:04.50]두 번째 가사"></textarea>
+<div id="error" class="error" role="alert"></div>
+<footer><button id="clearText">비우기</button><button class="primary" id="apply">가사 적용</button></footer>
+</dialog>
+<dialog id="single">
+<form method="dialog"><h2>한 줄 편집<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+<p>전체 싱크 조정값을 포함한 이 줄의 시작 시간입니다.</p>
+<div class="lineControls"><button id="less">−0.1초</button><input id="stamp" aria-label="시작 시간" placeholder="00:00.00"><button id="more">+0.1초</button></div>
+<input id="word" aria-label="가사 내용">
+<div class="error" id="lineError" role="alert"></div>
+<footer><button id="setNow">현재 재생 시간 사용</button><button class="primary" id="update">적용</button></footer>
+</dialog>
+<dialog id="report">
+<form method="dialog"><h2>시간 검사 결과<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+<div id="problems"></div>
+<p>실제 노래와 가사의 일치 여부는 재생하면서 확인하세요. 검사는 시간 형식과 순서, 중복, 음원 범위를 확인합니다.</p>
+<footer><button id="fix" class="primary">가사 편집</button></footer>
+</dialog>
+<dialog id="guide">
+<form method="dialog"><h2>SyncNote 사용법<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+<p><b>1. 파일 열기</b><br>음원과 LRC, SRT, VTT 파일을 창에 함께 끌어 놓거나 각각 열어 주세요. 가사 편집에서 시간 표시가 있는 가사를 붙여넣어도 됩니다. MP3만 열면 내장 가사도 확인합니다. 밀리초 단위 SYLT와 LRC 형식의 USLT를 지원합니다.</p>
+<p><b>2. 재생하며 확인하기</b><br>가사를 누르면 그 시점으로 이동합니다. 한 줄 반복을 켜면 가사가 나오기 1초 전부터 다시 들을 수 있습니다. 데모는 가사 전환을 확인하는 연주곡입니다.</p>
+<p><b>3. 시간 맞추기</b><br>가사가 늦으면 −0.1초, 빠르면 +0.1초를 누르세요. 가운데 숫자를 직접 입력하거나 각 줄의 연필을 눌러 한 줄만 수정할 수 있습니다.</p>
+<p><b>4. LRC 저장</b><br>수정한 시간을 반영해 새 LRC 파일을 만듭니다. 음수는 0초로 맞추며 원본의 offset은 시간에 합산합니다. SRT와 VTT는 줄 단위로 변환합니다. 창을 닫기 전에 저장하세요.</p>
+<div class="keys"><span>재생 / 일시 정지</span><kbd>Space</kbd><span>5초 이동</span><kbd>←　→</kbd><span>이전 / 다음 가사</span><kbd>↑　↓</kbd><span>전체 싱크 ±0.1초</span><kbd>[　]</kbd></div>
+<footer><button id="example" data-icon="note">데모 다시 열기</button></footer>
+</dialog>
+<script>SCRIPT_HERE</script>
+</body></html>

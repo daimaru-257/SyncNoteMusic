@@ -1,0 +1,183 @@
+function sheet(title){
+ show('sheetTitle',title);const box=$('sheetBody');box.replaceChildren();
+ if(!$('sheet').open)$('sheet').showModal();
+ box.scrollTop=0;return box;
+}
+function saveLists(){storePref('playlists',playlists);fill()}
+function editPlaylist(i=null,items=[]){
+ const existing=i===null?null:playlists[i],box=sheet(existing?'플레이리스트 관리':'새 플레이리스트');
+ const input=make('input','','');input.maxLength=50;input.value=existing?.name||'';input.placeholder='목록 이름';box.append(input);
+ const apply=()=>{
+    const name=input.value.trim();if(!name){input.focus();return}
+    if(existing)existing.name=name;
+    else playlists.push({name,ids:items.map(t=>t.id)});
+    $('sheet').close();saveLists();
+    if(!existing&&!items.length){showPage(playlists.length-1);pickSongs(playlists.at(-1))}
+    else toast('플레이리스트를 저장했습니다.');
+ };
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)apply()};
+ box.append(elementButton('primary','저장',apply,'ok'));
+ if(existing){
+  box.append(elementButton('','곡 선택',()=>pickSongs(existing),'plus'));
+  box.append(elementButton('','목록 삭제',()=>{
+   if(!confirm('이 목록을 삭제할까요? 원본 음악 파일은 유지됩니다.'))return;
+   playlists.splice(i,1);$('sheet').close();showPage('albums');saveLists();
+  },'close'));
+ }
+ input.focus();
+}
+function pickSongs(pl){
+ const box=sheet(pl.name+' · 곡 선택'),selected=new Set(pl.ids);
+ const save=elementButton('primary','선택 완료',()=>{pl.ids=[...selected];saveLists();$('sheet').close()},'ok');box.append(save);
+ for(const t of songs){
+  const b=elementButton(selected.has(t.id)?'chosen':'',label(t),()=>{
+   if(selected.has(t.id))selected.delete(t.id);else selected.add(t.id);
+   b.classList.toggle('chosen',selected.has(t.id));
+  },'note');box.append(b);
+ }
+}
+function options(items,data,pl){
+ const t=items[0],box=sheet(items.length===1?t.title:items.length+'곡');
+ function action(name,fn,k){box.append(elementButton('',name,()=>{$('sheet').close();fn()},k))}
+ action('지금 재생',async()=>{if(live(t))start();else if(!await choose(t))return;changeQueue(items.length===1?data:items,t)},'play');
+ action('다음에 재생',()=>{
+  const ids=new Set(items.map(x=>x.id));const line=deck.filter(x=>live(x)||!ids.has(x.id));
+  step=Math.max(0,line.findIndex(live));line.splice(step+1,0,...items.filter(x=>!live(x)));deck=line;queue=line.slice();toast('재생 대기열을 변경했습니다.');
+ },'queue');
+ if(items.length===1)action(likes.has(t.id)?'좋아요 취소':'좋아요',()=>heart(t),'heart');
+ if(pl)action('이 목록에서 빼기',()=>{pl.ids=pl.ids.filter(id=>id!==t.id);saveLists()},'minus');
+ box.append(make('p','','플레이리스트에 추가'));
+ for(const list of playlists)action(list.name,()=>{list.ids=[...new Set([...list.ids,...items.map(x=>x.id)])];saveLists();toast('목록에 추가했습니다.')},'queue');
+ action('새 플레이리스트',()=>editPlaylist(null,items),'plus');
+}
+function openQueue(){
+ const box=sheet('재생 대기열  ·  '+deck.length+'곡');
+ deck.forEach((t,i)=>{
+    const b=elementButton(live(t)?'chosen':'',label(t),async()=>{
+     $('sheet').close();if(live(t)){toggle();return}
+     if(await choose(t))step=i;
+    },live(t)?'volume':'note');
+    box.append(b);
+ });
+ box.children[step]?.scrollIntoView({block:'center'});
+}
+function prefs(){
+ const list=$('sources');list.replaceChildren();
+ function source(name,i){
+  const item=make('div','source','');item.append(make('span','',name),elementButton('bare','',()=>{
+   if(!confirm('보관함에서만 제외할까요? 원본 파일은 유지됩니다.'))return;
+   send('remove:'+i);
+  },'close','보관함에서 제외'));list.append(item);
+ }
+ rootPaths.forEach(source);if(fileCount)source('개별 음원 '+fileCount+'개',-1);
+ if(!list.childElementCount)list.textContent='등록된 폴더가 없습니다.';
+ $('demoToggle').hidden=!localSongs.length;show('demoToggle',showDemo?'내 보관함으로':'데모 둘러보기');
+}
+function catalog(m){
+ scanning=false;rootPaths=m.roots;fileCount=m.files;localSongs=m.songs;prefs();
+ if(m.missing)toast('연결되지 않은 음악 폴더가 있습니다. 설정에서 확인해 주세요.');
+ if(!localSongs.length){
+   if(!nowTrack||(!dirty&&!showDemo))useCollection(true);
+   else fill();
+   if(m.selected==='added')toast('이 폴더에서 지원하는 음원을 찾지 못했습니다.');
+   return;
+ }
+ if(!nowTrack||((showDemo||m.selected&&!['refresh','added'].includes(m.selected))&&confirmReplace())){
+   const selected=localSongs.some(t=>t.id===m.selected)?m.selected:getPref('lastTrack','');
+   useCollection(false,selected,false);
+ }else if(!showDemo){
+   songs=localSongs;const cur=findById(nowTrack.id);
+   if(!cur&&!dirty){useCollection(false);return}
+   if(cur){cur.manual=nowTrack.manual;nowTrack=cur;setTrack()}
+   changeQueue(songs,nowTrack);fill();
+ }else fill();
+}
+function onMessage(e){
+ const m=e.data;
+ if(m==='saved'||m==='cancelled'){
+   if(m==='saved'){
+    if(pendingKey===nowTrack.id&&pendingLrc===exportLyrics(doc,delta))dirty=false;
+    toast('LRC 파일을 저장했습니다.');render(true);
+   }
+   pendingLrc='';return;
+ }
+ switch(m.type){
+ case 'catalog':catalog(m);break;
+ case 'scanning':scanning=true;show('demoTag','읽는 중');$('demoTag').hidden=false;break;
+ case 'notice':scanning=false;toast(m.message);fill();break;
+ case 'linked':{
+   const t=findById(m.key);if(t){t.lyric=m.lyric;t.manual=null;if(live(t))lyricName=m.lyric;fill()}break;
+ }
+ case 'full':isFull=m.full;buttonIcon('full',isFull?'shrink':'expand',isFull?'전체 화면 종료 (Esc)':'전체 화면 (F11)');break;
+ }
+}
+function startLibrary(){
+ applyTheme(theme);drawOrder();
+ bridge.addEventListener('message',onMessage);
+ $('volume').value=getPref('volume',70);volume();updateVolume();updatePlay();
+ all('[data-go]').forEach(el=>el.onclick=()=>switchTo(el.dataset.go));
+ all('[data-theme]').forEach(el=>el.onclick=()=>applyTheme(el.dataset.theme));
+ all('[data-page]').forEach(el=>el.onclick=()=>showPage(el.dataset.page));
+ all('[data-heart]').forEach(el=>el.onclick=()=>heart(nowTrack));
+ all('[data-add]').forEach(el=>el.onclick=()=>{if(nowTrack)options([nowTrack],queue)});
+ $('order').onchange=fill;$('search').oninput=()=>{fill();$('shelf').scrollTop=0};
+ $('search').onkeydown=e=>{if(e.key==='Enter')document.body.classList.remove('openSide')};
+ on('gridView',()=>{grid=true;fill()});on('listView',()=>{grid=false;fill()});
+ on('upLevel',()=>showPage(page));on('groupPlay',async()=>{
+   if(!listing.length)return;
+   const t=listing[0];if(live(t)){seek(0);start()}else if(!await choose(t))return;
+   changeQueue(listing,t);
+ });
+ on('makeList',()=>editPlaylist());on('groupEdit',()=>editPlaylist(page));on('queueBtn',openQueue);
+ on('menu',()=>document.body.classList.toggle('openSide'));
+ $('browse').addEventListener('click',e=>{if(!e.target.closest('#menu'))document.body.classList.remove('openSide')});
+ on('settings',()=>{prefs();$('prefs').showModal()});on('rescan',()=>{$('prefs').close();send('refresh')});
+ on('manageFolder',()=>{$('prefs').close();send('folder')});
+ on('folderAdd',()=>send('folder'));on('fileAdd',()=>send('files'));on('music',()=>send('files'));
+ on('guideBtn',()=>{$('prefs').close();$('guide').showModal()});on('demoToggle',()=>{$('prefs').close();switchDemo()});
+ on('example',()=>{$('guide').close();if(confirmReplace())useCollection(true)});
+ on('editorBack',()=>switchTo(lastMode));on('toNow',()=>switchTo('now'));on('artSwap',()=>switchTo(mode==='now'?'focus':'now'));
+ on('full',()=>{if(!isFull&&mode!=='focus')switchTo('focus');send('fullscreen')});
+ on('quickSave',()=>$('save').click());
+ on('prior',()=>skip(-1));on('following',()=>skip(1));on('shuffle',()=>{shuffle=!shuffle;changeQueue(queue,nowTrack);drawOrder()});
+ on('repeatAll',()=>{repeatMode=(repeatMode+1)%3;drawOrder()});
+ on('mainPlay',()=>{if(duration)toggle();else if(!scanning)send('files')});
+ on('mainMute',()=>$('mute').click());
+ audio.addEventListener('volumechange',updateVolume);
+ audio.addEventListener('play',updatePlay);audio.addEventListener('pause',updatePlay);
+ audio.onended=()=>{if(loop>=0)startLoop(loop);else skip(1,true)};
+ $('mainVol').oninput=e=>{$('volume').value=e.target.value;audio.muted=false;volume();updateVolume()};
+ $('position').oninput=e=>seek(duration*e.target.value/10000);
+ $('fSpeed').innerHTML=$('speed').innerHTML;
+ $('fSpeed').onchange=()=>{$('speed').value=$('fSpeed').value;$('speed').onchange()};
+ $('speed').addEventListener('change',()=>$('fSpeed').value=$('speed').value);
+ for(const [id,key] of Object.entries({minus:'earlier',plus:'later',fBack:'back',fForward:'forward',fLoop:'loop'}))on(id,()=>{$(key).click();render(true)});
+ $('lyricsInput').onchange=e=>{openLyrics(e.target.files[0]);e.target.value=''};on('lyrics',()=>$('lyricsInput').click());
+ document.addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+ document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+ document.addEventListener('drop',e=>{
+    e.preventDefault();document.body.classList.remove('drag');
+    if(document.querySelector('dialog[open]'))return;
+    const files=Array.from(e.dataTransfer.files);
+    if(files.length===1&&/\.(txt|srt|vtt|lrc)$/i.test(files[0].name))openLyrics(files[0]);
+    else try{bridge.postMessageWithAdditionalObjects('drop',files)}catch{toast('음원 추가 버튼으로 파일을 선택해 주세요.')}
+ });
+ document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')||e.target.matches('textarea,input,select'))return;
+  if(e.key==='Escape'&&!document.body.classList.contains('big')){
+    if(document.body.classList.contains('openSide'))document.body.classList.remove('openSide');
+    else if(isFull)send('fullscreen');
+    else if(mode!=='library')switchTo(mode==='edit'?lastMode:mode==='focus'?'now':'library');
+    else if(subPage)showPage(page);
+  }
+  if(e.key==='F11'&&mode!=='edit'){e.preventDefault();$('full').click()}
+  if(e.ctrlKey&&e.key.toLowerCase()==='s'){e.preventDefault();$('save').click()}
+  if(e.ctrlKey&&e.key.toLowerCase()==='o'){e.preventDefault();send('files')}
+  if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();switchTo('library');document.body.classList.add('openSide');$('search').focus()}
+ },true);
+ new ResizeObserver(drawFocus).observe($('focusWave'));
+ if('mediaSession' in navigator){
+    for(const [action,fn] of Object.entries({nexttrack:()=>skip(1),previoustrack:()=>skip(-1),play:()=>start(),pause:()=>audio.pause()}))try{navigator.mediaSession.setActionHandler(action,fn)}catch{}
+ }
+ send('init');
+}

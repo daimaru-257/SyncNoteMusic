@@ -1,0 +1,278 @@
+body{--coral:#f15450;--sea:url(data:image/png;base64,SEA_HERE);--atlas:url(data:image/png;base64,ATLAS_HERE);--bar:clamp(76px,10.3vh,106px);--slate:#77767c;--c-ink:#16151a;--c-main:#fff;--c-side:#f7f6f6;--soft:rgba(47,40,60,.055);--line:rgba(20,20,30,.09);--player:#fff;--tint:#ff625e1a;--aside:clamp(184px,16.6vw,280px);--pane:clamp(290px,28vw,500px);font-family:"Segoe UI","Malgun Gothic",sans-serif}
+body[data-skin=dark]{--c-main:#17171c;--c-ink:#f8f6f9;--slate:#b2b0bc;--c-side:#1f1f25;--soft:#ffffff0e;--line:#ffffff16;--player:#242429;--coral:#ff827c;--tint:#ff676722}
+body[data-skin=auto]{--coral:color-mix(in srgb,var(--tone) 80%,#461327);--c-main:color-mix(in srgb,var(--tone) 4%,white);--c-side:color-mix(in srgb,var(--tone) 10%,white);--tint:color-mix(in srgb,var(--tone) 16%,transparent)}
+body:not([data-screen=edit]){overflow:hidden}
+body:not([data-screen=edit])>header,body:not([data-screen=edit])>main,body[data-screen=edit] #desk,[hidden],body[data-screen=library] #wide,body:not([data-screen=library]) #library{display:none!important}
+#desk{height:100dvh;display:flex;flex-direction:column;position:relative;isolation:isolate;color:var(--c-ink);font-size:clamp(14px,1.15vw,19px);background:var(--c-main);letter-spacing:-.03em}
+#desk button,#desk select{border:0;background:none;color:inherit;min-width:0;min-height:0;padding:7px;font:inherit;letter-spacing:inherit;border-radius:9px;gap:9px}
+#desk button:hover{background-color:var(--soft)}
+#desk .icon{width:1.38em;height:1.38em;stroke-width:1.7}
+#desk select{appearance:auto;padding:5px 2px;cursor:pointer}
+#desk button:focus-visible{outline:2px solid var(--coral);outline-offset:1px}
+#desk i{display:inline-flex;flex:none}
+#library{height:calc(100% - var(--bar));display:grid;grid-template-columns:var(--aside) minmax(0,1fr) var(--pane)}
+#side{background:var(--c-side);padding:26px 6% 14px;display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}
+.wordmark{display:flex;align-items:center;gap:10px;font-size:clamp(21px,1.8vw,30px);font-weight:650;letter-spacing:-.05em;white-space:nowrap}
+.logo{color:var(--coral)}.logo svg{width:1.25em;height:1.25em}
+#side .wordmark{margin:0 7% 26px}
+.search{display:flex;align-items:center;gap:9px;border:1px solid var(--line);color:var(--slate);background:var(--soft);border-radius:14px;padding:9px 13px;font-size:.92em;margin:0 2% 12px}
+.search:focus-within{border-color:var(--coral)}
+.search input{width:100%;background:none;outline:none;border:0;padding:0;color:var(--c-ink);min-width:0}
+.search input::placeholder{color:var(--slate)}
+#desk h4{display:flex;align-items:center;justify-content:space-between;color:var(--slate);margin:14px 7% 7px;font-size:.85em;letter-spacing:-.02em}
+#desk h4.line{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+#desk #makeList{padding:3px}
+.sideScroll{flex:1;overflow:auto;min-height:0}
+#desk #buckets button,#desk #userLists button,#desk .bottomSide button{justify-content:start;width:100%;padding:clamp(8px,1.1vh,19px) 7%;border-radius:12px;gap:13px;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+#desk button.picked{background:var(--tint)!important;color:var(--coral);font-weight:650!important}
+#desk #userLists .newPlaylist{color:var(--slate);font-size:.89em}
+.bottomSide{padding-top:9px;border-top:1px solid var(--line)}
+#desk .bottomSide button{font-size:.92em}
+#desk .bottomSide #folderAdd{color:var(--coral);font-weight:650}
+#browse{min-width:0;min-height:0;display:flex;flex-direction:column;--inner:clamp(20px,2.5vw,50px)}
+.browseHead,.tools,.miniHeader,.miniEdit,.info,.wideTop,.segments,.wideMain,.rightActions,.focusOptions,.fOffset,.transportMain,.seekbar,.volBar,.dockIcons,.source,.choice{display:flex;align-items:center}
+.browseHead{padding:clamp(22px,4.1vh,56px) var(--inner) clamp(17px,2.8vh,34px);gap:9px}
+#shelfName,.caption>*,.info>div>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shelfName{font-size:clamp(24px,2.57vw,45px);line-height:1.3;letter-spacing:-.06em;min-width:0}
+#demoTag{font-size:.72em;background:var(--soft);color:var(--slate);padding:3px 7px;white-space:nowrap}
+.tools{margin-left:auto;font-size:.87em;gap:4px;color:var(--slate)}
+#desk .tools select{margin-right:6px}
+#desk .tools button{padding:5px}#desk .tools button.picked{background:none!important}
+#desk .tools #groupPlay{color:var(--coral);background:var(--tint);border-radius:50%;margin-right:7px}
+#desk .tools #groupPlay svg{width:1.08em;height:1.08em}
+#desk .compactMenu{display:none}
+#desk *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,currentColor 18%,transparent) transparent}
+#shelf{overflow:auto;padding:0 var(--inner) 24px;min-height:0}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:clamp(13px,1.45vw,36px);row-gap:clamp(17px,3vh,38px);align-content:start}
+.entry{position:relative;display:flex;align-items:center;min-width:0;gap:9px;content-visibility:auto;contain-intrinsic-size:auto 68px}
+.cards .entry{contain-intrinsic-size:auto 275px}
+#desk .entryMain{display:flex;flex:1;text-align:left;align-items:center;padding:0;justify-content:start;gap:14px;white-space:normal}
+#desk .cards .entryMain{flex-direction:column;gap:9px;align-items:stretch}
+#desk .entryMain:hover{background:transparent}
+.cover,#desk button.cover,.art{background-position:center;background-size:cover;background-repeat:no-repeat;aspect-ratio:1/1;border-radius:12px;position:relative;display:block;flex:none}
+#desk button.cover{padding:0}
+.cover.stock,#desk button.stock,.art.stock{background-image:var(--atlas);background-size:304% 204%}
+.cover.unknown,#desk button.unknown,.art.unknown{background:radial-gradient(ellipse at 15% 0%,#ffffff4d,transparent 65%),linear-gradient(134deg,var(--tone),#222037)}
+.cover.unknown:after,.art.unknown:after{content:'♫';position:absolute;inset:0;display:grid;place-items:center;color:white;opacity:.84;font:bold 36px 'Segoe UI'}
+.cards .cover{width:100%;box-shadow:inset 0 0 0 1px #0000000a;transition:filter .2s}
+.cards .entry:hover .cover{filter:brightness(.85)}
+.caption{min-width:0}
+.caption strong{font-size:1.03em;font-weight:650;letter-spacing:-.045em}
+.caption>span{font-size:.91em;color:var(--slate);margin-top:2px}
+#desk .bars{display:none;position:absolute;bottom:6%;right:6%;align-items:center;gap:3px;height:26px;padding:0 6px;background:#11111161;border-radius:8px;z-index:1}
+#desk .activeSong .bars{display:flex}
+.bars i{background:white;width:3px;height:10px;border-radius:5px}.bars i:nth-child(2){height:18px;animation-delay:-.3s!important}.bars i:nth-child(3){height:7px;animation-delay:-.1s!important}.bars i:last-child{height:13px;animation-delay:-.5s!important}
+.playing .bars i{animation:eq .55s ease-in-out infinite alternate}
+#desk .actionsMore{color:var(--slate);padding:5px}
+#desk .cards .actionsMore{position:absolute;right:7px;top:7px;background:#16162280;backdrop-filter:blur(12px);color:white;border-radius:50%;opacity:0}
+#desk .entry:hover .actionsMore,#desk .actionsMore:focus{opacity:1}
+.tracks .entry{padding:9px 6px;border-bottom:1px solid var(--line);font-size:.93em}
+.tracks .entry:hover{background:var(--soft)}
+.tracks .cover{width:clamp(44px,4vw,60px);border-radius:7px}
+.extra{max-width:22%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;color:var(--slate);font-size:.94em}
+.activeSong .caption strong,.liked{color:var(--coral)!important}.liked svg path{fill:currentColor}
+.syncBadge{background:var(--tint);color:var(--coral)}
+.shelfEmpty{grid-column:1/-1;text-align:center;margin:20% auto;color:var(--slate);display:grid;gap:12px}
+#mini{--blush:color-mix(in srgb,var(--tone) 14%,var(--c-main));min-height:0;padding:0 clamp(21px,2.5vw,48px) 20px;display:flex;flex-direction:column;background:linear-gradient(160deg,var(--blush),color-mix(in srgb,var(--tone) 9%,var(--c-main)) 57%,color-mix(in srgb,#8575a8 19%,var(--c-main)));border-left:1px solid var(--line);overflow:auto}
+.miniHeader{justify-content:space-between;margin:clamp(12px,2.7vh,32px) -6px clamp(12px,2.6vh,30px)}
+#desk .miniHeader button:first-child{font-size:1.16em;font-weight:700}#desk .miniHeader button:first-child svg{width:.9em;height:.9em;color:var(--slate)}
+.bigArt{box-shadow:0 10px 24px #23181c30,inset 0 0 0 1px #00000009;transition:transform .25s}
+#mini .bigArt{width:min(100%,36vh);margin:0 auto}
+.bigArt:hover{transform:scale(1.015)}
+.info{width:100%;margin:clamp(12px,2.35vh,28px) 0 0;gap:3px}
+.info>div{flex:1;min-width:0}
+.songName{font-size:clamp(20px,1.84vw,38px);letter-spacing:-.055em;line-height:1.35}
+.artistName{font-size:1.02em;color:var(--slate);margin-top:5px}
+#desk .info button{padding:6px;flex:none}
+.info button:last-child{margin-right:-6px}
+.verse{display:flex;flex-direction:column;justify-content:center}
+.miniVerse{flex:1;min-height:115px;gap:clamp(6px,1.5vh,24px);margin:10px -3%}
+#desk .lyric{font-weight:600;letter-spacing:-.045em;white-space:pre-line;display:block;overflow-wrap:anywhere;line-height:1.38;text-align:center;font-size:1.16em;opacity:.54;padding:1px 2px;transition:opacity .2s;overflow:auto;max-height:13vh}
+#desk .lyric:hover:not(:disabled){opacity:.96;background:transparent}
+#desk .lyric.active{font-size:1.38em;opacity:1;font-weight:700;max-height:19vh}
+#desk .noLyric{align-self:center;opacity:.74;font-weight:500;font-size:15px;padding:8px 15px;border:1px solid currentColor}
+#mini .lyric{max-height:7vh}#mini .lyric.active{max-height:10vh}
+.miniEdit{justify-content:center;padding-bottom:1.3vh}
+#desk .miniEdit button{background:color-mix(in srgb,var(--c-main) 65%,transparent);padding:10px 20px;border-radius:30px;box-shadow:0 4px 14px #1911220d;border:1px solid #ffffff40;font-size:.9em;font-weight:600}
+.changed #desk [data-go=edit]:after{content:'';width:7px;height:7px;border-radius:50%;background:#ff7449}
+#desk #dock{height:var(--bar);display:flex;align-items:center;gap:clamp(12px,2.6vw,60px);padding:0 3%;background:var(--player);border-top:1px solid var(--line);flex:none}
+#desk #dock>div{gap:clamp(7px,1vw,16px)}
+#desk #dock button{flex:none;border-radius:12px}
+#desk #dock .icon{width:1.5em;height:1.5em}
+#desk #dock #mainPlay{width:clamp(45px,4vw,68px);aspect-ratio:1;background:var(--coral);color:white;border-radius:50%}
+#desk #mainPlay:hover{filter:brightness(1.13);transform:scale(1.04)}
+#desk .seekbar{order:2;flex:1;font-size:.86em;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:var(--slate);min-width:0}
+#desk .transportMain{order:1}
+#desk .volBar{order:3;gap:1px!important}
+#desk .dockIcons{order:4}
+#desk .volBar input{width:clamp(56px,8vw,160px)}
+.scrub{position:relative;flex:1;display:flex;align-items:center}
+#desk input[type=range]{display:block;cursor:pointer;appearance:none;border-radius:10px;background:linear-gradient(to right,var(--fill,var(--coral)) var(--pct),var(--line) var(--pct));height:5px;width:100%;margin:0;padding:0}
+#desk input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:var(--fill,var(--coral))}
+#desk input#mainVol{--fill:var(--slate);width:clamp(65px,8vw,184px);height:4px}
+#desk #focusWave,#desk #needle,#desk .focusOptions,#desk .fOffset,#desk #fBack,#desk #fForward,.goUp,#desk .goUp{display:none}
+#desk .toggled{color:var(--coral);background:var(--tint)}
+#repeatAll{position:relative}
+.repeatOne:after{content:'1';position:absolute;top:3px;right:1px;font:bold 12px sans-serif;background:var(--coral);color:#fff;padding:0 3px;border-radius:5px}
+#desk #wide{flex:1;min-height:0;display:flex;flex-direction:column}
+body:not([data-screen=library]) #desk{background:#1b1b36;color:white;--soft:#ffffff15;--slate:#fffd;--line:#ffffff42;--coral:#ff928d}
+#desk .backArt{position:absolute;inset:-16%;aspect-ratio:auto;z-index:-2;filter:blur(85px) saturate(1.24) brightness(.78);opacity:.92;pointer-events:none}
+#wide:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(140deg,#2c142749,#1e152f77 55%,#111b2c80)}
+.wideTop{height:clamp(64px,8.7vh,104px);justify-content:space-between;padding:0 2.6%;flex:none}
+.wideTop .wordmark{font-weight:550;letter-spacing:-.03em;font-size:1.4em}
+.wideTop .logo{color:white}
+.segments{position:absolute;left:50%;transform:translateX(-50%);border:1px solid #ffffff38;background:#ffffff0a;padding:4px;border-radius:32px}
+#desk .segments button{padding:7px clamp(16px,2.65vw,44px);border-radius:26px;font-size:.94em;font-weight:550}
+#desk .segments .selected{background:#ffffff35;box-shadow:inset 0 0 0 1px #ffffff26}
+.rightActions{gap:11px}
+.wideMain{justify-content:center;gap:7%;min-height:0;flex:1;padding:0 6% 2vh}
+.sleeve{width:min(40vw,52vh);min-width:0}
+.sleeve .bigArt{width:100%;border-radius:18px!important;box-shadow:0 20px 50px #0a071633}
+.sleeve .artistName{opacity:.74;font-size:1.2em}
+.sleeve .songName{font-size:clamp(24px,2.4vw,48px)}
+.sleeve .info{gap:16px}
+#desk .sleeve .info svg{width:1.72em;height:1.72em}
+.primaryVerse{width:46%;gap:clamp(13px,3vh,44px);font-size:clamp(20px,min(2.56vw,4.2vh),56px);max-height:100%}
+#desk .primaryVerse .lyric{text-align:left;opacity:.54;font-size:1em}
+#desk .primaryVerse .lyric.faint{opacity:.32}
+#desk .primaryVerse .lyric.active{font-size:1.2em;opacity:1}
+#desk .lyric.active .sung{color:#ffdbb7}
+#desk .lyric.active{animation:rise .31s ease-out}
+@keyframes rise{from{transform:translateY(.18em);opacity:.6}to{transform:none;opacity:1}}
+body:not([data-screen=library]) #desk #dock{--fill:white;position:relative;display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto 1fr;gap:clamp(6px,1.15vh,18px) 0;margin:0 1.45vw 2.1vh;padding:clamp(12px,2vh,24px) 3.2%;height:auto;border:1px solid #ffffff52;background:linear-gradient(120deg,#ffffff19,#ffffff0b);border-radius:clamp(17px,2.1vw,36px);box-shadow:0 10px 24px #0001;backdrop-filter:blur(25px)}
+#desk #wide~#dock input#mainVol{--fill:white}
+#wide~#dock .seekbar{grid-column:1/4;grid-row:1;order:0;font-size:.93em;color:white}
+#wide~#dock .transportMain{grid-column:2;grid-row:2;gap:2vw!important}
+#wide~#dock .volBar{grid-column:1;grid-row:2;justify-self:start}
+#wide~#dock .dockIcons{grid-column:3;grid-row:2;justify-self:end}
+#desk #wide~#dock #mainPlay{background:none;color:white}
+#desk #wide~#dock #mainPlay svg{width:2.5em;height:2.5em}
+#desk #wide~#dock .toggled{background:#ffffff25;color:white}
+body[data-screen=library] #desk #dock{display:flex;grid-template-columns:none}
+body[data-screen=library] #desk #dock .seekbar{order:2;color:var(--slate);font-size:.88em}
+body[data-screen=library] #desk #dock #mainPlay{background:var(--coral);color:white}
+body[data-screen=library] #desk #dock #mainPlay svg{width:1.55em;height:1.55em}
+body[data-screen=library] #desk #dock .transportMain{gap:1vw!important}
+body[data-screen=library] #desk #dock input#mainVol{--fill:var(--slate)}
+body[data-screen=library] #desk #dock .toggled{background:var(--tint);color:var(--coral)}
+body[data-screen=now] #toNow{display:none}
+body[data-screen=focus] #wide:before{background:var(--sea) center/cover}
+body[data-screen=focus] .backArt,body[data-screen=focus] .segments,body[data-screen=focus] #desk .dockIcons,body[data-screen=focus] #desk .volBar,body[data-screen=focus] #shuffle,body[data-screen=focus] #repeatAll,body[data-screen=focus] .sleeve [data-add]{display:none}
+body[data-screen=focus] .wideMain{position:relative;padding:0 4% 2vh}
+body[data-screen=focus] .sleeve{display:flex;align-items:center;position:absolute;top:0;left:2%;gap:14px;width:auto;max-width:50%;z-index:2}
+body[data-screen=focus] .sleeve .bigArt{width:clamp(44px,7.6vh,92px);border-radius:7px!important}
+body[data-screen=focus] .sleeve .info{margin:0;width:auto;overflow:hidden}
+body[data-screen=focus] .sleeve .songName{font-size:1.22em}
+body[data-screen=focus] .sleeve .artistName{font-size:.94em;margin-top:0}
+body[data-screen=focus] #desk .goUp{display:flex}
+body[data-screen=focus] .primaryVerse{width:94%;font-size:clamp(19px,min(3.3vw,4.25vh),55px);gap:clamp(12px,2.5vh,46px);padding-top:2.4vh}
+body[data-screen=focus] #desk .primaryVerse .lyric{text-align:center}
+body[data-screen=focus] #desk .primaryVerse .active{font-size:1.75em;text-shadow:0 5px 14px #0005}
+body[data-screen=focus] #desk .lyric.active .sung{color:#88f9df}
+body[data-screen=focus] #desk #dock{background:#06212ac9;--coral:#83f7df}
+body[data-screen=focus] #desk .focusOptions,body[data-screen=focus] #desk .fOffset,body[data-screen=focus] #desk #fBack,body[data-screen=focus] #desk #fForward{display:flex}
+body[data-screen=focus] #desk .focusOptions{grid-row:2;grid-column:1}
+#desk .focusOptions button,#desk .focusOptions select,#desk .fOffset button{border:1px solid var(--line);border-radius:30px;padding:8px 14px;font-size:.9em}
+#desk .focusOptions select{padding:7px 10px}
+#desk .fOffset{grid-row:2;grid-column:3;justify-content:end;font-size:.94em}
+#desk .fOffset button{padding:6px}
+#desk .fOffset b{min-width:3.75em;text-align:center;font-weight:500}
+#desk .jump{position:relative;font:600 12px "Segoe UI";min-width:35px;min-height:35px;padding-top:10px}
+#desk #dock .jump svg{position:absolute;width:30px;height:30px;top:2px}
+body[data-screen=focus] #desk #dock #mainPlay{background:white;color:#0e2027}
+body[data-screen=focus] #desk #dock #mainPlay svg{width:1.7em;height:1.7em}
+body[data-screen=focus] .scrub{height:clamp(28px,5.5vh,75px)}
+body[data-screen=focus] #desk #focusWave{display:block;position:absolute;inset:0}
+body[data-screen=focus] #desk #needle{display:block;position:absolute;top:0;height:100%;width:3px;border-radius:4px;background:white;pointer-events:none}
+body[data-screen=focus] #desk #position{opacity:0;height:100%;z-index:1}
+#desk .focusOptions button.toggled{color:#8affdc!important;border-color:#8affdc!important}
+.popup{background:#24242c;color:#fff}
+.choice{gap:5px}.choice button{flex:1;padding:0 9px}
+.popup button.chosen{background:#644ea6;color:white}
+#sheetBody,#sources{max-height:56vh;overflow:auto;margin-top:15px;scrollbar-width:thin}
+#sources{max-height:24vh}
+.source{gap:10px;justify-content:space-between;overflow-wrap:anywhere;margin-bottom:5px;font-size:13px}
+#sheetBody>button{width:100%;margin-top:5px;justify-content:start;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:9px 13px}
+#sheetBody>button.primary{position:sticky;top:0;z-index:1}
+#sheetTitle{max-width:90%;overflow-wrap:anywhere}
+#toast{bottom:13%;pointer-events:none}
+body[data-screen=edit] .art{background-size:cover}
+body[data-screen=edit] .art.stock{background-size:304% 204%}
+@media(min-width:1800px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-height:760px){
+ #side{padding-block:15px 8px}#side .wordmark{margin-bottom:14px}
+ #desk #buckets button,#desk #userLists button,#desk .bottomSide button{padding-block:7px}
+ #desk h4.line{padding-top:8px;margin-top:10px}
+ #desk h4{margin-top:7px}
+ .browseHead{padding-block:20px 16px}
+ .miniHeader{margin-block:14px}
+ #mini{padding-bottom:12px}
+ .info{margin-top:12px}
+ .miniEdit{padding-bottom:0}
+}
+@media(max-width:1160px){
+ #library{--aside:168px;--pane:260px}
+ #side{padding-inline:8px}
+ #desk #dock{gap:1.25vw}
+ #desk #dock>div{gap:5px}
+ #browse{--inner:17px}
+ .browseHead{gap:5px}
+ #shelfName{font-size:22px}
+ .tools{gap:1px}
+ #mini{padding-inline:18px}
+ .tracks .extra{display:none}
+ .cards{gap:18px 12px}
+ #desk .fOffset span{display:none}
+}
+@media(max-width:970px){
+ #desk .compactMenu{display:flex}
+ #library{grid-template-columns:minmax(0,1fr) var(--pane)}
+ #side{display:none}
+ .openSide #side{display:flex;position:absolute;inset:0 auto var(--bar) 0;z-index:5;width:228px;box-shadow:8px 0 26px #19182833}
+ #desk #dock .volBar{display:none}
+ .wideTop .wordmark{font-size:17px}
+ #desk .rightActions{gap:3px}
+ #desk .segments button{padding:5px 12px}
+ #desk #wide~#dock .transportMain{gap:1vw!important}
+ #desk .focusOptions button{font-size:0;padding:8px}#desk #dock .focusOptions button svg{width:19px;height:19px}
+ .wideMain{padding:0 4%;gap:5%}
+ .sleeve{width:42vw}
+ .primaryVerse{width:51%}
+}
+@media(max-width:780px){
+ #library{display:block}#browse{height:100%}#mini{display:none}
+ #desk .wideTop .wordmark{display:none}
+ .wideTop{justify-content:end}
+ .segments{left:14px;transform:none}
+ #desk #dock{padding-inline:2%}
+ #desk #dock button{padding:4px}
+ #desk .fOffset b{min-width:0}
+ #desk .fOffset button{padding:3px}
+ #desk .fOffset{font-size:12px}
+ #desk #dock .icon{width:18px;height:18px}
+ .sleeve .info{gap:3px}
+ .sleeve .info [data-add]{display:none}
+ .primaryVerse{font-size:2.85vw}
+ body[data-screen=focus] .sleeve{max-width:77%}
+}
+@media(max-width:610px){
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #desk #order{max-width:85px}
+ #desk .tools #groupPlay{margin-right:0}
+ #desk #dock #mainPlay{width:36px}
+ #desk #dock .dockIcons{gap:0}
+ body[data-screen=library] #desk #dock .transportMain{gap:4px!important}
+ #desk #shuffle,#desk #repeatAll,#desk #fSpeed,#desk #dock #fForward,#desk #dock #fBack{display:none!important}
+ body[data-screen=now] .wideMain{flex-direction:column;gap:2vh}
+ body[data-screen=now] .sleeve{display:flex;gap:12px;width:94%}
+ body[data-screen=now] .sleeve .bigArt{width:min(25vw,20vh)}
+ body[data-screen=now] .sleeve .info{width:60%;margin:0}
+ body[data-screen=now] .primaryVerse{width:94%;font-size:min(5vw,3.3vh);gap:2vh}
+ body[data-screen=now] #desk .primaryVerse button{text-align:center}
+ body[data-screen=focus] .primaryVerse{font-size:min(4.25vw,3.8vh);gap:2vh;padding-top:8vh}
+ body[data-screen=focus] #desk .primaryVerse .active{font-size:1.38em}
+ #desk .rightActions button{font-size:0;gap:0}#desk .rightActions button .icon{width:18px;height:18px}
+ .wideTop{height:52px}
+}
+@media(max-height:550px){#desk .primaryVerse .lyric.faint{display:none}#desk .primaryVerse{padding-top:7vh}}
+
