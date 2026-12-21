@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("SyncNote Music")]
 [assembly: AssemblyProduct("SyncNote Music")]
 [assembly: AssemblyDescription("로컬 음악 플레이어와 싱크 가사 편집기")]
-[assembly: AssemblyVersion("2.5.0.0")]
-[assembly: AssemblyFileVersion("2.5.0.0")]
+[assembly: AssemblyVersion("2.6.0.0")]
+[assembly: AssemblyFileVersion("2.6.0.0")]
 
 internal static class Program {
     internal static bool Testing;
@@ -112,7 +112,7 @@ internal sealed partial class PlayerWindow:Form{
         Controls.Add(status);
         if(Program.Testing){
             ShowInTaskbar=false;Opacity=0;Program.Result=2;
-            timeout=new Timer{Interval=70000};
+            timeout=new Timer{Interval=100000};
             timeout.Tick+=delegate{Console.Error.WriteLine("Startup timed out.");Finish(3);};
             timeout.Start();
         }
@@ -163,9 +163,44 @@ internal sealed partial class PlayerWindow:Form{
             web.Navigate(Page);
         }catch(Exception ex){if(!IsDisposed){Program.Error(ex);Finish(1);}}
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool RegisterHotKey(IntPtr window,int id,uint modifiers,uint key);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool UnregisterHotKey(IntPtr window,int id);
+    static readonly string[] mediaCommands={"nexttrack","previoustrack","stop","toggle"};
+    int registeredKeys;
+    void ReleaseMediaKeys(){
+        while(registeredKeys>0)UnregisterHotKey(Handle,6400 + --registeredKeys);
+    }
+    void SetMediaKeys(bool enable){
+        ReleaseMediaKeys();
+        if(enable&&!Program.Testing){
+            for(int i=0;i<mediaCommands.Length;i++){
+                if(!RegisterHotKey(Handle,6400+i,0x4000,(uint)(0xB0+i))){ReleaseMediaKeys();break;}
+                registeredKeys++;
+            }
+        }
+        Send(new{type="keys26",enabled=registeredKeys>0,failed=enable&&registeredKeys==0});
+    }
+    protected override void WndProc(ref Message m){
+        if(m.Msg==0x0312&&loaded&&(registeredKeys>0||Program.Testing)){
+            int index=(int)m.WParam-6400;
+            if(index>=0&&index<(Program.Testing?mediaCommands.Length:registeredKeys)){Send(new{type="media26",action=mediaCommands[index]});return;}
+        }
+        base.WndProc(ref m);
+    }
+    protected override void OnHandleDestroyed(EventArgs e){
+        ReleaseMediaKeys();
+        base.OnHandleDestroyed(e);
+    }
     void OnMessage(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Page)return;
         string msg=e.TryGetWebMessageAsString();
+        if(msg=="keys26:on"||msg=="keys26:off"){SetMediaKeys(msg=="keys26:on");return;}
+        if(Program.Testing&&msg=="testMedia26"){
+            Message testKey=Message.Create(Handle,0x0312,(IntPtr)6402,IntPtr.Zero);
+            WndProc(ref testKey);return;
+        }
         if(Commands(msg,e))return;
         if(Program.Testing&&msg.StartsWith("snap:")){Snapshot(msg.Substring(5));return;}
         if(Program.Testing&&msg=="probe"){Probe();return;}

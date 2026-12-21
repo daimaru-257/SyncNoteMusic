@@ -116,12 +116,15 @@ function monitorNext(ended=false){
 function bindAudio(){
  connectAudio(audio);
  const el=audio,play=el.onplay,pause=el.onpause,update=el.ontimeupdate;
- el.onplay=()=>{if(activeGraph?.ctx.state==='suspended')activeGraph.ctx.resume().catch(()=>{});play();updatePlay();wakeControls();sampleWhen=0;listeningTick()};
- el.onpause=()=>{if(!el.ended)cancelJoin();finishFade();pause();updatePlay();wakeControls();flushHistory()};
+ el.onplay=()=>{if(activeGraph?.ctx.state==='suspended')activeGraph.ctx.resume().catch(()=>{});play();updatePlay();wakeControls();sampleWhen=0;listeningTick();mediaState26()};
+ el.onpause=()=>{listeningTick(true);if(!el.ended)cancelJoin();finishFade();pause();updatePlay();wakeControls();flushHistory();mediaState26()};
+ const seeked=el.onseeked;
+ el.onseeked=()=>{samplePos=el.currentTime;sampleWhen=performance.now();seeked();mediaState26()};
  el.onseeking=()=>{cancelJoin();sampleWhen=0;finishFade()};
  el.onvolumechange=()=>{syncJoinVolume();updateVolume();if(tail){tail.el.muted=el.muted;if(tail.automated)tail.el.volume=el.volume}};
  el.ontimeupdate=()=>{rangeTick();update();listeningTick();monitorNext()};
  el.onended=()=>{
+   runCounted=false;playedInRun=0;
    if(beat){if(beat.repeat)beatReplay();else beatClock();return}
    if($('syncMaker').open){makerClock();return}
    if(abB!==null){seek(abA,true);start();return}

@@ -155,7 +155,7 @@ function startLibrary(){
  on('repeatAll',()=>{repeatMode=(repeatMode+1)%3;drawOrder()});
  on('mainPlay',()=>{if(duration)toggle();else if(!scanning)send('files')});
  on('mainMute',()=>$('mute').click());
- initListening();initStudio();initMaker();initWords();bindAudio();
+ initListening();initInsights();initStudio();initAudioTools();initMaker();initWords();bindAudio();
  $('mainVol').oninput=e=>{$('volume').value=e.target.value;audio.muted=false;volume();updateVolume()};
  $('position').oninput=e=>seek(duration*e.target.value/10000);
  $('fSpeed').innerHTML=$('speed').innerHTML;
@@ -189,8 +189,6 @@ function startLibrary(){
   if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();switchTo('library');document.body.classList.add('openSide');$('search').focus()}
  },true);
  new ResizeObserver(drawFocus).observe($('focusWave'));
- if('mediaSession' in navigator){
-    for(const [action,fn] of Object.entries({nexttrack:()=>skip(1),previoustrack:()=>skip(-1),play:()=>start(),pause:()=>audio.pause()}))try{navigator.mediaSession.setActionHandler(action,fn)}catch{}
- }
+ initMedia26();
  send('init');
 }

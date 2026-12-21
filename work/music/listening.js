@@ -46,17 +46,19 @@ function refreshSmart(){
 }
 let sampleTrack=null,samplePos=0,sampleWhen=0,playedInRun=0,runCounted=false;
 function stats(t){return historyById[t.id]||{ms:0,plays:0,last:0}}
-function flushHistory(){if(historyTimer){clearTimeout(historyTimer);historyTimer=0;storePref('listens',historyById)}}
-function listeningTick(){
+function flushHistory(){if(historyTimer){clearTimeout(historyTimer);historyTimer=0;storePref('listens',historyById);storePref('daily26',daily26)}}
+function listeningTick(finalSample=false){
  const when=performance.now(),pos=audio.currentTime,elapsed=when-sampleWhen;
- if(nowTrack&&sampleTrack===nowTrack.id&&duration&&!audio.paused&&!audio.seeking&&mode!=='edit'&&loop<0&&elapsed>0){
+ if(nowTrack&&sampleTrack===nowTrack.id&&duration&&(finalSample||!audio.paused)&&!audio.seeking&&mode!=='edit'&&loop<0&&abA===null&&!beat&&!$('syncMaker').open&&sampleWhen>0&&elapsed>0){
   const moved=(pos-samplePos)*1000/audio.playbackRate;
   if(moved>0&&Math.abs(moved-elapsed)<Math.max(160,elapsed*.15)){
    const n=historyById[nowTrack.id]??=stats(nowTrack);
    const ms=Math.round(Math.min(moved,elapsed)),first=!n.last;
    playedInRun+=ms;n.ms+=ms;n.last=Date.now();
-   if(!runCounted&&playedInRun>=Math.min(30000,duration*.5)){n.plays++;runCounted=true;refreshSmart()}
-   else if(first)refreshSmart();
+   const counted=!runCounted&&playedInRun>=Math.min(30000,duration*.5);
+   recordDay(nowTrack.id,ms,counted);
+   if(counted){n.plays++;runCounted=true;refreshSmart()}
+   else if(first||ruleId&&Math.floor((n.ms-ms)/60000)!==Math.floor(n.ms/60000))refreshSmart();
    if(!historyTimer)historyTimer=setTimeout(flushHistory,3500);
   }
  }
@@ -76,6 +78,7 @@ function smartSongs(data){
  const done=data.filter(t=>statusOf(t)==='검수 완료');
  const sums=[['감상 시간',spanTime(total)],['들어 본 곡',played.length+'곡'],['검수 완료',done.length+'곡']];
  $('summary').replaceChildren(...sums.map(([a,b])=>{const d=make('div','','');d.append(make('span','',a),make('strong','',b));return d}));
+ const matching=resolveSmart(data);if(matching)return matching;
  const day=86400000;
  const tabs={
   recent:['최근 재생',()=>played.sort((a,b)=>stats(b).last-stats(a).last)],

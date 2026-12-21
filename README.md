@@ -2,17 +2,37 @@
 
 Windows에서 PC에 저장한 음악을 들으며 가사 시간을 맞출 수 있는 플레이어입니다.
 
-**[Windows x64 실행 파일 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v2.5.0/SyncNoteMusic-2.5.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v2.5.0)
+**[Windows x64 실행 파일 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v2.6.0/SyncNoteMusic-2.6.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v2.6.0)
 
 ![앨범 감상](preview/now.png)
 
-[전체 가사](preview/focus.png) · [대기열](preview/queue.png) · [재생 설정](preview/preferences.png)
+[전체 가사](preview/focus.png) · [대기열](preview/queue.png) · [재생 설정](preview/preferences.png) · [청취 통계](preview/insights.png) · [스마트 목록](preview/rule.png) · [음향 설정](preview/sound.png)
 
 ## 시작하기
 
 폴더 추가로 음악을 등록한 뒤 앨범 표지를 눌러 가사 화면을 여세요. 같은 이름의 LRC, SRT, VTT 파일을 함께 읽습니다. 싱크 편집에서 가사 시간을 조절한 뒤 LRC 저장으로 내보낼 수 있습니다.
 
 Windows x64용 로컬 음악 플레이어와 싱크 가사 편집기입니다. 실행 환경은 .NET Framework 4.8과 Microsoft Edge WebView2 런타임입니다. 기존 버전을 종료한 뒤 새 실행 파일을 여세요. 보관함과 설정은 같은 PC의 `%LOCALAPPDATA%\SyncNote Music`을 사용합니다.
+
+## 2.6에서 추가한 기능
+
+### 스마트 플레이리스트
+
+1. **스마트 목록 → 조건 만들기**를 열고 이름을 입력합니다. 아티스트, 제목, 앨범, 폴더, 파일 형식, 좋아요, 가사 상태, 재생 횟수, 감상 시간, 마지막 재생, 추가 경과일 중에서 최대 8개를 조합할 수 있습니다.
+2. ‘모든 조건 일치’ 또는 ‘하나 이상 일치’를 고르고 정렬 순서를 정하세요. ‘마지막 재생’은 한 번 이상 재생한 곡의 경과 일수를 뜻합니다. ‘추가한 지’는 보관함에 등록한 시점을 기준으로 합니다.
+3. 예를 들어 좋아요를 표시한 곡 중 재생 횟수가 3회 이하인 곡만 모을 수 있습니다. 미리보기에서 곡 수를 확인한 뒤 저장하면 현재 보관함을 기준으로 목록을 다시 계산합니다. 기본 목록 옆의 선택 상자에서 불러오고 연필 버튼으로 수정하거나 삭제합니다.
+
+### 청취 통계
+
+**스마트 목록 → 청취 통계**에서 최근 7일, 최근 30일 또는 전체 기간을 선택합니다. 날짜별 막대에 마우스를 올리면 그날의 감상 시간이 나옵니다. 순위는 감상 시간 기준 상위 10개이며 노래, 아티스트, 앨범을 선택해 재생할 수 있습니다. 통계 화면 예시는 가상 데모 기록을 사용합니다.
+
+기존 버전의 누적 감상 시간과 재생 횟수는 전체 기간에 유지됩니다. 날짜별 기록은 2.6에서 들은 시점부터 PC의 지역 날짜를 기준으로 최근 30일만 보관합니다. 데모 보관함과 개인 보관함을 따로 집계하며 싱크 편집 및 구간 반복 중에는 집계하지 않습니다.
+
+### 음향과 미디어 키
+
+- **Ctrl+E → 음향 · 키**에서 현재 10밴드 EQ에 이름을 붙여 저장하거나 다시 적용할 수 있습니다. 좌우 균형, 모노 합성, 출력 감쇠(−12~0 dB)는 EQ와 독립적으로 적용됩니다. ‘싱크 편집 중에는 효과 끄기’를 선택하면 편집 중 출력 조절도 해제됩니다.
+- 재생·일시 정지, 이전 곡, 다음 곡, 정지 키와 Windows 미디어 컨트롤을 지원합니다. 기본값은 시스템의 미디어 연동입니다. 다른 앱 사용 중에도 SyncNote를 우선하려면 **다른 앱 사용 중에도 미디어 키 받기**를 켜세요. Windows에 네 키를 모두 등록할 수 없으면 등록한 키를 반납하고 기본 연동을 유지합니다. 하드웨어와 드라이버에 따라 미디어 키 동작이 다를 수 있습니다.
+- 청취 기록, 스마트 목록, EQ 프리셋과 설정은 현재 PC에 저장합니다. 앱은 음악과 가사를 외부 서버에 전송하지 않습니다.
 
 ## 2.5의 곡 전환과 감상 화면
 
@@ -69,7 +89,7 @@ Windows x64에서 PowerShell 7, Node.js 18 이상, .NET Framework 4.8을 사용�
 
 ```powershell
 .\build.ps1
-$test = Start-Process -FilePath .\outputs\SyncNoteMusic-2.5.0.exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
+$test = Start-Process -FilePath .\outputs\SyncNoteMusic-2.6.0.exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
 $test.ExitCode
 ```
 

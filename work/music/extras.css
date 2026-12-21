@@ -1,0 +1,86 @@
+#desk .smartBar{display:flex;align-items:center;gap:7px;margin-bottom:10px}
+#desk .smartBar :is(button,select){background:var(--soft);font-weight:600;font-size:13px;white-space:nowrap;min-height:33px;padding:6px 11px;gap:6px}
+#desk .smartBar button:hover{box-shadow:inset 0 0 0 1px var(--coral)}
+#desk #insightsOpen{background:var(--tint);color:var(--coral)}
+#desk .smartBar .icon{width:15px;height:15px}
+#desk #rulePick{flex:1;max-width:280px;margin-left:auto;text-overflow:ellipsis}
+body[data-skin=dark] #rulePick{color-scheme:dark}
+#desk .customList :is(#smartSelect,#filters){display:none!important}
+.customList #smartHint{margin-top:9px}
+dialog.extraPanel{width:min(94%,565px);background:linear-gradient(145deg,#292937,#1c1c27 65%);border:1px solid #ffffff20;padding:20px 24px;color:#f8f7ff;font-size:14px;letter-spacing:-.02em}
+.extraPanel::backdrop{background:#10101c66;backdrop-filter:blur(8px)}
+.extraPanel h2,.split26,.line26,.extraPanel label,.tabs26,.ruleRow{display:flex;align-items:center;gap:9px}
+.extraPanel h2,.split26,.extraPanel label{justify-content:space-between}
+.extraPanel h2{margin:0 0 14px;font-weight:700;letter-spacing:-.04em}
+.extraPanel p{font-size:12px;line-height:1.55;color:#b8b6ca;word-break:keep-all;margin:10px 0}
+.extraPanel button:not(.close),#openAudioTools{font-size:13px;min-height:32px;padding:5px 11px}
+.extraPanel :is(input:not([type=range],[type=checkbox]),select){background:#14141f;border:1px solid #ffffff1c;color:white;border-radius:9px;font-size:13px;padding:8px 10px;min-width:0;max-width:100%;height:36px;color-scheme:dark}
+.extraPanel :is(input,select,button):focus-visible{outline:2px solid #b29aff;outline-offset:1px}
+.extraPanel label,.line26{margin:11px 0}
+.extraPanel input,.line26 select,.ruleRow :nth-child(3),.tabs26 button{flex:1;min-width:0}
+.extraPanel input[type=checkbox]{flex:none;width:18px;height:18px;accent-color:#aa88ff;cursor:pointer}
+.extraPanel input[type=range]{width:auto;height:22px;background:transparent;padding:0;border:none;accent-color:#bb9fff}
+.extraPanel output{width:72px;text-align:right;font-variant-numeric:tabular-nums;color:#d7c4ff;font-weight:600}
+.extraPanel .split26{padding-top:12px;border-top:1px solid #ffffff19;margin-top:12px}
+#ruleDialog .split26 select{flex:1}
+#ruleRows{margin-top:14px}
+.ruleRow{margin:8px 0;gap:5px}
+.ruleRow select:first-child{width:29%}
+.ruleRow select:nth-child(2){width:22%}
+#ruleDialog #ruleSave{margin-left:auto}
+#ruleDialog .removeRule{padding:0 8px}
+#ruleDelete{color:#ffaba3}
+#insights{width:min(94%,610px)}
+.tabs26{background:#12121d;border-radius:12px;gap:4px;padding:4px}
+.tabs26 button{border:none;background:none;color:#acabbf;border-radius:9px}
+.tabs26 button[aria-pressed=true]{background:#404052;color:#fff}
+#totals26{display:grid;grid-template-columns:1.3fr 1fr 1fr;padding:17px 0 9px}
+#totals26>div{display:grid;gap:5px;padding-left:14px;border-left:1px solid #ffffff1f}
+#totals26>div:first-child{border:0;padding-left:0}
+#totals26 strong{font-size:clamp(16px,2vw,22px);letter-spacing:-.04em}
+#totals26>div:first-child strong,#chartValue{color:#9cf2df}
+.extraPanel small{font-size:12px;color:#bbb9d2}
+#chartWrap{background:#ffffff07;border-radius:14px;padding:12px 15px;margin-top:9px}
+#chartWrap .split26{margin:0;border:none;padding:0}
+#dailyChart{display:flex;align-items:stretch;gap:4px;height:104px;margin-top:8px}
+#insights .day26{background:none;border:0;display:flex;flex-direction:column;justify-content:end;padding:0;gap:6px;min-width:0;flex:1;position:relative}
+.day26 i{display:block;width:76%;max-width:36px;background:#494957;border-radius:6px 6px 2px 2px}
+.day26 i.listened{background:linear-gradient(#c1b1ff,#8565de)}
+.day26:hover i,.day26:focus i,.day26:last-child i.listened{background:#76ddc9}
+.day26 span{font-size:11px;color:#cfccdf;white-space:nowrap}
+.month .day26:not(:nth-child(5n)) span{visibility:hidden}
+#rankRows{max-height:clamp(120px,24vh,260px);overflow:auto;scrollbar-width:thin;margin:6px 0}
+#insights .rank26{display:flex;justify-content:start;width:100%;border:none;background:transparent;gap:10px;padding:7px 3px;text-align:left}
+#insights .rank26:hover{background:#ffffff0b}
+.rank26 .cover{width:34px;height:34px;border-radius:8px}
+.rank26 div{flex:1;min-width:0}
+.rank26 div>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank26 div small{margin-top:2px}
+.rank26 b{color:#c8b3ff;text-align:center;width:19px}
+.rank26>span:last-child{min-width:70px;text-align:right}
+@media(max-width:560px){
+ dialog.extraPanel{padding:13px}
+ #desk .smartBar{gap:4px}
+ #desk .smartBar :is(button,select){font-size:12px;padding:5px 7px;min-height:31px}
+ #desk .smartBar :is(#ruleAdd,#insightsOpen) .icon{display:none}
+ .extraPanel :is(input:not([type=range],[type=checkbox]),select){padding:5px}
+ #openAudioTools .icon{display:none}
+ #eqCaption{font-size:11px}
+ #insights .rank26{gap:5px}
+ #dailyChart{gap:2px}
+}
+@media(max-height:585px){#desk .smartBar{margin-bottom:6px}#desk .smartBar :is(button,select){min-height:26px;padding-block:3px}}
+.extraPanel small{background:transparent;padding:0;font-weight:500}
+.extraPanel select{appearance:auto;cursor:pointer}
+#rulePick option{color:var(--c-ink);background:var(--c-main)}
+#rankRows{max-height:clamp(108px,calc(90vh - 394px),248px)}
+#insights #statNote{margin:8px 0 0;line-height:1.4}
+#insights .split26{margin-top:8px;padding-top:8px}
+#chartWrap .split26{margin:0;padding:0}
+#insights #chartWrap{padding-bottom:10px}
+#dailyChart.month .day26 span{font-size:10px}
+#insights .rank26{padding:5px 3px}
+#insights .rank26 div small{margin-top:1px}
+#insights .day26 i{flex:none}
+@media(max-height:690px){#insights{padding-block:14px}#insights h2{margin-bottom:8px}#dailyChart{height:80px}#totals26{padding-block:10px 6px}#rankRows{max-height:112px}#ruleDialog input,#ruleDialog select{height:30px!important}#ruleDialog h2{margin-bottom:6px}#ruleDialog .split26{margin-top:6px;padding-top:6px}#ruleDialog #ruleRows{margin-top:6px}#ruleDialog .ruleRow{margin:5px 0}}
+@media(max-width:410px){#desk .smartBar :is(button,select){font-size:11px;padding:4px}#ruleRows .ruleRow{flex-wrap:wrap}#ruleRows .ruleRow :nth-child(3){min-width:75px}}

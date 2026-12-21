@@ -34,6 +34,12 @@
  <button data-icon="grid" id="gridView" title="격자로 보기"></button><button data-icon="menu" id="listView" title="목록으로 보기"></button>
  </div></div>
  <div id="smartPanel" hidden>
+ <div class="smartBar">
+  <button id="insightsOpen" data-icon="spark">청취 통계</button>
+  <select id="rulePick" aria-label="내 스마트 목록"><option value="">기본 목록</option></select>
+  <button id="ruleEdit" title="선택한 조건 편집" data-icon="pen" hidden></button>
+  <button id="ruleAdd" data-icon="plus">조건 만들기</button>
+ </div>
  <div id="summary"></div>
  <select id="smartSelect" aria-label="스마트 목록 선택"></select><div id="filters"></div>
  <div id="smartHint"></div>
@@ -84,7 +90,7 @@
 <dialog id="prefs" class="popup">
  <form method="dialog"><h2>설정<button class="close bare" data-icon="close" title="닫기"></button></h2></form>
  <p>보관함 테마</p><div class="choice"><button data-theme="light">라이트</button><button data-theme="dark">다크</button><button data-theme="auto">앨범 색상</button></div>
- <button id="eqFromPrefs" data-icon="tuner">이퀄라이저</button><button id="soundPrefs" data-icon="sliders">재생 · 가사 · 취침 타이머</button>
+ <button id="eqFromPrefs" data-icon="tuner">이퀄라이저 · 음향 · 미디어 키</button><button id="soundPrefs" data-icon="sliders">재생 · 가사 · 취침 타이머</button>
  <p>음악 폴더와 파일</p><div id="sources"></div>
  <p>등록한 폴더는 실행할 때 하위 폴더까지 다시 읽습니다. 보관함에서 제외해도 원본 파일은 유지됩니다.</p>
  <footer><button id="rescan" data-icon="reset">새로 고침</button><button id="manageFolder" data-icon="folderPlus">폴더 추가</button></footer>
@@ -116,7 +122,7 @@
 <dialog id="equalizer" class="popup">
  <form method="dialog"><h2>이퀄라이저<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
  <div class="eqTitle"><button id="eqPower" aria-pressed="false"><i></i><span>사용 안 함</span></button>
- <div id="eqCaption"></div></div>
+ <div id="eqCaption"></div><button id="openAudioTools" data-icon="sliders">음향 · 키</button></div>
  <div id="presets"></div>
  <div id="equalizerPlot"><canvas width="1200" height="170" id="responseChart" aria-label="설정한 음역별 증폭량"></canvas></div>
  <div id="bands"></div>
@@ -132,4 +138,35 @@
 <dialog id="sheet" class="popup">
  <form method="dialog"><h2><span id="sheetTitle"></span><button class="bare close" data-icon="close" title="닫기"></button></h2></form>
  <div id="sheetBody"></div>
+</dialog>
+<dialog id="ruleDialog" class="popup extraPanel">
+ <form method="dialog"><h2>스마트 목록<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+ <label>목록 이름<input type="text" id="ruleName" maxlength="48" placeholder="예) 다시 듣는 보컬곡"></label>
+ <div class="split26"><select aria-label="일치 방식" id="ruleLogic"><option value="all">모든 조건 일치</option><option value="any">하나 이상 일치</option></select>
+ <select aria-label="정렬" id="ruleSort"><option value="plays">많이 들은 순</option><option value="last">최근 재생순</option><option value="ms">감상 시간순</option><option value="date">최근 추가순</option><option value="title">노래 이름순</option></select></div>
+ <div id="ruleRows"></div><button id="moreRule" data-icon="plus">조건 추가</button>
+ <p id="ruleCount" aria-live="polite"></p>
+ <div class="split26"><button id="ruleDelete">목록 삭제</button><button id="ruleSave" class="primary">저장하고 보기</button></div>
+</dialog>
+<dialog id="insights" class="popup extraPanel">
+ <form method="dialog"><h2>청취 통계<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+ <div id="periodBar" class="tabs26"><button data-days="7">최근 7일</button><button data-days="30">최근 30일</button><button data-days="0">전체 기간</button></div>
+ <div id="totals26"></div>
+ <div id="chartWrap"><div class="split26"><strong>날짜별 감상 시간</strong><small id="chartValue"></small></div><div id="dailyChart"></div></div>
+ <div class="split26"><strong>많이 들은 순위</strong><select id="rankGroup" aria-label="순위 분류"><option value="track">노래</option><option value="artist">아티스트</option><option value="album">앨범</option></select></div>
+ <div id="rankRows"></div><p id="statNote"></p>
+</dialog>
+<dialog id="audioTools" class="popup extraPanel">
+ <form method="dialog"><h2>음향 · 미디어 키<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+ <strong>내 EQ 프리셋</strong>
+ <div class="line26"><input id="eqName" aria-label="프리셋 이름" maxlength="28" placeholder="현재 10밴드 설정에 이름 붙이기"><button id="eqStore">저장</button></div>
+ <div class="line26" id="eqRecall"><select id="myEQ" aria-label="내 EQ 프리셋"></select><button id="eqLoad">적용</button><button id="eqDrop">삭제</button></div>
+ <p id="profileNote" aria-live="polite"></p>
+ <div class="split26"><strong>출력 조절</strong><button id="audioDefault">기본값</button></div>
+ <label>좌우 균형<input type="range" id="pan26" min="-100" max="100"><output id="balanceValue"></output></label>
+ <label>출력 감쇠<input type="range" id="trim26" min="-12" max="0" step="0.5"><output id="trimValue"></output></label>
+ <label>모노로 듣기<input id="mono26" type="checkbox"></label>
+ <p id="audioNote"></p>
+ <label>다른 앱 사용 중에도 미디어 키 받기<input id="hot26" type="checkbox"></label>
+ <p id="keysNote"></p>
 </dialog>

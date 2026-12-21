@@ -1,4 +1,4 @@
-// The audio graph is created only after EQ has been enabled.
+// One graph serves both gapless decks, EQ and stereo routing.
 const bandHz=[31,63,125,250,500,1000,2000,4000,8000,16000];
 const toneProfiles={
  '플랫':[0,0,0,0,0,0,0,0,0,0],
@@ -32,8 +32,8 @@ function bankResponse(bank,values){
 function makeGraph(ctx){
  const inGain=ctx.createGain(),bank=createBank(ctx);
  let node=inGain;for(const filter of bank){node.connect(filter);node=filter}
- node.connect(ctx.destination);
- return {ctx,inGain,bank};
+ const matrix=makeOutput(ctx,node);
+ return {ctx,inGain,bank,matrix};
 }
 function connectAudio(el){
  if(!activeGraph||sources.has(el))return;
@@ -72,21 +72,22 @@ function paintCurve(db){
 }
 function syncEQ(save=true){
  const values=toneProfiles[eqPref.profile];
- if(eqActive()&&!activeGraph){
+ if((eqActive()||outputActive())&&!activeGraph){
    try{
     activeGraph=makeGraph(new AudioContext());previewBank=null;
     connectAudio(audio);if(tail)connectAudio(tail.el);
    }catch{eqPref.enabled=false;eqWarning='이 기기에서 이퀄라이저를 열지 못했습니다.'}
  }
- if(activeGraph?.ctx.state==='suspended'&&eqActive())activeGraph.ctx.resume().catch(()=>{});
+ if(activeGraph?.ctx.state==='suspended'&&(eqActive()||outputActive()))activeGraph.ctx.resume().catch(()=>{});
  const response=eqCurve(values),trim=Math.ceil(Math.max(0,...response)*10)/10;
  if(activeGraph)setGraph(activeGraph,eqActive()?values:toneProfiles['플랫'],eqActive()?trim:0,audio.paused&&!tail);
+ if(activeGraph)applyOutput(activeGraph,bypass26()?{pan:0,mono:false,trim:0}:output26,audio.paused&&!tail);
  if(save)storePref('equalizer',eqPref);
  const enabled=eqActive();
  $('eqQuick').classList.toggle('toggled',enabled);$('eqPower').setAttribute('aria-pressed',eqPref.enabled);
  $('eqPower').querySelector('span').textContent=eqPref.enabled?'사용 중':'사용 안 함';
  $('eqBypass').checked=eqPref.bypass;
- show('eqCaption',eqPref.enabled&&!enabled?'편집 중 · 효과 일시 해제':enabled?'출력 보정  '+(trim?'−'+trim.toFixed(1):'0')+' dB':'원음 재생');
+ show('eqCaption',eqPref.enabled&&!enabled?'편집 중 · 효과 일시 해제':enabled?'출력 보정  '+(trim?'−'+trim.toFixed(1):'0')+' dB':outputActive()&&!bypass26()?'출력 조절 중':'원음 재생');
  show('eqMessage',eqWarning||'증폭한 음역에 맞춰 전체 출력을 낮춥니다. 조절 막대를 두 번 누르면 해당 음역을 0 dB로 되돌립니다.');
  all('#presets button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===eqPref.profile));
  all('#bands input').forEach((input,i)=>{

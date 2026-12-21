@@ -81,7 +81,7 @@ function hearts(){
 function heart(t){
  if(!t)return;
  if(likes.has(t.id))likes.delete(t.id);else likes.add(t.id);
- storePref('likes',[...likes]);hearts();if(page==='favs')fill();
+ storePref('likes',[...likes]);hearts();if(page==='favs'||page==='smart')fill();
 }
 function applyTheme(v){
  theme=v;document.body.dataset.skin=v;storePref('theme',v);
@@ -93,7 +93,7 @@ function switchTo(next){
  if(next==='edit'&&mode!=='edit')lastMode=mode;
  if(isFull&&next!=='focus')send('fullscreen');
  if(mode==='edit'&&next!=='edit')clearRange();
- mode=next;if(activeGraph||eqPref.enabled)syncEQ(false);document.body.dataset.screen=next;document.body.classList.remove('openSide');
+ mode=next;if(activeGraph||eqPref.enabled||outputActive())syncEQ(false);document.body.dataset.screen=next;document.body.classList.remove('openSide');
  wakeControls();
  if(next==='edit'){finishFade();dropWarm()}
  if(next==='library'&&(page==='smart'||!grid))fill();

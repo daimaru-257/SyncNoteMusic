@@ -8,6 +8,8 @@ async function untilReady(){
 }
 async function doTest(){
  testing=true;
+ smartRules.length=profiles26.length=0;
+ for(const key in daily26)delete daily26[key];
  for(const id in annotations)delete annotations[id];
  for(const id in historyById)delete historyById[id];
  Object.assign(config,{warm:true,gapless:true,albumBackdrop:true,pairLines:true,glass:true,fade:0,keepAlbum:true,showSub:true,breaks:true});
@@ -45,6 +47,7 @@ async function doTest(){
  playlists=[{name:'모음',ids:['demo3','demo1']}];showPage(0);
  check(listing.length===2&&listing[0].id==='demo3','Ordered playlist');playlists=[];showPage('albums');
  changeQueue(demos,demos[0]);openQueue();check($('queueRows').children.length===6,'Queue');$('queueDialog').close();
+ await check26();
  await checkStudio();
  await checkMaker();
  await checkWordSync();
@@ -115,6 +118,8 @@ async function featureChecks(){
  check(nowTrack===demos[2]&&!!tail&&!audio.paused&&step===2,'Crossfade handover');
  await wait(1150);check(!tail&&audio.currentTime>0.7&&audio.muted,'Crossfade cleanup and mute');
  check(stats(nowTrack).ms>0,'Real listening clock');
+ flushHistory();
+ check(getPref('daily26',{})[localDay()]?.[nowTrack.id]?.[0]>0,'Live listening saved by day');
  config.fade=0;await prefetchTrack(demos[3]);await wait(180);
  seek(80800);monitorNext();
  check(warmSlot.reserved&&audio.endAt===warmSlot.el.when,'Same clock join');
