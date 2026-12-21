@@ -1,0 +1,7 @@
+/work/webview/
+/work/webview-*.zip
+/work/music/player.html
+/outputs/
+*.log
+.vs/
+Thumbs.db
