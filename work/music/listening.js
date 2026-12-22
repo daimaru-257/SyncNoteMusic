@@ -178,19 +178,21 @@ function breakAt(i,t){
  return t>=Math.max(a.start+5500,(tags.at(-1)||0)+1300);
 }
 // Pair only exact timestamps for display. The editable document retains every source row.
-function previewText(s){return plain(s).split(/\s+\|\|\s+/)[0]}
+function previewText(s){return plain(unrole33(s)).split(/\s+\|\|\s+/)[0]}
 let cachedDoc,displayRows;
 function displayLines(){
  if(cachedDoc===doc)return displayRows;
  cachedDoc=doc;displayRows=[];
  doc.rows.forEach((r,i)=>{
-  const parts=r.text.split(/\s+\|\|(?:\s+|$)/),prev=displayRows.at(-1);
-  if(config.pairLines&&!doc.sub&&prev&&prev.start===r.start&&!prev.translation&&parts.length===1&&prev.text&&r.text&&
+  const role=role33(r.text),parts=unrole33(r.text).split(/\s+\|\|(?:\s+|$)/),prev=displayRows.at(-1);
+  if(role&&prev?.role&&!prev.partner&&prev.start===r.start&&role!==prev.role&&role!=='AB'&&prev.role!=='AB'){
+   prev.partner={role,text:parts[0],reading:parts.length>2?parts[1]:'',translation:parts.at(-1)===parts[0]?'':parts.at(-1)};prev.last=i;
+  }else if(!role&&!prev?.role&&config.pairLines&&!doc.sub&&prev&&prev.start===r.start&&!prev.translation&&parts.length===1&&prev.text&&r.text&&
    /[가-힣]/.test(prev.text)!==/[가-힣]/.test(r.text)){
     if(/[가-힣]/.test(prev.text)){prev.translation=prev.text;prev.text=r.text}
     else prev.translation=r.text;
     prev.last=i;prev.pair=true;
-  }else displayRows.push({start:r.start,text:parts[0],reading:parts.length>2?parts[1]:'',translation:parts.slice(parts.length>2?2:1).join(' '),first:i,last:i});
+  }else displayRows.push({role,start:r.start,text:parts[0],reading:parts.length>2?parts[1]:'',translation:parts.slice(parts.length>2?2:1).join(' '),first:i,last:i});
  });
  return displayRows;
 }
@@ -228,11 +230,18 @@ function htmlVerse(i,gap){
     el.append(make('span','breakCount',''));
     el.setAttribute('aria-label',index<0?'전주':'간주');
    }else if(!blank&&r){
+    if(r.role)el.dataset.part33=r.role;
     if(!k&&r.text){el.replaceChildren();appendWords(el,r.text)}
     if(r.reading&&config.showSub&&!k){const line=make('span','translation reading30','');appendWords(line,r.reading);el.append(line)}
     if(r.translation&&config.showSub&&(!k||!compact)){
      const sub=make('span','translation',plain(r.translation));el.append(sub);
      if(!k){sub.replaceChildren();appendWords(sub,r.translation)}
+    }
+    if(r.partner){
+     const partner=make('span','partner33','');partner.dataset.part33=r.partner.role;
+     if(k)partner.textContent=plain(r.partner.text);else appendWords(partner,r.partner.text);
+     if(!k&&config.showSub)for(const s of [r.partner.reading,r.partner.translation])if(s)partner.append(make('span','translation',plain(s)));
+     el.append(partner);
     }
    }
    el.disabled=blank||!r||!val;el.title=val;

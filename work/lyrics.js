@@ -75,7 +75,7 @@ function diagnose(doc,delta,length){
     const report=msg=>{bad.add(i);messages.push(clock(t,true)+'  '+msg+'  '+plain(r.text).slice(0,28))};
     if(t<0)report('0초보다 앞섭니다.');
     if(length && t>=length)report('음원 길이를 벗어납니다.');
-    if(p && p.start===r.start){bad.add(i-1);report('시작 시간이 중복됩니다.')}
+    if(p && p.start===r.start&&!(typeof duet33==='function'&&duet33(p,r))){bad.add(i-1);report('시작 시간이 중복됩니다.')}
     if(p && p.end!==null && p.end>r.start)report('이전 자막과 겹칩니다.');
   });
   return {messages,bad};

@@ -32,7 +32,7 @@ internal sealed partial class PlayerWindow{
  }
  static async Task<byte[]> RequestUpdate28(string url){
   using(var request=new HttpRequestMessage(HttpMethod.Get,url)){
-   request.Headers.UserAgent.ParseAdd("SyncNoteMusic/3.1.0");
+   request.Headers.UserAgent.ParseAdd("SyncNoteMusic/4.0.0");
    using(var response=await updateClient.SendAsync(request).ConfigureAwait(false)){
     response.EnsureSuccessStatusCode();
     if(response.RequestMessage.RequestUri.Scheme!="https")throw new IOException("HTTPS 연결이 필요합니다.");
@@ -70,10 +70,10 @@ internal sealed partial class PlayerWindow{
   catch(Exception e){Console.Error.WriteLine(e.GetBaseException().Message);return 1;}
  }
  bool restart28;
- void ApplyRelease28(){
+ void ApplyRelease28(bool rollback=false){
   if(Program.Testing||stagedExe28==null||!File.Exists(stagedExe28)||!verified28(File.ReadAllBytes(stagedExe28),stagedDigest28))
    throw new IOException("설치할 파일을 다시 받아 주세요.");
-  if(MessageBox.Show(this,"현재 창을 종료하고 검증된 새 버전을 실행할까요?\r\n기존 실행 파일은 그대로 남습니다.\r\n"+stagedExe28,"SyncNote 업데이트",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+  if(MessageBox.Show(this,rollback?"이전 버전으로 복구하고 다시 시작할까요? 현재 버전도 보관합니다.":"새 버전으로 교체하고 다시 시작할까요? 원래 버전은 복구용으로 보관됩니다.","SyncNote 업데이트",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
   restart28=true;exitRequested=true;BeginInvoke(new Action(Close));
  }
  protected override void OnFormClosed(System.Windows.Forms.FormClosedEventArgs e){
@@ -81,8 +81,13 @@ internal sealed partial class PlayerWindow{
   if(restart28){
     try{
      if(!verified28(File.ReadAllBytes(stagedExe28),stagedDigest28))throw new IOException("실행 파일이 변경되었습니다.");
-     Process.Start(new ProcessStartInfo(stagedExe28){UseShellExecute=false});
-    }catch(Exception ex){MessageBox.Show(ex.Message);}
+     string path=Application.ExecutablePath;
+     Shell40.Swap(stagedExe28,path,stagedDigest28,Shell40.Verify);
+     var shell=new Shell40(path);
+     try{if(shell.Installed)shell.Registration(AssemblyName.GetAssemblyName(path).Version.ToString(3));}catch{Log40("update");}
+     Session40.Stop();
+     Process.Start(new ProcessStartInfo(path){UseShellExecute=false});
+    }catch(Exception ex){Log40("update");MessageBox.Show("업데이트 적용에 실패했습니다. 실행 파일과 폴더 쓰기 권한을 확인하세요.\r\n"+ex.Message);}
   }
  }
 }

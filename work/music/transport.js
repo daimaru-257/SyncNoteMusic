@@ -18,6 +18,7 @@ function applyTrack(pack){
  clearRange();
  const {t,file,data,name,warn,generatedAudio}=pack;
  sampleTrack=null;playedInRun=0;runCounted=false;
+ if(cue35&&cue35.id!==t.id)endCue35();
  nowTrack=t;isDemo=hasDemo(t);trackName=t.title;
  generated=generatedAudio;peaks=pack.peaks||generated?.peaks||null;
  replaceLyrics(data||parseLyrics(''),name||t.filename||'');
@@ -98,6 +99,7 @@ function installSlot(slot,initial,seconds=0){
  if(!isDemo&&!peaks)readPeaks(slot.pack.file);
 }
 function monitorNext(ended=false){
+ if(cue35)return false;
  const j=nextSlot(),t=deck[j];
  if(warmSlot&&(warmSlot.t!==t||warmSlot.rev!==revision(warmSlot.t)||!canAdvance()||!config.warm))dropWarm();
  if(!config.warm||!canAdvance()||j<0||!duration||tail||(!ended&&(audio.paused||audio.seeking)))return false;
@@ -130,6 +132,7 @@ function bindAudio(){
    if($('syncMaker').open){makerClock();return}
    if(abB!==null){seek(abA,true);start();return}
    if(loop>=0){startLoop(loop);return}
+   if(cue35&&canAdvance()&&cueSkip35(1,true))return;
    if(!canAdvance()){toast('현재 곡의 검수를 위해 재생을 멈췄습니다.');render(true);return}
    if(!monitorNext(true))skip(1,true);
  };

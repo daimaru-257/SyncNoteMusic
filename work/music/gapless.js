@@ -145,7 +145,8 @@ function reserveJoin(slot,seconds=0){
  const start=Math.max(audio.ctx.currentTime,audio.endAt-seconds);
  slot.el.launch(start);
  if(seconds){
-  slot.overlap=audio.endAt-slot.el.when;
+  const hz=audio.ctx.sampleRate;
+   slot.overlap=(Math.round(audio.endAt*hz)-Math.round(slot.el.when*hz))/hz;
   audio.fade(1,0,slot.el.when,audio.endAt);
   slot.el.fade(0,1,slot.el.when,audio.endAt);
  }

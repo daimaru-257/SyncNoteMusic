@@ -11,7 +11,7 @@ using System.Runtime.InteropServices;
 internal class DeskState{
  public string title,artist,lyric,next,key;
  public int position,duration,size,demo;
- public bool paused,mini,overlay,lockText,tray,pin;
+ public bool window34,task34,paused,mini,overlay,lockText,tray,pin;
 }
 internal sealed class FloatPlayer:Form{
  readonly bool lyrics;
@@ -171,11 +171,12 @@ internal sealed partial class PlayerWindow{
   try{
    DeskState d=json.Deserialize<DeskState>(payload);InstallDesktop();
    trayClose=d.tray;
-   tray28.Visible=!Program.Testing&&(d.mini||d.overlay||d.tray);
+   tray28.Visible=!Program.Testing&&(d.mini||d.window34||d.overlay||d.tray);
    if(!Program.Testing&&!tray28.Visible&&!Visible)ShowMain28();
-   if(d.mini&&lastArt28!=d.key){
+   if((d.mini||d.window34)&&lastArt28!=d.key){
      if(thumb28!=null)thumb28.Dispose();thumb28=Thumb28(d);lastArt28=d.key;
    }
+   Desktop34(d);
    foreach(var f in new[]{mini28,overlay28}){
      bool show=f==mini28?d.mini:d.overlay;
      if(show)f.UpdateData(d,thumb28);

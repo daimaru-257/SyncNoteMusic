@@ -42,7 +42,7 @@ internal sealed partial class PlayerWindow{
         try{
             if(name=="compact")ClientSize=new Size(1000,620);
             if(name=="narrow")ClientSize=new Size(720,620);
-            if(name=="tinyStage31"||name=="tinyLab30"||name=="tinyAuto30"||name=="tinyOnline27"||name=="tinyReceive27"||name=="tinyStats26"||name=="tinyRule26"||name=="tinySound26"||name=="tinyBeat"||name=="tinyMaker"||name=="tinyEq"||name=="tinyEdit"||name=="tinySmart")ClientSize=new Size(480,520);
+            if(name=="tinySystem40"||name=="tinyVault35"||name=="tinyPlay34"||name=="tinyDetail34"||name=="tinyRange33"||name=="tinyShelf33"||name=="tinyHub32"||name=="tinyFind32"||name=="tinyHome32"||name=="tinyStage31"||name=="tinyLab30"||name=="tinyAuto30"||name=="tinyOnline27"||name=="tinyReceive27"||name=="tinyStats26"||name=="tinyRule26"||name=="tinySound26"||name=="tinyBeat"||name=="tinyMaker"||name=="tinyEq"||name=="tinyEdit"||name=="tinySmart")ClientSize=new Size(480,520);
             if(name=="compactSmart")ClientSize=new Size(1000,620);
             if(name=="normal"||name=="normalSmart")ClientSize=new Size(1350,840);
             await Task.Delay(380);

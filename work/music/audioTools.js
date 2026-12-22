@@ -6,7 +6,7 @@ function makeOutput(ctx,node){
  // Explicit two-channel input upmixes mono recordings before splitting.
  const stereo=ctx.createGain();stereo.channelCount=2;stereo.channelCountMode='explicit';
  const split=ctx.createChannelSplitter(2),join=ctx.createChannelMerger(2);
- node.connect(stereo);stereo.connect(split);join.connect(ctx.destination);
+ node.connect(stereo);stereo.connect(split);join.connect(ctx.destination);if(ctx instanceof AudioContext)ctx.output34=join;
  return Array.from({length:4},(_,i)=>{
   const level=ctx.createGain();level.gain.value=(i===0||i===3)?1:0;
   split.connect(level,i%2);level.connect(join,0,Math.floor(i/2));return level;

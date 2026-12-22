@@ -1,0 +1,46 @@
+<dialog id="vault35" aria-label="보관함 도구">
+ <div class="vTop35"><strong>보관함 도구</strong><span id="mode35"></span><button id="close35">닫기</button></div>
+ <nav id="vTabs35"><button>검색 · 태그</button><button>누락 검사</button><button>음원 분석</button><button>파일 정리</button><button>CUE 시트</button><button>백업 · 이전</button></nav>
+ <div class="vScope35"><b id="count35"></b><select id="scope35" aria-label="대상 범위"><option>선택한 곡</option><option>현재 목록</option><option>보관함 전체</option><option>재생 중인 곡</option></select><span id="hint35"></span></div>
+ <div class="vPane35">
+  <div class="vCard35"><h3>고급 검색</h3>
+   <p>모두 일치하는 조건에 더해 ‘하나 이상’ 중 하나를 만족하고 ‘제외’에 해당하지 않는 곡을 찾습니다.</p>
+   <div id="criteria35"></div>
+   <div class="vRow35"><button id="add35">＋ 조건 추가</button><button id="clear35">초기화</button><button class="vGo35" id="search35">결과 보기</button></div>
+  </div>
+  <div class="vCard35"><h3>사용자 태그</h3><p>선택한 범위에 적용합니다. 원본 파일은 그대로 두고 이 PC에 저장합니다.</p>
+   <div class="vRow35"><input id="labels35" maxlength="200" placeholder="예) 새벽, 여름, 드라이브" aria-label="쉼표로 나눈 사용자 태그"><button id="tag35" class="vGo35">추가</button><button id="untag35">제거</button></div>
+   <div class="vRow35" id="chips35"></div>
+  </div>
+ </div>
+ <div class="vPane35" hidden>
+  <div class="vRow35"><button id="albums35" class="vGo35">앨범 완성도 검사</button><button id="lyrics35">가사 누락 검사</button><button id="issues35" disabled>문제 곡만 보기</button></div>
+  <p>앨범별 표지, 필수 태그, 디스크별 트랙 번호를 확인합니다. 가사는 연결된 파일을 읽어 시간 정보가 있는지 확인합니다.</p>
+  <div id="auditList35" class="vResults35"></div>
+ </div>
+ <div class="vPane35" hidden>
+  <div class="vRow35"><button id="quality35" class="vGo35">음질 정보와 음량</button><button id="similar35">유사 음원 찾기</button><button id="pairs35" disabled>후보만 보기</button></div>
+  <p>원곡을 이 PC에서 분석합니다. 유사도는 소리의 주파수 분포와 시간 변화를 비교한 추정치입니다. 파일은 수정하지 않습니다.</p>
+  <div id="audioList35" class="vResults35"></div>
+ </div>
+ <div class="vPane35" hidden>
+  <div class="vCard35"><h3>태그로 파일 정리</h3>
+   <div class="vRow35"><select id="layout35" aria-label="파일 정리 방식"><option value="names">현재 폴더에서 파일명만 변경</option><option value="folders">아티스트 / 앨범 / 트랙 제목</option></select><button id="preview35" class="vGo35">이동 미리보기</button><button id="reverse35">마지막 이동 되돌리기</button></div>
+   <p>같은 드라이브에서 음원과 이름이 같은 가사를 함께 이동합니다. 기존 파일과 충돌하거나 CUE가 있는 폴더는 제외합니다.</p>
+  </div>
+  <div class="vCard35"><div class="vRow35"><b id="missing35">연결이 끊긴 곡</b><button id="relink35">새 폴더에서 찾기</button></div><p>보관함을 새로 고친 다음 사용하세요. 파일명과 크기가 양쪽에서 하나씩 일치하는 경우에만 연결 후보가 됩니다.</p></div>
+  <div class="vRow35"><b id="planStatus35"></b><button class="vGo35" id="apply35" disabled>미리보기 적용</button></div>
+  <div id="fileList35" class="vResults35"></div>
+ </div>
+ <div class="vPane35" hidden>
+  <div class="vRow35"><button id="cueOpen35" class="vGo35">CUE 파일 열기</button><button id="cueEnd35">구간 재생 종료</button></div>
+  <p>보관함에 음원을 먼저 추가해 주세요. CUE와 같은 폴더의 음원을 연결합니다. 트랙을 선택하면 해당 위치부터 재생합니다.</p><div id="cueList35" class="vResults35"></div>
+ </div>
+ <div class="vPane35" hidden>
+  <div class="vCard35"><h3>백업 패키지</h3><p>보관함 경로, 설정, 사용자 태그, 목록, 청취 기록, 북마크, 연결 가사, 스튜디오 보관본을 ZIP으로 저장합니다. 개인 경로와 기록이 포함되므로 개인용으로 보관하세요.</p>
+  <label><input type="checkbox" id="include35"> 원본 음원도 포함하기</label>
+  <div class="vRow35"><button id="export35" class="vGo35">백업 만들기</button><button id="import35">백업 가져오기</button></div></div>
+  <div class="vCard35"><h3>휴대용 모드</h3><p>휴대용 ZIP을 풀고 EXE 옆에 있는 SyncNote.portable 파일을 유지하세요. 설정과 작업 데이터가 실행 파일 옆 SyncNote Data에 저장됩니다. 음악도 같은 상위 폴더 아래에 두면 드라이브 문자가 바뀌어도 경로를 다시 연결합니다.</p></div>
+ </div>
+ <div class="vRow35 vBottom35"><span role="status" id="notice35"></span><button id="stop35" hidden>검사 중단</button></div>
+</dialog>

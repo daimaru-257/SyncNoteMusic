@@ -18,7 +18,7 @@ async function doTest(){
  check(duration===82000&&at===4&&$('current').textContent==='우리의 여름이 저물어','Demo');
  check($('shelf').childElementCount===6,'Library');
  const artTest=new Image();artTest.src='/albums.png';await artTest.decode();check(artTest.width>=1500,'Cover assets');
- await desktopTest28();await testLab30();await testSuite31();
+ await testHub32();await desktopTest28();await testLab30();await testSync33();await testPlayer34();await testVault35();await testSuite31();await testSystem40();
  await snapshot('library');
  switchTo('now');await snapshot('now');
  switchTo('focus');await snapshot('focus');
@@ -68,7 +68,7 @@ async function doTest(){
  await new Promise(res=>{probeReady=res;send('refresh')});
  check(localSongs.length===1&&!!nowTrack.revision,'Refresh index and lyrics revision');
  await verifyDevices27();
- await fileTest28();await testLocal31();
+ await fileTest28();await testLocal31();await testFiles35();await testLaunch40();
  await open30(3);await batch30();
  check(lab30.reports.length===1&&lab30.reports[0].count===3&&!lab30.reports[0].suspect.length,'Local WAV length and LRC batch audit');
  tab30(2);check($('archives30').options.length>1,'Backup comparison selector');close30(false,true);
@@ -117,6 +117,7 @@ async function featureChecks(){
  for(let i=0;i<80&&warmSlot.el.readyState<2;i++)await wait(30);
  check(warmSlot.el.readyState>=2,'Next file preloaded');
  seek(79500);await audio.play();monitorNext();
+ send('log:Crossfade '+JSON.stringify({reserved:warmSlot.reserved,start:warmSlot.el.when,end:audio.endAt,overlap:warmSlot.overlap,hz:audio.ctx?.sampleRate}));
  check(warmSlot.reserved&&warmSlot.overlap===1,'Crossfade envelopes scheduled on audio clock');
  audio.pause();check(!warmSlot.reserved&&audio.envelope.gain.value===1,'Pause restores master level');
  seek(81100);await audio.play();

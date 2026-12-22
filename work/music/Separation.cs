@@ -25,6 +25,7 @@ internal static class StemHost{
  }
  static string Install(){
   string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SyncNote Music","Runtime","Stems-1.13.3");
+  if(File.Exists(Path.Combine(Program.Base35,"SyncNote.portable"))||Environment.GetEnvironmentVariable("SYNCNOTE_PORTABLE35")=="1")folder=Path.Combine(Program.Base35,"SyncNote Data","Runtime","Stems-1.13.3");
   if(Environment.GetEnvironmentVariable("SYNCNOTE_STEM_TEST")=="1")folder=Path.Combine(Path.GetTempPath(),"SyncNote-Music-Check","Models");
   Directory.CreateDirectory(folder);
   using(var zip=new ZipArchive(new MemoryStream(Program.Read("stems.zip")),ZipArchiveMode.Read)){
@@ -95,6 +96,7 @@ internal static class StemHost{
  }
  internal static Process Start(){
   var info=new ProcessStartInfo(Application.ExecutablePath,"--stems"){UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardInput=true,RedirectStandardOutput=true};
+  if(Program.Portable35)info.EnvironmentVariables["SYNCNOTE_PORTABLE35"]="1";
   if(Program.Testing)info.EnvironmentVariables["SYNCNOTE_STEM_TEST"]="1";
   return Process.Start(info);
  }

@@ -44,7 +44,7 @@ function releaseSource(el){
  el.level31?.disconnect();
  if(sources.has(el)){sources.get(el).disconnect();sources.delete(el)}
 }
-function eqActive(){return eqPref.enabled&&!(mode==='edit'&&eqPref.bypass)}
+function eqActive(){return (eqPref.enabled||!!auto34)&&!(mode==='edit'&&eqPref.bypass)}
 function setGraph(graph,values,trim,instant=false){
  const {inGain,ctx,bank}=graph;
  function apply(param,n){
@@ -72,7 +72,8 @@ function paintCurve(db){
  for(let i=0;i<10;i++){g.beginPath();g.arc(w*(i+.5)/10,y(db[Math.round(i*240/9)]),5.5,0,2*Math.PI);g.fillStyle=accent;g.fill()}
 }
 function syncEQ(save=true){
- const values=toneProfiles[eqPref.profile];
+ if(save)auto34=null;
+ const values=auto34?.bands||toneProfiles[eqPref.profile];
  if((eqActive()||outputActive())&&!activeGraph){
    try{
     activeGraph=makeGraph(new AudioContext());previewBank=null;
@@ -85,10 +86,10 @@ function syncEQ(save=true){
  if(activeGraph)applyOutput(activeGraph,bypass26()?{pan:0,mono:false,trim:0}:output26,audio.paused&&!tail);
  if(save)storePref('equalizer',eqPref);
  const enabled=eqActive();
- $('eqQuick').classList.toggle('toggled',enabled);$('eqPower').setAttribute('aria-pressed',eqPref.enabled);
- $('eqPower').querySelector('span').textContent=eqPref.enabled?'사용 중':'사용 안 함';
+ $('eqQuick').classList.toggle('toggled',enabled);$('eqPower').setAttribute('aria-pressed',eqPref.enabled||!!auto34);
+ $('eqPower').querySelector('span').textContent=auto34?'자동 적용':eqPref.enabled?'사용 중':'사용 안 함';
  $('eqBypass').checked=eqPref.bypass;
- show('eqCaption',eqPref.enabled&&!enabled?'편집 중 · 효과 일시 해제':enabled?'출력 보정  '+(trim?'−'+trim.toFixed(1):'0')+' dB':outputActive()&&!bypass26()?'출력 조절 중':'원음 재생');
+ show('eqCaption',auto34&&enabled?'자동 EQ · '+auto34.name:eqPref.enabled&&!enabled?'편집 중 · 효과 일시 해제':enabled?'출력 보정  '+(trim?'−'+trim.toFixed(1):'0')+' dB':outputActive()&&!bypass26()?'출력 조절 중':'원음 재생');
  show('eqMessage',eqWarning||'증폭한 음역에 맞춰 전체 출력을 낮춥니다. 조절 막대를 두 번 누르면 해당 음역을 0 dB로 되돌립니다.');
  all('#presets button').forEach(b=>b.setAttribute('aria-pressed',b.textContent===eqPref.profile));
  all('#bands input').forEach((input,i)=>{
@@ -114,7 +115,7 @@ function configureEQ(){
   input.ondblclick=()=>{input.value=0;input.oninput()};
   label.append(make('b','','0'),input,make('span','',hz>=1000?hz/1000+'k':hz));$('bands').append(label);
  });
- on('eqPower',()=>{eqPref.enabled=!eqPref.enabled;syncEQ()});
+ on('eqPower',()=>{eqPref.enabled=!(auto34||eqPref.enabled);syncEQ()});
  on('eqReset',()=>{eqPref.profile='플랫';syncEQ()});
  $('eqBypass').onchange=()=>{eqPref.bypass=$('eqBypass').checked;syncEQ()};
  for(const id of ['eqQuick','eqFromPrefs'])on(id,()=>{$('equalizer').showModal();syncEQ(false)});
@@ -134,8 +135,7 @@ function commitOrder(next,focus,remember=true){
  dropWarm();
  if($('queueDialog').open){
    paintQueue();$('queueRows').scrollTop=top;
-   const row=$('queueRows').children[focus];
-   row?.scrollIntoView({block:'nearest'});
+   const row=jumpRow32($('queueRows'),focus);
    row?.querySelector('.qPlay')?.focus({preventScroll:true});
  }
 }
@@ -172,10 +172,10 @@ function queueTransition(){
 function paintQueue(){
  queueTransition();
  $('queueUndo').disabled=!orderHistory.at(-1)?.some(live);
- const box=$('queueRows'),list=document.createDocumentFragment();
+ const box=$('queueRows');
  show('queueCount',(step+1)+' / '+deck.length);
  $('trimQueue').disabled=deck.length<=1;$('queueSave').disabled=!deck.length;
- deck.forEach((t,i)=>{
+ rowsView32(box,deck,(t,i)=>{
    const row=make('div','qRow'+(live(t)?' qCurrent':''),'');
    const grip=make('span','grip','');grip.innerHTML=icon('grip');grip.title='끌어서 순서 바꾸기';
    row.draggable=true;
@@ -207,13 +207,12 @@ function paintQueue(){
    const down=elementButton('qDown','',()=>moveQueued(i,i+1),'moveDown',t.title+' 아래로 이동');
    const remove=elementButton('qRemove','',()=>commitOrder(deck.filter(x=>x!==t),i),'close',t.title+' 대기열에서 빼기');
    up.disabled=i===0;down.disabled=i===deck.length-1;remove.disabled=!!live(t);
-   row.append(grip,main,up,down,remove);list.append(row);
+   row.append(grip,main,up,down,remove);return row;
  });
- box.replaceChildren(list);
 }
 function openQueue(){
- paintQueue();$('queueDialog').showModal();
- $('queueRows').children[step]?.scrollIntoView({block:'center'});
+ $('queueDialog').showModal();paintQueue();
+ jumpRow32($('queueRows'),step,true);
 }
 function configureQueue(){
  on('queueUndo',()=>{

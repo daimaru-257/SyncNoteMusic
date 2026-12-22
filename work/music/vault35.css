@@ -1,0 +1,49 @@
+#vault35{font:14px/1.52 'Segoe UI','Malgun Gothic',sans-serif;color:#f6f6ff;background:#181922;color-scheme:dark;border:1px solid #363948;border-radius:22px;width:min(875px,96vw);max-width:98vw;height:min(720px,94vh);max-height:96vh;text-align:left;padding:22px 25px 16px;box-shadow:0 20px 85px #0008}
+#vault35::backdrop{backdrop-filter:blur(10px);background:#090c1a9e}
+#vault35[open],#vault35 .vPane35{display:flex;flex-direction:column;gap:13px}
+#vault35 .vPane35{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.vTop35,.vScope35,.vRow35,#filterBar35{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.vTop35 strong{font-size:21px}.vTop35 span,#notice35{flex:1}
+.vTop35 span,#vault35 p,#hint35{font-size:13px;color:#b2b4ca;margin:0}
+#vault35 button,#vault35 input:not([type=checkbox]),#vault35 select{display:inline-block;font:inherit;color:inherit;background:#2a2c38;border:1px solid #3b3d50;border-radius:9px;padding:7px 11px;height:auto;width:auto;min-width:0;max-width:100%;appearance:auto;white-space:nowrap}
+#vault35 button{cursor:pointer}#vault35 button:hover{background:#40435a}
+#vault35 button:disabled{opacity:.43;cursor:default}
+#vault35 .vGo35{background:#c2afff;color:#1e1938;font-weight:650}
+#vault35 .vGo35:hover{background:#d7cbff}
+#vault35 input[type=checkbox]{position:static;display:inline-block;opacity:1;appearance:auto;accent-color:#c2afff;width:17px;height:17px;vertical-align:middle}
+#vault35 .vRow35 input:not([type=checkbox]){flex:1;min-width:106px}
+#vault35 #vTabs35{margin:0;width:100%;min-height:0;flex:none;box-sizing:border-box;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;border-radius:13px;background:#101118;padding:5px}
+#vTabs35 button{border:none;background:transparent;padding:8px 2px;color:#bfc2da;font-weight:600}
+#vTabs35 button[aria-pressed=true]{background:#39344e;color:#e0d5ff}
+#count35,#notice35,#planStatus35{color:#a4dfcf;font-size:13px;overflow-wrap:anywhere}
+.vCard35{display:grid;gap:10px;background:#20222e;padding:16px;border:1px solid #303344;border-radius:15px}
+#vault35 h3{margin:0;font-size:16px}
+#criteria35{display:grid;gap:7px}
+#criteria35 .vRow35 select{width:119px}
+#chips35 button{color:#c5b9f9;font-size:13px;padding:5px 9px}
+#vault35 .vResults35{overflow:auto;min-height:105px;flex:1;scrollbar-width:thin}
+#vault35 .vItem35{display:flex;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid #303141;overflow-wrap:anywhere}
+#vault35 .vItem35>div{flex:1;min-width:0}
+#vault35 .vItem35 b{font-weight:600}#vault35 .vItem35 p{margin-top:3px;white-space:pre-wrap}
+#vault35 .vItem35 i{font:600 12px 'Segoe UI','Malgun Gothic';color:#a4dfcf;background:#193831;padding:4px 8px;border-radius:7px;max-width:105px}
+#vault35 .vItem35 i.warn35{color:#ffca93;background:#493329}
+#vault35 .vBottom35{border-top:1px solid #373849;padding-top:10px;max-height:15vh;overflow:auto}
+#filterBar35{padding:4px var(--inner) 10px;color:var(--coral)}
+#desk #filterBar35 button,#desk #cueExit35{border-radius:9px;padding:6px 12px;background:var(--soft);font-size:13px}
+@media(max-width:780px),(max-height:595px){
+ #vault35{padding:13px;font-size:13px}#vault35[open],#vault35 .vPane35{gap:8px}
+ #vault35 #vTabs35{grid-template-columns:repeat(3,1fr);gap:2px}
+ #vault35 button,#vault35 input:not([type=checkbox]),#vault35 select{padding:5px 7px}
+ #vault35 .vCard35{padding:10px;gap:8px}
+ #criteria35 .vRow35{display:grid;grid-template-columns:1fr 1fr 36px;gap:5px}
+ #criteria35 .vRow35 select{width:100%}
+ #criteria35 .vRow35 input{grid-column:1/3;grid-row:2}
+ #criteria35 .vRow35 button{grid-column:3;grid-row:1/3}
+ #vault35 .vResults35{flex:none;overflow:visible}
+ #hint35{display:none}
+}
+@media(max-width:570px){#desk .tools #order{width:68px}#desk .browseHead #demoTag{display:none}}
+
+#vault35.busy35 .vPane35 button,#vault35.busy35 #vTabs35{pointer-events:none;opacity:.65}
+#desk #cueExit35{width:auto;min-width:50px;display:block;font-size:12px}
+#desk #cueExit35[hidden]{display:none!important}

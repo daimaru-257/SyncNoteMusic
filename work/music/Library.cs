@@ -10,13 +10,16 @@ using Microsoft.Web.WebView2.Core;
 using System.Web.Script.Serialization;
 
 internal class TagIndex {
+ public int disc,year;public string[] performers;
  public double? gain31,peak31,albumGain31,albumPeak31;
  public string title,artist,album,albumArtist,stamp,genre;
+ public string path35;public int missing35,trackCount35;
  public int number,artSize;
  public long artPos,added;
  public bool embedded;
 }
 internal class Song {
+ public int disc,year;public string[] performers;
  public long size;
  public double? gain31,peak31,albumGain31,albumPeak31;
  static double? Finite31(double n){return double.IsNaN(n)||double.IsInfinity(n)?(double?)null:n;}
@@ -25,6 +28,7 @@ internal class Song {
  public string albumArtist,revision,genre;
  public bool embedded,customCover;
  [ScriptIgnore] public TagIndex tags;
+ public int missing35,trackCount35;
  public int number;
  public bool cover;
  [ScriptIgnore] public string path,art,sub;
@@ -121,7 +125,7 @@ internal class Song {
  public static string Key(string file){return Convert.ToBase64String(Encoding.UTF8.GetBytes(file.ToUpperInvariant())).TrimEnd('=').Replace('+','-').Replace('/','_');}
  public Song(string file,Sources sources,Dictionary<string,TagIndex> cache){
     var bindings=sources.bindings;
-    path=file;id=Key(file);folder=Path.GetDirectoryName(file);folderName=new DirectoryInfo(folder).Name;filename=Path.GetFileName(file);
+    path=file;id=sources.Id35(file);folder=Path.GetDirectoryName(file);folderName=new DirectoryInfo(folder).Name;filename=Path.GetFileName(file);
     title=Path.GetFileNameWithoutExtension(path);format=Path.GetExtension(path).Substring(1).ToLowerInvariant();album=folderName;artist="알 수 없는 아티스트";
     var info=new FileInfo(file);size=info.Length;
     portable=PlayerWindow.PortableKey(filename,info.Length);
@@ -129,7 +133,9 @@ internal class Song {
     TagIndex old;
     cache.TryGetValue(id,out old);
     date=old!=null&&old.added>0?old.added:DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    if(old!=null&&old.stamp==stamp){
+    if(old!=null&&old.stamp==stamp&&old.performers!=null&&old.path35==file){
+        missing35=old.missing35;trackCount35=old.trackCount35;
+        disc=old.disc;year=old.year;performers=old.performers;
         gain31=old.gain31;peak31=old.peak31;albumGain31=old.albumGain31;albumPeak31=old.albumPeak31;
         genre=old.genre;title=old.title;artist=old.artist;album=old.album;albumArtist=old.albumArtist;number=old.number;embedded=old.embedded;
         if(old.artPos>=0&&old.artSize>0&&old.artPos<=info.Length-old.artSize)SetCover(old.artPos,old.artSize);
@@ -140,15 +146,19 @@ internal class Song {
         }
     }catch(Exception){}
     }
-    if(old==null||old.stamp!=stamp){
+    if(old==null||old.stamp!=stamp||old.performers==null||old.path35!=file){
+      missing35=15;
       try{
         if(PlayerWindow.Taggable(format))using(var f=TagLib.File.Create(path,TagLib.ReadStyle.None)){
             var m=f.Tag;
+            missing35=(String.IsNullOrWhiteSpace(m.Title)?1:0)|(String.IsNullOrWhiteSpace(m.FirstPerformer)?2:0)|(String.IsNullOrWhiteSpace(m.Album)?4:0)|(m.Track==0?8:0);
+            trackCount35=(int)m.TrackCount;
             if(!String.IsNullOrWhiteSpace(m.Title))title=m.Title;
             if(!String.IsNullOrWhiteSpace(m.FirstPerformer))artist=m.JoinedPerformers;
             if(!String.IsNullOrWhiteSpace(m.Album))album=m.Album;
             if(!String.IsNullOrWhiteSpace(m.FirstAlbumArtist))albumArtist=m.FirstAlbumArtist;
             genre=m.JoinedGenres;number=(int)m.Track;
+            disc=(int)m.Disc;year=(int)m.Year;performers=m.Performers;
             gain31=Finite31(m.ReplayGainTrackGain);peak31=Finite31(m.ReplayGainTrackPeak);
             albumGain31=Finite31(m.ReplayGainAlbumGain);albumPeak31=Finite31(m.ReplayGainAlbumPeak);
             if(!cover&&m.Pictures.Length>0&&m.Pictures[0].Data.Count<=16000000){art=path;artSize=-1;cover=true;}
@@ -156,7 +166,8 @@ internal class Song {
       }catch{}
     }else if(old.artSize==-1){art=path;artSize=-1;cover=true;}
     if(String.IsNullOrWhiteSpace(albumArtist))albumArtist=artist;
-    tags=new TagIndex{gain31=gain31,peak31=peak31,albumGain31=albumGain31,albumPeak31=albumPeak31,genre=genre,title=title,artist=artist,album=album,albumArtist=albumArtist,number=number,artSize=artSize,artPos=artPos,added=date,stamp=stamp,embedded=embedded};
+    if(performers==null||performers.Length==0)performers=new[]{artist};
+    tags=new TagIndex{path35=path,missing35=missing35,trackCount35=trackCount35,disc=disc,year=year,performers=performers,gain31=gain31,peak31=peak31,albumGain31=albumGain31,albumPeak31=albumPeak31,genre=genre,title=title,artist=artist,album=album,albumArtist=albumArtist,number=number,artSize=artSize,artPos=artPos,added=date,stamp=stamp,embedded=embedded};
     string chosen;
     if(sources.covers.TryGetValue(id,out chosen)&&File.Exists(chosen)){
         art=chosen;cover=customCover=true;artSize=0;artPos=0;
@@ -181,6 +192,16 @@ internal class Song {
  }
 }
 internal class Sources{
+ public Dictionary<string,string> identity35=new Dictionary<string,string>();
+ public string base35;
+ [ScriptIgnore] public HashSet<string> assigned35;
+ public string Id35(string file){
+  string key=Song.Key(file),id;
+  if(identity35.TryGetValue(key,out id))return id;
+  if(assigned35==null)assigned35=new HashSet<string>(identity35.Values);
+  while(assigned35.Contains(key))key="new_"+key;
+  return key;
+ }
  public List<string> roots=new List<string>();
  public List<string> files=new List<string>();
  public Dictionary<string,string> covers=new Dictionary<string,string>();
@@ -191,7 +212,7 @@ internal sealed partial class PlayerWindow{
  Dictionary<string,Song> catalog=new Dictionary<string,Song>();
  Sources library=new Sources();
  static string db{get{return Path.Combine(Program.Home,"library.json");}}
- static readonly string[] audioExtensions={".mp3",".wav",".flac",".m4a",".aac",".ogg",".opus",".weba",".webm",".mp4"};
+ static readonly string[] audioExtensions=Shell40.Audio;
  bool scanning=false;
  FormWindowState oldState;
  bool full=false;
@@ -221,38 +242,24 @@ internal sealed partial class PlayerWindow{
     try{
       var snapshot=json.Deserialize<Sources>(json.Serialize(library));
       var next=await Task.Run(delegate{
-          var map=new Dictionary<string,Song>();
-          var cache=new Dictionary<string,TagIndex>();
-          var codec=new JavaScriptSerializer{MaxJsonLength=Int32.MaxValue};
-          string index=Path.Combine(Program.Home,"tags-v31.json");
-          try{if(File.Exists(index))cache=codec.Deserialize<Dictionary<string,TagIndex>>(File.ReadAllText(index))??cache;
-              else{
-               string legacy=Path.Combine(Program.Home,"tags-v2.json");
-               if(File.Exists(legacy)){
-                cache=codec.Deserialize<Dictionary<string,TagIndex>>(File.ReadAllText(legacy))??cache;
-                foreach(var entry in cache.Values)if(entry!=null)entry.stamp=null;
-               }
-              }}catch{}
-          int hits=0;
-          foreach(string file in snapshot.files.Concat(snapshot.roots.SelectMany(Under)).Distinct(StringComparer.OrdinalIgnoreCase)){
-              try{if(File.Exists(file)){Song item=new Song(file,snapshot,cache);map[item.id]=item;
-                  TagIndex old;if(cache.TryGetValue(item.id,out old)&&old!=null&&old.stamp==item.tags.stamp)hits++;}}catch{}
-          }
-          if(Program.Testing)Console.WriteLine("Index hits: "+hits+"/"+map.Count);
-          if(hits!=map.Count||cache.Count!=map.Count){
-             try{
-               var temp=index+Guid.NewGuid().ToString("N")+".tmp";
-               File.WriteAllText(temp,codec.Serialize(map.ToDictionary(pair=>pair.Key,pair=>pair.Value.tags)),new UTF8Encoding(false));
-               if(File.Exists(index))File.Replace(temp,index,null);else File.Move(temp,index);
-             }catch{}
-          }
-          return map;
+          return Catalog40.Load(snapshot,Under,SaveIndex35,Program.Home,Program.Testing);
       });
       if(IsDisposed)return;
       catalog=next;
-      Send(new{type="catalog",songs=catalog.Values.ToArray(),roots=library.roots,files=library.files.Count,selected=selected,missing=library.roots.Count(x=>!Directory.Exists(x))});
-    }catch(Exception ex){Notify("보관함 읽기 실패  "+ex.Message);}
-    finally{scanning=false;}
+      Song[] last;
+      if(catalog.Count>4000){
+       var tracks=catalog.Values.ToArray();int i=0;
+       for(;i+2000<tracks.Length;i+=2000){
+        if(IsDisposed)return;
+        var chunk=new Song[2000];Array.Copy(tracks,i,chunk,0,chunk.Length);
+        Send(new{type="chunk35",first=i==0,items=chunk});
+        await Task.Yield();
+       }
+       last=tracks.Skip(i).ToArray();
+      }else last=catalog.Values.ToArray();
+      Send(new{type="catalog",action40=action40,ids40=ids40,chunks=catalog.Count>4000,songs=last,roots=library.roots,files=library.files.Count,selected=selected,missing=library.roots.Count(x=>!Directory.Exists(x))});
+    }catch(Exception ex){Log40("scan");Notify("보관함 읽기 실패  "+ex.Message);}
+    finally{scanning=false;action40=null;ids40=null;Pump40();}
  }
  void AddPaths(IEnumerable<string> paths){
     if(scanning){Notify("스캔이 끝난 뒤 다시 시도하세요.");return;}
@@ -266,7 +273,7 @@ internal sealed partial class PlayerWindow{
             string ext=Path.GetExtension(p).ToLowerInvariant();
             if(audioExtensions.Contains(ext)){
                 if(!library.files.Contains(p,StringComparer.OrdinalIgnoreCase))library.files.Add(p);
-                if(first==null)first=Song.Key(p);
+                if(first==null)first=library.Id35(p);
                 changed=true;songs++;
             }else if(new[]{".lrc",".vtt",".ttml",".ass",".yrc",".srt",".txt"}.Contains(ext))lyrics=p;
         }
@@ -297,8 +304,9 @@ internal sealed partial class PlayerWindow{
     if(msg=="init"){
         if(Program.Testing){Send(new{type="test"});return true;}
         try{if(File.Exists(db))library=json.Deserialize<Sources>(File.ReadAllText(db))??new Sources();}catch{Notify("보관함 설정을 열지 못했습니다.");}
-        string[] args=Environment.GetCommandLineArgs().Skip(1).Where(x=>File.Exists(x)||Directory.Exists(x)).Select(x=>Path.GetFullPath(x)).ToArray();
-        if(args.Length>0)AddPaths(args);else Scan(null);return true;
+        Rebase35();
+        primed40=true;var first=Session40.args??new string[0];Session40.args=new string[0];
+        try{Open40(first,true);}catch{Log40("native");Scan(null);}return true;
     }
     if(msg=="fullscreen"){
         if(!full){oldState=WindowState;WindowState=FormWindowState.Normal;FormBorderStyle=FormBorderStyle.None;WindowState=FormWindowState.Maximized;}

@@ -1,0 +1,39 @@
+<dialog id="system40" aria-labelledby="title40">
+ <div class="head40"><div><small>SYNCNOTE MUSIC　/　4.0</small><h2 id="title40">시스템 설정</h2></div><button id="close40">닫기</button></div>
+ <div id="tabs40" role="group" aria-label="설정 분류"><button>일반</button><button>Windows</button><button>확장 패키지</button><button>오류 진단</button></div>
+ <section>
+  <h3>언어와 접근성</h3>
+  <label>표시 언어<select id="language40"><option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option></select></label>
+  <label>고대비 화면<input id="contrast40" type="checkbox"></label>
+  <label>움직임 줄이기<input id="motion40" type="checkbox"></label>
+  <label>화면 읽기 프로그램에 재생곡 알림<input id="reader40" type="checkbox"></label>
+  <p>F6으로 검색, 곡 목록, 재생 제어를 이동합니다. Ctrl+Shift+, 로 이 창을 엽니다.</p>
+  <h3>버전 관리</h3>
+  <div class="row40"><button id="updates40">업데이트 설정</button><button id="restore40" disabled>이전 버전 복구</button></div>
+ </section>
+ <section hidden>
+  <h3>Windows 탐색기</h3>
+  <p id="installation40"></p>
+  <label>음원과 가사의 연결 프로그램에 등록<input id="associate40" type="checkbox"></label>
+  <label>우클릭 메뉴에 재생 · 대기열 추가 · 가사 검사 표시<input id="menus40" type="checkbox"></label>
+  <p>기본 앱은 Windows에서 선택하세요. Windows 11에서는 ‘더 많은 옵션 표시’에 메뉴가 나타날 수 있습니다.</p>
+  <div class="row40"><button id="register40" class="primary40">변경 적용</button><button id="default40">기본 앱 열기</button></div>
+ </section>
+ <section hidden>
+  <h3>확장 패키지</h3>
+  <p>테마, 곡 필터와 자주 쓰는 기능을 묶어 관리합니다. JSON만 지원하며 스크립트는 실행하지 않습니다.</p>
+  <div id="packages40"></div>
+  <div class="row40"><button id="pick40">파일 열기</button><button id="sample40">예제</button><button id="legacy40">개별 플러그인</button></div>
+  <input type="file" id="json40" accept=".json" hidden>
+  <textarea id="code40" aria-label="패키지 JSON" spellcheck="false" maxlength="65536"></textarea>
+  <div class="row40"><button class="primary40" id="install40">패키지 설치</button><button id="exportPackage40">JSON 저장</button></div>
+ </section>
+ <section hidden>
+  <h3>로컬 오류 보고서</h3>
+  <p>앱과 Windows 버전, 실행 환경, 최근 오류 100건의 종류별 횟수만 기록합니다. 곡명, 가사, 경로, 사용자 정보는 포함하지 않습니다. 자동 전송하지 않습니다.</p>
+  <pre id="report40"></pre>
+  <div class="row40"><button id="save40" class="primary40">보고서 저장</button><button id="clear40">기록 지우기</button></div>
+ </section>
+ <div id="notice40" role="status"></div>
+</dialog>
+<div id="announce40" role="status" aria-live="polite" aria-atomic="true"></div>

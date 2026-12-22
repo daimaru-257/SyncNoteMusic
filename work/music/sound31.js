@@ -127,13 +127,13 @@ async function openStage31(){
 }
 function paint31(){
  const s=stage31;if(!s?.ready)return;
- const ms=stageTime31();$('seek31').value=ms;show('time31',shortTime(ms));
+ const actual=stageTime31(),ms=actual-delay33;$('seek31').value=actual;show('time31',shortTime(actual));
  const index=activeIndex(s.rows,ms),row=s.rows[index];
  if(index!==s.line){
   s.line=index;const el=$('lyric31');el.replaceChildren();s.words=[];
   show('before31',previewText(s.rows[index-1]?.text||''));
   show('after31',previewText(s.rows[index+1]?.text||''));
-  const raw=(row?.text||'').split(' || ')[0],end=row?.end??s.rows[index+1]?.start??duration;
+  const raw=unrole33(row?.text||'').split(' || ')[0],end=row?.end??s.rows[index+1]?.start??duration;
   if(!plain(raw).trim())el.textContent=index<0?s.track.title:'♪';
   else{
    let start=row.start,k=0;
@@ -151,7 +151,7 @@ function paint31(){
  if(row?.end!=null)$('lyric31').style.opacity=ms>row.end?.18:1;else $('lyric31').style.opacity=1;
  const v=$('visual31').selectedIndex;
  if(s.paintAt!==Math.floor(ms/32)||s.vis!==v||s.width!==$('spectrum31').clientWidth||s.height!==$('spectrum31').clientHeight){
-  s.paintAt=Math.floor(ms/32);s.vis=v;drawVisual31(s,ms,v);
+  s.paintAt=Math.floor(ms/32);s.vis=v;drawVisual31(s,actual,v);
  }
 }
 // Windowed radix-2 FFT on the current PCM playhead, also available in exclusive mode.

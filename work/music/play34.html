@@ -1,0 +1,35 @@
+<dialog id="play34" aria-label="재생 도구">
+ <div class="bar34"><strong>재생 도구</strong><button id="close34">닫기</button></div>
+ <div id="tabs34"><button>재생 화면</button><button>북마크 · 예약</button><button>장치 · EQ</button><button>단축키</button></div>
+ <section>
+  <h3>감상 레이아웃</h3>
+  <div id="looks34"></div>
+  <div class="line34"><div><b>움직이는 배경</b><p>앨범 표지에서 뽑은 색을 천천히 섞습니다.</p></div><input id="dynamic34" type="checkbox" aria-label="움직이는 배경"></div>
+  <div class="line34"><div><b>스마트 셔플</b><p>셔플할 때 같은 가수의 연속 재생과 최근 24시간 동안 들은 곡을 줄입니다.</p></div><input id="smart34" type="checkbox" aria-label="스마트 셔플"></div>
+  <div class="line34"><div><b>별도 가사 창</b><p>다른 모니터로 옮기거나 두 번 클릭해 크게 볼 수 있습니다.</p></div><button id="window34">열기</button></div>
+  <div class="line34"><div><b>작업 표시줄</b><p>진행률과 미리보기 재생 버튼을 표시합니다.</p></div><input id="task34" type="checkbox" aria-label="작업 표시줄"></div>
+ </section>
+ <section hidden>
+  <h3>현재 곡에 북마크 추가</h3>
+  <div class="row34"><span id="stamp34"></span><input id="markName34" placeholder="예) 두 번째 후렴" maxlength="60" aria-label="북마크 이름"><button id="addMark34" class="go34">위치 저장</button></div>
+  <div id="marks34"></div>
+  <h3>예약 재생</h3>
+  <div class="row34"><select id="target34" aria-label="재생할 곡 또는 목록"></select><input id="when34" type="time" aria-label="예약 시각"><select id="repeat34" aria-label="예약 반복"><option>한 번</option><option>매일</option></select><button id="plan34" class="go34">예약</button></div>
+  <p>다음에 해당 시각이 되면 현재 대기열을 교체하고 재생합니다. 이 PC가 깨어 있고 앱이 실행 중이어야 합니다. 편집 중이거나 2분 이상 지났으면 건너뜁니다.</p>
+  <div id="plans34"></div>
+ </section>
+ <section hidden>
+  <h3>기본 플레이어 출력</h3>
+  <div class="row34"><select id="devices34" aria-label="출력 장치"></select><button id="refresh34">새로 고침</button><button id="route34" class="go34">전환</button></div>
+  <p id="routeInfo34"></p><div class="row34" id="deviceLag34" hidden><label for="ms34">이 장치 가사 지연</label><input id="ms34" type="number" min="-3000" max="3000">ms<button id="saveLag34">저장</button></div>
+  <h3>자동 이퀄라이저</h3>
+  <p>현재 출력 장치 또는 장르를 기준으로 적용합니다. 두 조건이 모두 맞는 규칙을 우선하고 그다음은 장치, 장르 순입니다.</p>
+  <div class="row34"><select id="scope34" aria-label="자동 EQ 적용 범위"><option>이 장치</option><option>모든 장치</option></select><input id="genre34" list="genres34" placeholder="모든 장르" maxlength="80" aria-label="장르"><datalist id="genres34"></datalist><select id="preset34" aria-label="자동 EQ 프리셋"></select><button class="go34" id="rule34">규칙 저장</button></div>
+  <div id="rules34"></div>
+ </section>
+ <section hidden>
+  <h3>플레이어 단축키</h3><p>원하는 동작을 선택하고 Ctrl 또는 Alt와 함께 문자나 숫자를 누르세요. 기존 단축키보다 우선하며 가사 편집 중에는 동작하지 않습니다.</p>
+  <div id="hot34"></div><button id="resetKeys34">기본값 복원</button>
+ </section>
+ <div role="status" id="notice34"></div>
+</dialog>

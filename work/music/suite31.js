@@ -5,10 +5,11 @@ const status31=s=>show('status31',s);
 function listRow31(parent,name,actions=[]){
  const row=make('div','item31','');row.append(make('span','',name));
  for(const [title,click] of actions)row.append(elementButton('',title,click));
- parent.append(row);return row;
+ parent?.append(row);return row;
 }
 function closeSuite31(){
  if(stage31?.splitting){stage31.cancel=true;return status31('분리를 중단한 뒤 다시 닫아 주세요.')}
+ for(const id of ['pick31Rows','chosen31Rows'])if($(id)){releaseView32($(id));$(id).replaceChildren()}
  leaveStage31();tabIndex31=-1;$('suite31').classList.remove('large31');show('large31','크게 보기');$('suite31').close();
 }
 async function tab31(i){
@@ -71,7 +72,7 @@ async function listen31(items){
  if(shuffle)$('shuffle').click();
  changeQueue(items,first);
 }
-const filterTrack31=(t,q)=>[t.title,t.artist,t.album,t.filename].join(' ').toLocaleLowerCase().includes(q.trim().toLocaleLowerCase());
+const filterTrack31=(t,q)=>matches32(t,terms32(q));
 function albumsMenu31(index=-1){
  const el=$('album31');el.replaceChildren(new Option('새 가상 앨범','-1'));
  albums31.forEach((a,i)=>el.add(new Option(a.name+' · '+a.ids.length+'곡',i)));
@@ -82,17 +83,23 @@ function albumsMenu31(index=-1){
 }
 function albumRows31(){
  const pick=$('pick31'),chosen=$('chosen31'),query=$('filter31').value;
- const selected=new Set(chosen31),byId=new Map(songs.map(t=>[t.id,t]));
- pick.replaceChildren(make('h3','','보관함'));chosen.replaceChildren(make('h3','',($('name31').value||'새 앨범')+' · '+chosen31.length+'곡'));
- for(const t of songs){
-  if(selected.has(t.id)||!filterTrack31(t,query)||hidden31.has(t.id))continue;
-  listRow31(pick,label(t),[['추가',()=>{chosen31.push(t.id);albumRows31()}]]);
+ const selected=new Set(chosen31),terms=terms32(query);
+ const choices=songs.filter(t=>!selected.has(t.id)&&!hidden31.has(t.id)&&matches32(t,terms));
+ function showRows(box,title,items,build){
+  let list=box.querySelector('.albumList32');
+  if(!list){
+   list=make('div','albumList32','');list.id=box.id+'Rows';
+   box.replaceChildren(make('h3','',''),list);
+  }
+  box.firstChild.textContent=title+' · '+items.length+'곡';
+  rowsView32(list,items,build);
  }
- chosen31.forEach((id,i)=>{
-  const t=byId.get(id);
+ showRows(pick,'보관함',choices,t=>listRow31(null,label(t),[['추가',()=>{chosen31.push(t.id);albumRows31()}]]));
+ showRows(chosen,$('name31').value||'새 앨범',chosen31,(id,i)=>{
+  const t=findById(id);
   const move=by=>{const j=i+by;if(j<0||j>=chosen31.length)return;[chosen31[i],chosen31[j]]=[chosen31[j],chosen31[i]];albumRows31()};
-  const row=listRow31(chosen,(i+1)+'. '+(t?label(t):'연결되지 않은 곡'),[['↑',()=>move(-1)],['↓',()=>move(1)],['제외',()=>{chosen31.splice(i,1);albumRows31()}]]);
-  row.children[1].disabled=i===0;row.children[2].disabled=i===chosen31.length-1;
+  const row=listRow31(null,(i+1)+'. '+(t?label(t):'연결되지 않은 곡'),[['↑',()=>move(-1)],['↓',()=>move(1)],['제외',()=>{chosen31.splice(i,1);albumRows31()}]]);
+  row.children[1].disabled=i===0;row.children[2].disabled=i===chosen31.length-1;return row;
  });
 }
 function saveAlbum31(){
@@ -219,7 +226,7 @@ function init31(){
  $('img31').onchange=async e=>{try{await photoInput31(e.target.files[0])}catch(err){status31(err.message)}e.target.value=''};
  on('saveStyle31',()=>saveStyle31(preview31()));on('default31',()=>{styleForm31(default31);saveStyle31(null)});
  $('album31').onchange=e=>albumsMenu31(+e.target.value);
- $('filter31').oninput=albumRows31;
+ $('filter31').oninput=()=>{if($('pick31Rows'))$('pick31Rows').scrollTop=0;albumRows31()};
  on('saveAlbum31',saveAlbum31);on('playAlbum31',()=>listen31(chosen31.map(findById).filter(Boolean)));
  on('deleteAlbum31',()=>{const i=+$('album31').value;if(i>=0&&confirm('가상 앨범을 지울까요? 원본 음악 파일은 유지됩니다.')){albums31.splice(i,1);storePref('albums31',albums31);albumsMenu31()}});
  on('scan31',scan31);on('recover31',showHidden31);

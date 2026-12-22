@@ -38,10 +38,12 @@ function pickSongs(pl){
 }
 function options(items,data,pl){
  const t=items[0],box=sheet(items.length===1?t.title:items.length+'곡');
- function action(name,fn,k){box.append(elementButton('',name,()=>{$('sheet').close();fn()},k))}
+ function action(name,fn,k){box.append(elementButton('',tr40(name),()=>{$('sheet').close();fn()},k))}
  action('지금 재생',async()=>{if(live(t))start();else if(!await choose(t))return;changeQueue(items.length===1?data:items,t)},'play');
  action('다음에 재생',()=>insertSongs(items,false),'queue');
  action('대기열 맨 뒤에 추가',()=>insertSongs(items,true),'plus');
+ action('사용자 태그 관리',()=>open35(0,items),'pen');
+ if(!hasDemo(t))action('파일 정리 미리보기',()=>open35(3,items),'folder');
  if(items.length===1)action(likes.has(t.id)?'좋아요 취소':'좋아요',()=>heart(t),'heart');
  if(!hasDemo(t)){
   const keys=items.map(t=>t.id).join(',');
@@ -51,7 +53,11 @@ function options(items,data,pl){
   action(items.length>1?'앨범 표지 변경':'곡 표지 변경',()=>send('cover:'+keys),'disc');
   if(items.some(x=>x.customCover))action('기본 표지로 복원',()=>send('uncover:'+keys),'reset');
  }
- if(pl)action('이 목록에서 빼기',()=>{pl.ids=pl.ids.filter(id=>id!==t.id);saveLists()},'minus');
+ if(items.length===1){
+  action('앨범 상세',()=>showPage('albums',{name:t.album,key:albumKey(t)}),'disc');
+  action('아티스트 상세',()=>artist34(names34(t)[0]),'person');
+ }
+ if(pl)action('이 목록에서 빼기',()=>{const ids=new Set(items.map(t=>t.id));pl.ids=pl.ids.filter(id=>!ids.has(id));saveLists()},'minus');
  box.append(make('p','','플레이리스트에 추가'));
  for(const list of playlists)action(list.name,()=>{list.ids=[...new Set([...list.ids,...items.map(x=>x.id)])];saveLists();toast('목록에 추가했습니다.')},'queue');
  action('새 플레이리스트',()=>editPlaylist(null,items),'plus');
@@ -65,15 +71,18 @@ function prefs(){
   },'close','보관함에서 제외'));list.append(item);
  }
  rootPaths.forEach(source);if(fileCount)source('개별 음원 '+fileCount+'개',-1);
- if(!list.childElementCount)list.textContent='등록된 폴더가 없습니다.';
- $('demoToggle').hidden=!localSongs.length;show('demoToggle',showDemo?'내 보관함으로':'데모 둘러보기');
+ if(!list.childElementCount)list.textContent=tr40('등록된 폴더가 없습니다.');
+ $('demoToggle').hidden=!localSongs.length;show('demoToggle',tr40(showDemo?'내 보관함으로':'데모 둘러보기'));
 }
 function catalog(m){
- scanning=false;rootPaths=m.roots;fileCount=m.files;
+ scanning=false;reset35();rootPaths=m.roots;fileCount=m.files;
  const prior=new Map(localSongs.map(t=>[t.id,t]));
- localSongs=m.songs;
+ localSongs=m.chunks?chunks35.concat(m.songs):m.songs;chunks35=[];
  for(const t of localSongs)if(prior.get(t.id)?.manual)t.manual=prior.get(t.id).manual;
  prefs();dropWarm();
+ if(m.action40&&m.ids40?.length){
+  incoming40=incoming40.then(()=>import40(m)).catch(e=>toast(e.message));return;
+ }
  if(m.selected==='tags'){
    if(!showDemo){
     songs=localSongs;
@@ -132,6 +141,8 @@ function onMessage(e){
    pendingLrc='';return;
  }
  switch(m.type){
+ case 'lyrics40':standalone40(m);break;
+ case 'chunk35':if(m.first)chunks35=[];chunks35.push(...m.items);break;
  case 'catalog':catalog(m);if(!testing&&m.selected!=='art'&&m.selected!=='tags')snapshotPrefs28().catch(()=>{});break;
  case 'scanning':scanning=true;show('demoTag','읽는 중');$('demoTag').hidden=false;break;
  case 'notice':scanning=false;toast(m.message);fill();break;
@@ -150,8 +161,7 @@ function startLibrary(){
  all('[data-page]').forEach(el=>el.onclick=()=>showPage(el.dataset.page));
  all('[data-heart]').forEach(el=>el.onclick=()=>heart(nowTrack));
  all('[data-add]').forEach(el=>el.onclick=()=>{if(nowTrack)options([nowTrack],queue)});
- $('order').onchange=fill;$('search').oninput=()=>{fill();$('shelf').scrollTop=0};
- $('search').onkeydown=e=>{if(e.key==='Enter')document.body.classList.remove('openSide')};
+ $('order').onchange=()=>{$('shelf').scrollTop=0;fill()};
  on('gridView',()=>{grid=true;fill()});on('listView',()=>{grid=false;fill()});
  on('upLevel',()=>showPage(page));on('groupPlay',async()=>{
    if(!listing.length)return;
@@ -207,6 +217,6 @@ function startLibrary(){
   if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();switchTo('library');document.body.classList.add('openSide');$('search').focus()}
  },true);
  new ResizeObserver(drawFocus).observe($('focusWave'));
- initMedia26();initLinks27();initDesk28();initManage28();initLab30();init31();
+ initMedia26();initLinks27();initDesk28();initManage28();initLab30();init31();init32();init34();init35();init40();
  send('init');
 }

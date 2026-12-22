@@ -1,0 +1,100 @@
+name: Publish SyncNote Music 4.0.0-rc.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-4.0.0-rc.1.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music v4.0.0-rc.1' && github.run_attempt == 1
+    runs-on: windows-2025
+    timeout-minutes: 14
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the public source at this commit
+        run: |
+          git init .
+          git remote add origin "https://github.com/$env:GITHUB_REPOSITORY.git"
+          git fetch --no-tags --depth=1 origin $env:GITHUB_SHA
+          if ($LASTEXITCODE) { throw 'Source fetch failed' }
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -or (git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected commit' }
+      - name: Download pinned dependencies
+        timeout-minutes: 4
+        run: |
+          function Get-ReleaseFile([string]$Uri,[string]$OutFile) {
+            curl.exe --fail --location --retry 2 --max-time 60 --silent --show-error --output $OutFile $Uri
+            if ($LASTEXITCODE) { throw "Fetch failed for $OutFile" }
+            Get-FileHash $OutFile
+          }
+          New-Item -ItemType Directory -Force -Path work/separation | Out-Null
+          Get-ReleaseFile 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4402.50/microsoft.web.webview2.1.0.4402.50.nupkg' 'work/webview-1.0.4402.50.zip'
+          Get-ReleaseFile 'https://api.nuget.org/v3-flatcontainer/taglibsharp/2.3.0/taglibsharp.2.3.0.nupkg' 'work/taglib.zip'
+          Get-ReleaseFile 'https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/1.13.3/org.k2fsa.sherpa.onnx.runtime.win-x64.1.13.3.nupkg' 'work/separation/runtime.zip'
+          Get-ReleaseFile 'https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/sherpa-onnx-spleeter-2stems-fp16.tar.bz2' 'work/separation/stems.tar.bz2'
+      - name: Verify checksums and compile
+        timeout-minutes: 3
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          ./build.ps1
+      - name: Test Windows binaries and prepare portable and source archives
+        timeout-minutes: 4
+        run: |
+          $exe = 'outputs/SyncNoteMusic-4.0.0.exe'
+          $setup = 'outputs/SyncNoteMusic-4.0.0-Setup.exe'
+          foreach ($path in @($exe, $setup)) {
+            if ((Get-Item $path).VersionInfo.FileVersion -ne '4.0.0.0') { throw 'Incorrect file version' }
+          }
+          function Test-SyncNoteBuild([string]$arg) {
+            $p = Start-Process -FilePath (Resolve-Path $exe) -ArgumentList $arg -WindowStyle Hidden -PassThru -RedirectStandardOutput "test$arg.log" -RedirectStandardError "test$arg.err"
+            if (!$p.WaitForExit(75000)) { throw 'Test timed out' }
+            Get-Content "test$arg.log","test$arg.err"
+            if ($p.ExitCode -ne 0) { throw "$arg failed" }
+          }
+          Test-SyncNoteBuild '--check-ipc'
+          Test-SyncNoteBuild '--check-stems'
+          New-Item -ItemType Directory -Path portable | Out-Null
+          Copy-Item -LiteralPath $exe,'README.md' -Destination portable
+          Set-Content -LiteralPath 'portable/SyncNote.portable' -Value 'SyncNote Music portable mode' -Encoding ascii
+          Compress-Archive -Path 'portable/*' -DestinationPath 'outputs/SyncNoteMusic-4.0.0-portable.zip'
+          Expand-Archive -LiteralPath 'outputs/SyncNoteMusic-4.0.0-portable.zip' -DestinationPath 'check'
+          if ((Get-FileHash 'check/SyncNoteMusic-4.0.0.exe').Hash -ne (Get-FileHash $exe).Hash -or !(Test-Path 'check/SyncNote.portable')) { throw 'Portable archive mismatch' }
+          git archive --format=zip --prefix=SyncNoteMusic-4.0.0-source/ -o outputs/SyncNoteMusic-4.0.0-source.zip HEAD README.md build.ps1 work
+          if ($LASTEXITCODE) { throw 'Source archive failed' }
+          Copy-Item README.md outputs/SyncNoteMusic-4.0.0-guide.md
+      - name: Verify release assets and publish this prerelease only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v4.0.0-rc.1'
+          $files = @(Get-ChildItem outputs/SyncNoteMusic-4.0.0* -File | Select-Object -ExpandProperty FullName)
+          if ($files.Count -ne 5) { throw 'Expected five distribution files' }
+          $files | ForEach-Object { (Get-FileHash $_).Hash.ToLowerInvariant() + '  ' + (Split-Path $_ -Leaf) } | Set-Content outputs/SHA256SUMS.txt -Encoding ascii
+          $files += (Resolve-Path outputs/SHA256SUMS.txt).Path
+          $notes = @"
+          **Windows x64 미서명 사전 릴리스**입니다. 실행 파일 내부 버전은 4.0.0입니다. .NET Framework 4.8과 Microsoft Edge WebView2 런타임이 필요합니다. 기존 앱을 종료하고 보관함을 백업한 후 사용하세요.
+
+          - 설치판은 SyncNoteMusic-4.0.0-Setup.exe, 일반판은 SyncNoteMusic-4.0.0.exe입니다. 휴대용은 portable.zip을 풀고 실행하세요.
+          - 시스템 설정에서 Windows 파일 연결과 탐색기 메뉴, 언어, 접근성, 확장 패키지, 오류 진단을 관리합니다. 일부 편집 화면과 설치 안내는 한국어입니다.
+          - 곡 정리, 경로 복구, 싱크 스튜디오와 플레이어 개선 사항을 포함합니다. 새 AI 기능은 추가하지 않았습니다.
+
+          GitHub Actions에서 이 커밋을 빌드했습니다. 파일별 SHA-256은 SHA256SUMS.txt에서 확인하세요.
+          "@
+          Set-Content -LiteralPath release.md -Value $notes -Encoding utf8
+          gh release create $tag @files --target $env:GITHUB_SHA --title "SyncNote Music 4.0.0 RC 1 · Windows x64" --notes-file release.md --draft --prerelease
+          if ($LASTEXITCODE) { throw 'Draft release failed' }
+          $draft = gh api "repos/$env:GITHUB_REPOSITORY/releases" | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.tag_name -eq $tag -and $_.draft -and $_.prerelease }
+          if (!$draft -or $draft.assets.Count -ne $files.Count) { throw 'Draft asset count mismatch' }
+          foreach ($path in $files) {
+            $asset = $draft.assets | Where-Object { $_.name -eq (Split-Path $path -Leaf) }
+            $hash = (Get-FileHash $path).Hash.ToLowerInvariant()
+            if ($asset.digest -ne "sha256:$hash" -or $asset.size -ne (Get-Item $path).Length) { throw 'Asset verification failed' }
+          }
+          gh release edit $tag --prerelease --draft=false
+          if ($LASTEXITCODE) { throw 'Prerelease publication failed' }
+          $release = gh release view $tag --json url,assets,isDraft,isPrerelease | ConvertFrom-Json
+          if (!$release.isPrerelease -or $release.isDraft -or $release.assets.Count -ne 6) { throw 'Unexpected release state' }
+          $release | ConvertTo-Json -Depth 5

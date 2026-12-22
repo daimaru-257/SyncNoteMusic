@@ -16,7 +16,19 @@ internal sealed class Output31 : IDisposable {
   void GetDefaultAudioEndpoint(int flow,int role,out Device endpoint);
  }
  [ComImport,Guid("D666063F-1587-4E43-81F1-B948E807363F"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
- interface Device{void Activate(ref Guid iid,int ctx,IntPtr args,[MarshalAs(UnmanagedType.Interface)]out Client client);}
+ interface Device{void Activate(ref Guid iid,int ctx,IntPtr args,[MarshalAs(UnmanagedType.Interface)]out Client client);
+  void OpenPropertyStore(int mode,out IntPtr props);
+  void GetId([MarshalAs(UnmanagedType.LPWStr)]out string id);
+ }
+ internal static string DefaultKey33(){
+  Device device=null;Devices devices=null;
+  try{
+   devices=(Devices)new Enumerator();devices.GetDefaultAudioEndpoint(0,1,out device);
+   string id;device.GetId(out id);
+   using(var hash=SHA256.Create())return BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(id))).Replace("-","");
+  }catch(COMException){return "";}
+  finally{Release(device);Release(devices);}
+ }
  [ComImport,Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
  interface Client{
   void Initialize(int mode,int flags,long duration,long period,ref Wave format,IntPtr session);

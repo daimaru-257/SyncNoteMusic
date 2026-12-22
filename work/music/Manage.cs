@@ -158,7 +158,17 @@ internal sealed partial class PlayerWindow{
    bool refresh=false;
    Song song=null;if(q.key!=null)catalog.TryGetValue(q.key,out song);
    switch(q.op){
+    case "package40":case "system40":case "report40":case "clear40":case "export40":case "integrate40":case "defaults40":case "rollback40":case "event40":result=await System40(q);break;
     case "saveSettings":case "settingsHistory":case "restoreSettings":result=Snapshot28(q);break;
+    case "paths35":case "plan35":case "commit35":case "undo35":case "repair35":case "inspect35":case "cue35":case "fixture35":
+      result=await LibraryTools35(q,song);break;
+    case "export35":case "read35":case "install35":case "cancel35":case "packageTest35":
+      result=await PackageTools35(q);break;
+    case "screen34":result=Check34();break;
+    case "devices34":result=Devices34().Select(x=>new{id=x.Key,name=x.Value}).ToArray();break;
+    case "route34":result=OpenOutput34(q);break;
+    case "buffers34":result=written34;break;
+    case "output33":result=Output31.DefaultKey33();break;
     case "applyUpdate":ApplyRelease28();break;
     case "wasBegin":case "wasData":case "wasPlay":case "wasStop":case "wasProbe":case "wasClock":
      result=await Audio31(q);break;
@@ -224,6 +234,7 @@ internal sealed partial class PlayerWindow{
    if(IsDisposed)return;
    Send(new{type="manage28",token=q.token,result=result});
    if(refresh)Scan("tags");
-  }catch(Exception ex){if(!IsDisposed&&q!=null)Send(new{type="manage28",token=q.token,error=ex.GetBaseException().Message});}
+  }catch(Exception ex){Log40(q!=null&&(q.op=="updates"||q.op=="download")?"update":"native");if(!IsDisposed&&q!=null)Send(new{type="manage28",token=q.token,error=ex.GetBaseException().Message});}
+  finally{Pump40();}
  }
 }

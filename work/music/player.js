@@ -6,7 +6,7 @@ const show=(id,s)=>$(id).textContent=s;
 const make=(tag,cls,txt)=>{const el=document.createElement(tag);el.className=cls;el.textContent=txt;return el};
 let doc=parseLyrics(demoText),delta=0,at=-2,peaks=null,loop=-1,duration=0,virtualTime=0,url='',trackName='',lyricName='',isDemo=true,generated,editIndex=0,issues,timer,frame,dirty=false,serial=0,spans=[],followHold=0,seekStart=0;
 function toast(s){show('toast',s);$('toast').style.display='block';clearTimeout(timer);timer=setTimeout(()=>$('toast').style.display='none',3600)}
-function buttonIcon(id,k,label){const el=$(id);el.innerHTML=icon(k);el.title=label;el.setAttribute('aria-label',label)}
+function buttonIcon(id,k,label){if(document.documentElement.dataset.ready40)label=tr40(label);const el=$(id);el.innerHTML=icon(k);el.title=label;el.setAttribute('aria-label',label)}
 const msNow=()=>duration?Math.round(audio.currentTime*1000):virtualTime;
 const timing=i=>doc.rows[i].start+doc.adjust+delta;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -68,7 +68,7 @@ function showLine(i,inGap){
 }
 let wasGap=false;
 function render(force=false){
- const ms=msNow(),t=ms-delta-doc.adjust;
+ const ms=msNow(),t=ms-delta-doc.adjust-latency33();
  const i=activeIndex(doc.rows,t),row=doc.rows[i],gap=!!(row&&row.end!==null&&t>=row.end);
  const interlude=breakAt(i,t);
  if(interlude!==lastBreak){lastBreak=interlude;force=true}

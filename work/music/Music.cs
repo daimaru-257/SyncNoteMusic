@@ -12,12 +12,14 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("SyncNote Music")]
 [assembly: AssemblyProduct("SyncNote Music")]
 [assembly: AssemblyDescription("로컬 음악 플레이어와 싱크 가사 편집기")]
-[assembly: AssemblyVersion("3.1.0.0")]
-[assembly: AssemblyFileVersion("3.1.0.0")]
+[assembly: AssemblyVersion("4.0.0.0")]
+[assembly: AssemblyFileVersion("4.0.0.0")]
 
 internal static class Program {
-    internal static bool Testing;
+    internal static bool Testing,TaskProbe34;
     internal static string Home;
+    internal static string Base35{get{return AppDomain.CurrentDomain.BaseDirectory;}}
+    internal static bool Portable35;
     internal static int Result=0;
     internal static byte[] Read(string name){
         using(Stream stream=typeof(Program).Assembly.GetManifestResourceStream(name)){
@@ -55,12 +57,16 @@ internal static class Program {
     internal static void Error(Exception e){
         Result=1;
         if(Testing){Console.Error.WriteLine(e.ToString());return;}
+        if(Home!=null)PlayerWindow.Log40("startup");
         MessageBox.Show("SyncNote를 시작할 수 없습니다.\r\nMicrosoft Edge WebView2 런타임이 설치되어 있는지 확인해 주세요.\r\n\r\n"+e.GetBaseException().Message,
             "SyncNote",MessageBoxButtons.OK,MessageBoxIcon.Error);
     }
     [STAThread]
     static int Main(string[] args){
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+        if(args.Length==2&&args[0]=="--probe-ipc")return Session40.Probe(args[1]);
+        if(args.Length==1&&args[0]=="--check-ipc")return Session40.Test();
+        if(args.Length==1&&args[0]=="--uninstall")return Shell40.Uninstall();
         if(args.Length==1&&args[0]=="--check-exclusive")return Output31.TestSilence();
         if(args.Length==1&&args[0]=="--stems")return StemHost.Run();
         if(args.Length==1&&args[0]=="--check-stems")return StemHost.Probe();
@@ -69,15 +75,23 @@ internal static class Program {
             try{return PlayerWindow.CheckSearch27();}
             catch(Exception ex){Console.Error.WriteLine(ex.GetBaseException().Message);return 1;}
         }
-        bool verify=args.Length==1&&args[0]=="--verify";
+        TaskProbe34=args.Length==1&&args[0]=="--check-taskbar";
+        bool verifyPortable=args.Length==1&&args[0]=="--verify-portable";
+        bool verify=verifyPortable||args.Length==1&&args[0]=="--verify";
         bool formats=args.Length==1&&args[0]=="--check-formats";
-        Testing=formats||verify||(args.Length==1&&args[0]=="--self-test");
+        Testing=TaskProbe34||formats||verify||(args.Length==1&&args[0]=="--self-test");
         try{
             AppDomain.CurrentDomain.AssemblyResolve+=Resolve;
-            Home=Testing?Path.Combine(Path.GetTempPath(),"SyncNote-Music-Check"):
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SyncNote Music");
+            Portable35=(!Testing||verifyPortable)&&(Array.IndexOf(args,"--portable")>=0||File.Exists(Path.Combine(Base35,"SyncNote.portable")));
+            if(verifyPortable&&!Portable35)throw new IOException("Missing portable marker");
+            Home=Testing&&!verifyPortable?Path.Combine(Path.GetTempPath(),"SyncNote-Music-Check"):
+                Portable35?Path.Combine(Base35,"SyncNote Data"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SyncNote Music");
+            if(Portable35)Directory.CreateDirectory(Home);
+            if(verifyPortable)Console.WriteLine("Portable profile: "+Home);
             if(formats)return PlayerWindow.CheckFormats();
-            Run(InstallLoader(),verify);
+            if(TaskProbe34){Application.EnableVisualStyles();return PlayerWindow.ProbeTask34();}
+            if(!Testing&&!Session40.Primary(args))return 0;
+            try{Run(InstallLoader(),verify);}finally{if(!Testing)Session40.Stop();}
         }catch(Exception ex){Error(ex);}
         return Result;
     }
@@ -105,10 +119,11 @@ internal sealed partial class PlayerWindow:Form{
     const string Page="https://syncnote.invalid/index.html";
     WebView2 view;
     Label status;
-    bool loaded,closing,allowClose;
+    bool loaded,closing,allowClose,listening40;
     Timer timeout;
     public PlayerWindow(){
         Text="SyncNote Music";
+        if(!Program.Testing)HandleCreated+=delegate{if(!RecreatingHandle&&!listening40){listening40=true;Session40.Listen(this);}};
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         BackColor=Color.FromArgb(14,14,20);
         ForeColor=Color.White;
@@ -134,7 +149,7 @@ internal sealed partial class PlayerWindow:Form{
         if(!IsDisposed)BeginInvoke(new Action(Close));
     }
     protected override async void OnShown(EventArgs e){
-        base.OnShown(e);
+        base.OnShown(e);if(Program.TaskProbe34)return;
         try{
             view=new WebView2{Dock=DockStyle.Fill,DefaultBackgroundColor=BackColor,AllowExternalDrop=true};
             Controls.Add(view);
@@ -194,6 +209,7 @@ internal sealed partial class PlayerWindow:Form{
         Send(new{type="keys26",enabled=registeredKeys>0,failed=enable&&registeredKeys==0});
     }
     protected override void WndProc(ref Message m){
+        if(TaskMessage34(ref m))return;
         if(m.Msg==0x0312&&loaded&&(registeredKeys>0||Program.Testing)){
             int index=(int)m.WParam-6400;
             if(index>=0&&index<(Program.Testing?mediaCommands.Length:registeredKeys)){Send(new{type="media26",action=mediaCommands[index]});return;}
@@ -201,19 +217,24 @@ internal sealed partial class PlayerWindow:Form{
         base.WndProc(ref m);
     }
     protected override void OnHandleDestroyed(EventArgs e){
-        ReleaseMediaKeys();
+        ReleaseTask34();ReleaseMediaKeys();
         base.OnHandleDestroyed(e);
     }
     void OnMessage(object sender,CoreWebView2WebMessageReceivedEventArgs e){
         if(e.Source!=Page)return;
         string msg=e.TryGetWebMessageAsString();
         if(msg=="keys26:on"||msg=="keys26:off"){SetMediaKeys(msg=="keys26:on");return;}
+        if(Program.Testing&&msg=="testTask34"){
+            Message button=Message.Create(Handle,0x111,(IntPtr)((0x1800<<16)|7301),IntPtr.Zero);
+            WndProc(ref button);return;
+        }
         if(Program.Testing&&msg=="testMedia26"){
             Message testKey=Message.Create(Handle,0x0312,(IntPtr)6402,IntPtr.Zero);
             WndProc(ref testKey);return;
         }
         if(msg!=null&&msg.StartsWith("link27:",StringComparison.Ordinal)){CallBridge27(msg.Substring(7));return;}
         if(msg.StartsWith("manage28:")){Manage(msg.Substring(9));return;}
+        if(msg.StartsWith("pcm34:")){Write34(msg.Substring(6));return;}
         if(msg.StartsWith("desk28:")){DesktopCommand(msg.Substring(7));return;}
         if(Commands(msg,e))return;
         if(Program.Testing&&msg.StartsWith("snap:")){Snapshot(msg.Substring(5));return;}
@@ -291,7 +312,7 @@ internal sealed partial class PlayerWindow:Form{
         allowClose=true;Close();
     }
     protected override void Dispose(bool disposing){
-        if(disposing){if(timeout!=null)timeout.Dispose();Stop31();StopStems();DisposeDesktop();}
+        if(disposing){if(timeout!=null)timeout.Dispose();Stop31();StopStems();Dispose34();DisposeDesktop();}
         base.Dispose(disposing);
     }
 }

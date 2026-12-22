@@ -1,0 +1,36 @@
+#system40{box-sizing:border-box;width:min(740px,96vw);max-width:98vw;height:min(710px,94vh);margin:auto;border:1px solid #3c4055;border-radius:23px;background:#181923;color:#fafaff;color-scheme:dark;box-shadow:0 24px 85px #0008;padding:24px 28px 16px;text-align:left;font:14px/1.55 'Segoe UI','Malgun Gothic',sans-serif}
+#system40[open]{display:flex;flex-direction:column;gap:16px}
+#system40::backdrop{background:#070918aa;backdrop-filter:blur(12px)}
+.head40,#system40 label,.row40,#tabs40{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.head40,#system40 label{justify-content:space-between}
+.head40 small{color:#b6a3f1;font:600 11px 'Segoe UI';letter-spacing:1.5px}
+#system40 h2{font:700 24px/1.3 'Segoe UI','Malgun Gothic';margin:5px 0 0}
+#system40 h3{font:700 17px/1.4 'Segoe UI','Malgun Gothic';margin:12px 0 10px}
+#system40 p{font-size:13px;color:#c2c3d9;margin:12px 0 16px}
+#system40 section{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;padding:0 7px}
+#system40 section[hidden],#system40 [hidden]{display:none}
+#system40 button,#system40 select,#system40 textarea{box-sizing:border-box;display:inline-flex;justify-content:center;align-items:center;background:#2c2e3d;color:#f6f6ff;border:1px solid #44475b;border-radius:10px;padding:8px 13px;font:inherit;min-width:0;max-width:100%;width:auto;height:auto;appearance:auto;cursor:pointer;white-space:normal}
+#system40 button:hover{background:#464b65}
+#system40 button.primary40{background:#cebeff;color:#201a36;font-weight:700}
+#system40 button:disabled{opacity:.52;cursor:default}
+#tabs40{background:#10111a;padding:5px;gap:4px;border-radius:13px;display:grid;grid-template-columns:repeat(4,1fr)}
+#tabs40 button{background:transparent;border:none;font-weight:600;padding:9px 4px}
+#tabs40 button[aria-pressed=true]{background:#40375f;color:#f0eaff}
+#system40 label{font:inherit;display:flex;color:#f4f3ff;min-height:50px;border-bottom:1px solid #383948;margin:0;padding:3px 0;cursor:pointer}
+#system40 input[type=checkbox]{appearance:auto;width:20px;height:20px;accent-color:#c6b1ff;opacity:1;position:static;margin:0 6px}
+#system40 textarea,#system40 pre{display:block;box-sizing:border-box;width:100%;padding:14px;background:#0f1018;color:#c8e6de;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 Consolas,monospace;border-radius:10px;margin:14px 0;cursor:text}
+#system40 textarea{height:146px;resize:vertical}
+#notice40{min-height:22px;color:#9be1cc;border-top:1px solid #3b3d51;padding-top:10px;overflow-wrap:anywhere}
+.pack40{background:#222532;padding:14px;border-radius:12px;margin:10px 0;overflow-wrap:anywhere}
+.pack40 .row40{margin-top:10px;gap:6px}.pack40 button{font-size:13px!important}
+#announce40{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body :is(button,input,select,textarea,[tabindex]):focus-visible{outline:3px solid #009bcb!important;outline-offset:-3px;box-shadow:0 0 0 2px #fff!important}
+body.motion40 *,body.motion40 *::before,body.motion40 *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+body.contrast40,body.contrast40 :is(dialog,section,aside,#library,#side,#wide,#browse,#mini,#dock,.popup,.entry,.tiles32,#system40,#system40 label,#system40 section,#system40 pre,#tabs40,.vCard35,.pref32,#shelf,.sideScroll,.bottomSide,#focus,#desk,.sheet,#home32){background:#000!important;color:white!important;border-color:white!important}
+body.contrast40 :is(button,select,textarea,input,[role=button]){background:#101010!important;color:#fff!important;border:1px solid #fff!important}
+body.contrast40 :is(button:hover,button[aria-pressed=true],.picked,.toggled,.selected,.activeSong){background:#ffef65!important;color:black!important}
+body.contrast40 :is(button,select,input,textarea,[tabindex]):focus-visible{outline:3px solid #00f3ff!important}
+body.contrast40 :is(h1,h2,h3,h4,p,small,strong,span,label,b,em,time,#notice40,.songName,.artistName,.verse){color:inherit!important;opacity:1!important}
+body.contrast40 :is(#aura34,.backArt,.blurCover){display:none!important}
+body.contrast40 button:disabled{opacity:.62!important}
+@media(max-width:590px),(max-height:520px){#system40{padding:12px;gap:9px!important}#tabs40{grid-template-columns:repeat(2,1fr)}#system40 button{padding:6px 9px}.head40 small{display:none}#system40 h2{font-size:19px}}
