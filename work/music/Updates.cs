@@ -11,7 +11,7 @@ using System.Windows.Forms;
 
 internal sealed partial class PlayerWindow{
  const string repo28="daimaru-257/SyncNoteMusic";
- static readonly HttpClient updateClient=new HttpClient(new HttpClientHandler{UseCookies=false}){Timeout=TimeSpan.FromSeconds(45),MaxResponseContentBufferSize=64000000};
+ static readonly HttpClient updateClient=new HttpClient(new HttpClientHandler{UseCookies=false}){Timeout=TimeSpan.FromSeconds(45),MaxResponseContentBufferSize=95000000};
  class Release28{
   public string tag_name{get;set;}
   public Asset28[] assets{get;set;}
@@ -32,7 +32,7 @@ internal sealed partial class PlayerWindow{
  }
  static async Task<byte[]> RequestUpdate28(string url){
   using(var request=new HttpRequestMessage(HttpMethod.Get,url)){
-   request.Headers.UserAgent.ParseAdd("SyncNoteMusic/2.8.0");
+   request.Headers.UserAgent.ParseAdd("SyncNoteMusic/3.0.0");
    using(var response=await updateClient.SendAsync(request).ConfigureAwait(false)){
     response.EnsureSuccessStatusCode();
     if(response.RequestMessage.RequestUri.Scheme!="https")throw new IOException("HTTPS 연결이 필요합니다.");
@@ -51,7 +51,7 @@ internal sealed partial class PlayerWindow{
   bool newer=version>Assembly.GetExecutingAssembly().GetName().Version;
   bool ready=false;
   if(download&&(newer||probe)){
-   if(file==null||file.size<=0||file.size>64000000||String.IsNullOrEmpty(file.digest))throw new InvalidDataException("검증 가능한 실행 파일이 없습니다.");
+   if(file==null||file.size<=0||file.size>95000000||String.IsNullOrEmpty(file.digest))throw new InvalidDataException("검증 가능한 실행 파일이 없습니다.");
    byte[] payload=await RequestUpdate28("https://github.com/"+repo28+"/releases/download/"+r.tag_name+"/"+name).ConfigureAwait(false);
    if(payload.Length!=file.size||!verified28(payload,file.digest))throw new InvalidDataException("파일 검증에 실패했습니다.");
    if(probe){Console.WriteLine(r.tag_name+" download and digest OK");return true;}

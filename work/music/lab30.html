@@ -1,0 +1,39 @@
+<dialog id="lab30" aria-label="싱크 스튜디오">
+ <div class="bar30"><strong>싱크 스튜디오</strong><span id="track30"></span><button id="close30" aria-label="닫기">닫기</button></div>
+ <div id="tabs30"><button>타임라인</button><button>자동 싱크 · 보컬</button><button>버전 비교</button><button>품질 보고서</button></div>
+ <div class="pane30" id="timeline30">
+  <div class="bar30"><b id="sel30"></b><button id="all30">전체 선택</button><input id="step30" type="number" min="1" max="60000" value="100" aria-label="보정 밀리초"> ms<button id="prev30">앞당기기</button><button id="next30">늦추기</button><span class="sp30"></span>확대<input id="zoom30" type="range" min="20" max="260" value="92" aria-label="파형 확대"></div>
+  <canvas id="wave30" aria-label="파형을 눌러 이동하고 가사 블록을 끌어 보정하세요"></canvas>
+  <input id="pan30" type="range" min="0" value="0" aria-label="표시 구간 이동">
+  <div class="row30 head30"><span>선택</span><span>시작 시간</span><span>원문</span><span>발음</span><span>번역</span></div>
+  <div class="scroll30" id="grid30"></div>
+ </div>
+ <div class="pane30" id="auto30" hidden>
+  <div class="bar30"><button class="go30" id="split30">보컬 분리 및 분석</button><progress id="progress30" max="1" value="0"></progress><span id="status30"></span></div>
+  <div class="cols30"><div><h3>일반 가사로 싱크 초안 만들기</h3>
+   <p>한 줄에 한 구절씩 입력하세요. 보컬이 들리는 구간과 글자 수로 시작 시간을 추정합니다. 생성 후 파형에서 확인해 주세요.</p>
+   <textarea id="text30" placeholder="첫 번째 구절&#10;두 번째 구절&#10;원문 || 발음 || 번역" aria-label="일반 가사"></textarea>
+   <div class="bar30"><button id="txt30">TXT 열기</button><button id="draft30" class="go30">싱크 초안 생성</button></div></div>
+   <div><h3>가사와 보컬 시작점 비교</h3><p>가까운 보컬 시작점과 200ms 이상 차이 나는 줄을 표시합니다. 시각을 눌러 듣고 보정할 수 있습니다.</p>
+   <div id="cues30" class="scroll30"></div></div></div>
+ </div>
+ <div class="pane30" id="compare30" hidden>
+  <div class="bar30"><button id="original30">편집 전</button><button id="external30">파일과 비교</button><select id="archives30" aria-label="백업 비교"></select><button id="identical30">같은 줄 표시</button></div>
+  <div class="bar30"><b id="changes30"></b></div>
+  <div class="diff30 head30"><span id="ref30"></span><span>현재 편집본</span><span>차이</span></div>
+  <div class="scroll30" id="diff30"></div>
+ </div>
+ <div class="pane30" id="quality30" hidden>
+  <div class="bar30"><button id="single30">현재 편집본 검사</button><button class="go30" id="scan30">보관함 일괄 검사</button><span class="sp30"></span><button id="csv30">CSV 저장</button></div>
+  <div id="totals30"></div><div id="reports30" class="scroll30"></div>
+ </div>
+ <div id="msg30" role="status"></div>
+ <div class="bar30 bottom30"><button id="play30">재생</button><span id="clock30"></span>
+  <select id="source30" aria-label="재생 소스"><option value="0">원곡</option><option value="1" disabled>보컬</option><option value="2" disabled>반주</option></select>
+  <button id="undo30" title="실행 취소 (Ctrl+Z)">실행 취소</button><button id="redo30" title="다시 실행 (Ctrl+Y)">다시 실행</button>
+  <span class="sp30"></span><select id="kind30" aria-label="내보낼 형식"><option>TTML</option><option>ASS</option><option>YRC</option></select><button id="export30">내보내기</button>
+  <button class="go30" id="apply30">편집 적용</button>
+ </div>
+ <input type="file" hidden id="file30" accept=".lrc,.srt,.vtt,.ass,.ttml,.yrc">
+ <input type="file" hidden id="plain30" accept=".txt">
+</dialog>

@@ -188,7 +188,7 @@ function startLibrary(){
     if($('syncMaker').open){if($('syncMaker').dataset.phase==='input')makerFile(e.dataTransfer.files[0]);return}
     if(document.querySelector('dialog[open]'))return;
     const files=Array.from(e.dataTransfer.files);
-    if(files.length===1&&/\.(txt|srt|vtt|lrc)$/i.test(files[0].name))openLyrics(files[0]);
+    if(files.length===1&&/\.(txt|srt|vtt|lrc|ttml|ass|yrc)$/i.test(files[0].name))openLyrics(files[0]);
     else try{bridge.postMessageWithAdditionalObjects('drop',files)}catch{toast('음원 추가 버튼으로 파일을 선택해 주세요.')}
  });
  document.addEventListener('keydown',e=>{
@@ -207,6 +207,6 @@ function startLibrary(){
   if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();switchTo('library');document.body.classList.add('openSide');$('search').focus()}
  },true);
  new ResizeObserver(drawFocus).observe($('focusWave'));
- initMedia26();initLinks27();initDesk28();initManage28();
+ initMedia26();initLinks27();initDesk28();initManage28();initLab30();
  send('init');
 }

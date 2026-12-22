@@ -12,10 +12,11 @@ try {
    Expand-Archive ../taglib.zip -DestinationPath ../taglib -Force
    $tag='../taglib/lib/net462/TagLibSharp.dll'
  }
+ . ./models.ps1
  node build.cjs
  if ($LASTEXITCODE -ne 0){throw 'Embedding failed'}
- & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:..\..\outputs\SyncNoteMusic-2.8.0.exe /win32icon:..\SyncNote.ico /win32manifest:..\SyncNote.manifest /reference:System.Net.Http.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/reference:$core" "/reference:$forms" "/resource:$core,Microsoft.Web.WebView2.Core.dll" "/resource:$forms,Microsoft.Web.WebView2.WinForms.dll" "/resource:$loader,WebView2Loader.dll" "/resource:player.html,SyncNote.html" /resource:albums.png,albums.png /resource:sea.png,sea.png /resource:..\lake.png,lake.png "/reference:$tag" "/resource:$tag,TagLibSharp.dll" Music.cs Library.cs Test.cs Link.cs Desktop.cs Manage.cs Updates.cs
+ & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:..\..\outputs\SyncNoteMusic-3.0.0.exe /win32icon:..\SyncNote.ico /win32manifest:..\SyncNote.manifest /reference:System.Net.Http.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/reference:$core" "/reference:$forms" "/resource:$core,Microsoft.Web.WebView2.Core.dll" "/resource:$forms,Microsoft.Web.WebView2.WinForms.dll" "/resource:$loader,WebView2Loader.dll" "/resource:player.html,SyncNote.html" /resource:albums.png,albums.png /resource:sea.png,sea.png /resource:..\lake.png,lake.png "/reference:$tag" "/resource:$tag,TagLibSharp.dll" "/resource:$packed,stems.zip" /reference:System.IO.Compression.dll Separation.cs Music.cs Library.cs Test.cs Link.cs Desktop.cs Manage.cs Updates.cs
  if ($LASTEXITCODE -ne 0){throw 'Compilation failed'}
- Get-Item ..\..\outputs\SyncNoteMusic-2.8.0.exe | Select-Object Name,Length,LastWriteTime
+ Get-Item ..\..\outputs\SyncNoteMusic-3.0.0.exe | Select-Object Name,Length,LastWriteTime
 }finally{Pop-Location}
 

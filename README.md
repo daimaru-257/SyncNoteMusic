@@ -2,17 +2,45 @@
 
 Windows에서 PC에 저장한 음악을 들으며 가사 시간을 맞출 수 있는 플레이어입니다.
 
-**[Windows x64 실행 파일 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v2.8.0/SyncNoteMusic-2.8.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v2.8.0)
+**[Windows x64 실행 파일 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v3.0.0/SyncNoteMusic-3.0.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v3.0.0)
 
 ![앨범 감상](preview/now.png)
 
-[전체 가사](preview/focus.png) · [대기열](preview/queue.png) · [재생 설정](preview/preferences.png) · [미니 플레이어](preview/mini.png) · [태그 편집](preview/tag.png) · [백업 및 복구](preview/backup.png) · [온라인 가사 검색](preview/online.png) · [기기 연동](preview/receive.png) · [청취 통계](preview/insights.png) · [스마트 목록](preview/rule.png) · [음향 설정](preview/sound.png)
+[전체 가사](preview/focus.png) · [대기열](preview/queue.png) · [재생 설정](preview/preferences.png) · [싱크 스튜디오](preview/lab.png) · [버전 비교](preview/diff.png) · [품질 보고서](preview/quality.png) · [세 줄 가사](preview/layers.png) · [미니 플레이어](preview/mini.png) · [태그 편집](preview/tag.png) · [백업 및 복구](preview/backup.png) · [온라인 가사 검색](preview/online.png) · [기기 연동](preview/receive.png)
 
 ## 시작하기
 
-폴더 추가로 음악을 등록한 뒤 앨범 표지를 눌러 가사 화면을 여세요. 같은 이름의 LRC, SRT, VTT 파일을 함께 읽습니다. 싱크 편집에서 가사 시간을 조절한 뒤 LRC 저장으로 내보낼 수 있습니다.
+폴더 추가로 음악을 등록한 뒤 앨범 표지를 눌러 가사 화면을 여세요. 같은 이름의 LRC, SRT, VTT, ASS, TTML, YRC 파일을 함께 읽습니다. **Ctrl+J**로 싱크 스튜디오를 열어 가사 시간을 조절한 뒤 LRC 저장으로 내보낼 수 있습니다.
 
 Windows x64용 로컬 음악 플레이어와 싱크 가사 편집기입니다. 실행 환경은 .NET Framework 4.8과 Microsoft Edge WebView2 런타임입니다. 기존 버전을 종료한 뒤 새 실행 파일을 여세요. 보관함과 설정은 같은 PC의 `%LOCALAPPDATA%\SyncNote Music`을 사용합니다.
+
+## 3.0 싱크 스튜디오
+
+곡을 연 뒤 **Ctrl+J**를 누르세요. **싱크 편집 → 파형 편집** 또는 **설정 → 싱크 스튜디오**에서도 열 수 있습니다.
+
+### 타임라인과 일괄 보정
+
+- 파형을 클릭하면 그 시점으로 이동합니다. 가사 블록을 좌우로 끌어 시작 시간을 바꾸세요. 확대 슬라이더로 시간 눈금을 조절할 수 있습니다.
+- 체크박스, Ctrl 클릭, Shift 클릭으로 여러 줄을 고르세요. 보정량을 밀리초로 입력하고 **앞당기기** 또는 **늦추기**를 누르거나 선택한 블록을 함께 끌어 옮깁니다. 단어 시간도 함께 이동합니다.
+- 원문, 발음, 번역을 각각 편집할 수 있습니다. LRC에 직접 입력할 때는 `[00:17.10]우리의 여름이 저물어 || uriui yeoreumi jeomureo || Our summer fades`처럼 구분하세요. 두 항목이면 원문과 번역으로 표시합니다. 감상 화면에서 번역 표시를 켜세요.
+- 실행 취소와 다시 실행을 지원합니다. **편집 적용**을 누르면 기존 편집기로 돌아갑니다. **Ctrl+S**로 LRC 파일을 저장하세요. 스튜디오 안에서 적용하기 전의 변경 사항은 자동 백업 대상에 포함되지 않습니다.
+
+### 자동 싱크와 보컬 분리
+
+1. **자동 싱크 · 보컬 → 보컬 분리 및 분석**을 누르세요. 10분 이내의 음원을 44.1kHz로 디코딩한 뒤 CPU에서 분리합니다. 원곡, 보컬, 반주를 전환하면서 같은 시점의 소리를 확인하세요. 분리 결과는 창을 닫을 때 폐기합니다.
+2. 줄마다 ±1.6초 이내의 가장 가까운 보컬 시작 후보를 표시합니다. 200ms 이상 어긋난 줄과 시작점이 없는 줄을 우선 확인하세요. 보정 버튼을 누르면 해당 줄을 후보 위치로 옮깁니다.
+3. 시간이 없는 가사는 한 줄에 한 구절씩 붙여넣거나 TXT 파일을 여세요. **싱크 초안 생성**을 누르면 보컬의 에너지 변화와 가사 길이를 이용해 줄별 시작 시간을 추정합니다. 음성 인식이나 가사 전사는 수행하지 않습니다. 긴 간주, 코러스, 빠른 랩과 악기 소리에서 오차가 생길 수 있습니다. 파형과 실제 노래를 들으며 조정하세요.
+4. 모델과 실행 라이브러리는 EXE에 포함됩니다. 첫 분리 시 로컬 앱 데이터의 SyncNote Music 폴더에 풀립니다. 음원과 가사는 이 기능을 사용하는 동안 PC 안에서 처리됩니다. 보컬 분리 실행 오류가 생기면 Microsoft Visual C++ x64 런타임 설치 여부를 확인하세요. 메모리 사용량은 곡 길이에 따라 증가합니다.
+
+### 버전 비교와 품질 보고서
+
+- 편집 전 상태, 다른 파일 또는 이 곡의 가사 백업을 현재 편집본과 나란히 비교합니다. 추가, 삭제, 수정 줄과 시작 시각 차이를 확인하세요.
+- **현재 편집본 검사**에서 중복, 음원 범위 초과, 단어 시간 오류, 짧은 구간을 확인합니다. 보컬 분석을 마친 곡은 시작점 차이도 확인할 수 있습니다. 이동 버튼으로 해당 위치를 들어 보세요.
+- **보관함 일괄 검사**는 현재 보관함의 연결된 가사를 검사하며 음원과 가사를 변경하지 않습니다. 보컬 분리는 일괄 실행하지 않습니다. 곡별 검사 결과, 오류 위치, 의심 구간과 검수 상태를 UTF-8 CSV로 저장할 수 있습니다.
+
+### 가사 파일 호환 범위
+
+LRC, SRT, VTT와 함께 TTML, ASS, YRC도 음악과 같은 이름으로 자동 연결합니다. 추가된 세 형식은 스튜디오 아래에서 사본으로 내보낼 수 있습니다. TTML의 기본 p와 span 절대 시간, ASS Dialogue와 가라오케 태그, YRC의 줄과 단어 시작 시간을 지원합니다. ASS는 10ms 단위입니다. 복잡한 자막 스타일과 애니메이션, 계층별 상대 시간, 겹치는 파트와 별도 메타데이터는 변환 과정에서 달라질 수 있습니다. 원본을 보관하세요.
 
 ## 2.8에서 추가한 기능
 
@@ -138,12 +166,19 @@ Windows x64에서 PowerShell 7, Node.js 18 이상, .NET Framework 4.8을 사용�
 
 ```powershell
 .\build.ps1
-$test = Start-Process -FilePath .\outputs\SyncNoteMusic-2.8.0.exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
+$test = Start-Process -FilePath .\outputs\SyncNoteMusic-3.0.0.exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
 $test.ExitCode
 ```
 
 자동 점검은 임시 테스트 보관함을 사용합니다. 종료 코드 0은 성공입니다.
 
+
+### 보컬 분리 의존성
+
+빌드 시 `work/music/models.ps1`에서 [sherpa-onnx Windows x64 1.13.3](https://www.nuget.org/packages/org.k2fsa.sherpa.onnx.runtime.win-x64/1.13.3)과 [Spleeter 2stems FP16](https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/sherpa-onnx-spleeter-2stems-fp16.tar.bz2)을 받아 SHA-256을 확인합니다. 오프라인 빌드 시 각각 `work/separation/runtime.zip`, `work/separation/stems.tar.bz2`로 두세요. Windows의 tar.exe를 사용합니다.
+
+- [Deezer Spleeter](https://github.com/deezer/spleeter), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [ONNX Runtime](https://github.com/microsoft/onnxruntime)의 라이선스와 고지는 `work/music/*-LICENSE.txt`와 앱의 사용법에서 확인할 수 있습니다.
+- 자체 테스트는 기본 합성 신호를 사용합니다. 테스트 폴더 `%TEMP%\SyncNote-Music-Check`에 `vocal-test.mp3`를 두면 분리 테스트에 그 파일을 사용합니다. 테스트 음원은 배포본에 포함되지 않습니다.
 
 ## 태그 라이브러리
 

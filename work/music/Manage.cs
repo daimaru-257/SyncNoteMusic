@@ -160,6 +160,14 @@ internal sealed partial class PlayerWindow{
    switch(q.op){
     case "saveSettings":case "settingsHistory":case "restoreSettings":result=Snapshot28(q);break;
     case "applyUpdate":ApplyRelease28();break;
+    case "separate":result=await Separate30(q.content);break;
+    case "stopStems":StopStems();result=true;break;
+    case "duration30":{
+      string path=song.path;
+      result=await Task.Run(()=>{using(var f=TagLib.File.Create(path))return (int)f.Properties.Duration.TotalMilliseconds;});break;
+    }
+    case "export30":result=SaveFormat30(q.name,q.content);break;
+    case "report30":result=SaveReport30(q.content);break;
     case "updates":result=await CheckRelease28(false);break;
     case "download":result=await CheckRelease28(true);break;
     case "backupTest":if(!Program.Testing)throw new IOException();BackupLyrics(song,song.sub);break;

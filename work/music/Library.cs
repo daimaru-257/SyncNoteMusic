@@ -159,7 +159,7 @@ internal class Song {
     }
     string custom;
     if(bindings.TryGetValue(id,out custom)&&File.Exists(custom))sub=custom;
-    else foreach(string ext in new[]{".lrc",".srt",".vtt"}){string p=Path.ChangeExtension(file,ext);if(File.Exists(p)){sub=p;break;}}
+    else foreach(string ext in new[]{".lrc",".srt",".vtt",".ttml",".ass",".yrc"}){string p=Path.ChangeExtension(file,ext);if(File.Exists(p)){sub=p;break;}}
     lyric=Path.GetFileName(sub);
     revision=stamp+"-"+(sub==null?"":File.GetLastWriteTimeUtc(sub).Ticks+"-"+lyric);
  }
@@ -254,7 +254,7 @@ internal sealed partial class PlayerWindow{
                 if(!library.files.Contains(p,StringComparer.OrdinalIgnoreCase))library.files.Add(p);
                 if(first==null)first=Song.Key(p);
                 changed=true;songs++;
-            }else if(new[]{".lrc",".vtt",".srt",".txt"}.Contains(ext))lyrics=p;
+            }else if(new[]{".lrc",".vtt",".ttml",".ass",".yrc",".srt",".txt"}.Contains(ext))lyrics=p;
         }
     }
     if(songs==1&&lyrics!=null)library.bindings[first]=lyrics;
@@ -322,7 +322,9 @@ internal sealed partial class PlayerWindow{
  }
  CoreWebView2WebResourceResponse Response(CoreWebView2Environment env,string url){
     try{
-        var uri=new Uri(url);string[] parts=uri.AbsolutePath.Split('/');
+        var uri=new Uri(url);
+        if(Program.Testing&&uri.AbsolutePath=="/test-vocal.mp3")
+            return env.CreateWebResourceResponse(Song.Open(Path.Combine(Program.Home,"vocal-test.mp3")),200,"OK","Content-Type: audio/mpeg");string[] parts=uri.AbsolutePath.Split('/');
         Song song;
         if(uri.Host=="syncnote.invalid"&&parts.Length==3&&catalog.TryGetValue(parts[2],out song)){
             string h="Cache-Control: no-store\r\nContent-Type: ";

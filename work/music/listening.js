@@ -184,13 +184,13 @@ function displayLines(){
  if(cachedDoc===doc)return displayRows;
  cachedDoc=doc;displayRows=[];
  doc.rows.forEach((r,i)=>{
-  const parts=r.text.split(/\s+\|\|\s+/),prev=displayRows.at(-1);
+  const parts=r.text.split(/\s+\|\|(?:\s+|$)/),prev=displayRows.at(-1);
   if(config.pairLines&&!doc.sub&&prev&&prev.start===r.start&&!prev.translation&&parts.length===1&&prev.text&&r.text&&
    /[가-힣]/.test(prev.text)!==/[가-힣]/.test(r.text)){
     if(/[가-힣]/.test(prev.text)){prev.translation=prev.text;prev.text=r.text}
     else prev.translation=r.text;
     prev.last=i;prev.pair=true;
-  }else displayRows.push({start:r.start,text:parts[0],translation:parts.slice(1).join(' '),first:i,last:i});
+  }else displayRows.push({start:r.start,text:parts[0],reading:parts.length>2?parts[1]:'',translation:parts.slice(parts.length>2?2:1).join(' '),first:i,last:i});
  });
  return displayRows;
 }
@@ -211,7 +211,7 @@ function appendWords(el,s){
 }
 function htmlVerse(i,gap){
  const rows=displayLines(),index=rows.findIndex(r=>r.first<=i&&r.last>=i);
- $('subToggle').hidden=!rows.some(r=>r.translation);
+ $('subToggle').hidden=!rows.some(r=>r.translation||r.reading);
  for(const box of all('.verse')){
   const oldLine=box.querySelector('.active');const priorTop=oldLine?.getBoundingClientRect().top;
   box.replaceChildren();
@@ -229,6 +229,7 @@ function htmlVerse(i,gap){
     el.setAttribute('aria-label',index<0?'전주':'간주');
    }else if(!blank&&r){
     if(!k&&r.text){el.replaceChildren();appendWords(el,r.text)}
+    if(r.reading&&config.showSub&&!k){const line=make('span','translation reading30','');appendWords(line,r.reading);el.append(line)}
     if(r.translation&&config.showSub&&(!k||!compact)){
      const sub=make('span','translation',plain(r.translation));el.append(sub);
      if(!k){sub.replaceChildren();appendWords(sub,r.translation)}

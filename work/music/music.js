@@ -149,14 +149,14 @@ async function readLyricText(file){
  return s;
 }
 async function decodeLyrics(file){
- const parsed=parseLyrics(await readLyricText(file));if(!parsed.rows.length)throw Error('시간이 있는 가사를 찾지 못했습니다. [00:01.00]가사 형식을 확인하세요.');
+ const parsed=read30(await readLyricText(file),file.name);if(!parsed.rows.length)throw Error('시간이 있는 가사를 찾지 못했습니다. [00:01.00]가사 형식을 확인하세요.');
  return parsed;
 }
 async function openLyrics(file){
  if(!file)return;
  const id=nowTrack?.id;
  try{const text=await readLyricText(file);if(id!==nowTrack?.id)return;
- const data=parseLyrics(text);
+ const data=read30(text,file.name);
  if(!data.rows.length){
    if(/\.(txt|lrc)$/i.test(file.name)&&text.trim()&&!data.sub){openMaker(text);return}
    throw Error('가사 파일의 시간과 내용을 확인해 주세요.');
@@ -177,7 +177,7 @@ function demoLyrics(i){
  return '[ti:'+demos[i].title+']\n[ar:'+demos[i].artist+']\n'+Array.from({length:20},(_,k)=>'['+clock(1000+k*4000)+']'+lines[k%lines.length]).join('\n');
 }
 async function choose(t,autoplay=true,initial=0,force=false){
- if(!t||beat||$('syncMaker').open||(!force&&!confirmReplace()))return false;
+ if(!t||$('lab30').open||beat||$('syncMaker').open||(!force&&!confirmReplace()))return false;
  const job=++serial;audio.pause();finishFade();dropWarm();pendingPlay=false;
  try{
    const pack=await loadTrack(t);

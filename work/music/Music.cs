@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("SyncNote Music")]
 [assembly: AssemblyProduct("SyncNote Music")]
 [assembly: AssemblyDescription("로컬 음악 플레이어와 싱크 가사 편집기")]
-[assembly: AssemblyVersion("2.8.0.0")]
-[assembly: AssemblyFileVersion("2.8.0.0")]
+[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyFileVersion("3.0.0.0")]
 
 internal static class Program {
     internal static bool Testing;
@@ -61,6 +61,8 @@ internal static class Program {
     [STAThread]
     static int Main(string[] args){
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+        if(args.Length==1&&args[0]=="--stems")return StemHost.Run();
+        if(args.Length==1&&args[0]=="--check-stems")return StemHost.Probe();
         if(args.Length==1&&args[0]=="--check-update")return PlayerWindow.VerifyUpdate();
         if(args.Length==1&&args[0]=="--check-lrclib"){
             try{return PlayerWindow.CheckSearch27();}
@@ -120,7 +122,7 @@ internal sealed partial class PlayerWindow:Form{
         Controls.Add(status);
         if(Program.Testing){
             ShowInTaskbar=false;Opacity=0;Program.Result=2;
-            timeout=new Timer{Interval=135000};
+            timeout=new Timer{Interval=195000};
             timeout.Tick+=delegate{Console.Error.WriteLine("Startup timed out.");Finish(3);};
             timeout.Start();
         }
@@ -276,7 +278,7 @@ internal sealed partial class PlayerWindow:Form{
     }
     async void CheckChanges(){
         bool ask=true;
-        try{ask=await view.CoreWebView2.ExecuteScriptAsync("saveSession28(true);backupDraft28();flushHistory();stash();Boolean(!keepDraft() || wordChanged() || dirty || (document.getElementById('editor').open && document.getElementById('raw').value !== doc.raw) || document.getElementById('single').open)")!="false";}catch{}
+        try{ask=await view.CoreWebView2.ExecuteScriptAsync("saveSession28(true);backupDraft28();flushHistory();stash();Boolean(window.labPending30() || !keepDraft() || wordChanged() || dirty || (document.getElementById('editor').open && document.getElementById('raw').value !== doc.raw) || document.getElementById('single').open)")!="false";}catch{}
         if(IsDisposed)return;
         if(ask&&MessageBox.Show(this,"저장하지 않은 가사 수정 내용이 있을 수 있습니다.\r\n저장하지 않고 종료하시겠어요?","SyncNote",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
             closing=false;exitRequested=false;restart28=false;return;
@@ -288,7 +290,7 @@ internal sealed partial class PlayerWindow:Form{
         allowClose=true;Close();
     }
     protected override void Dispose(bool disposing){
-        if(disposing){if(timeout!=null)timeout.Dispose();DisposeDesktop();}
+        if(disposing){if(timeout!=null)timeout.Dispose();StopStems();DisposeDesktop();}
         base.Dispose(disposing);
     }
 }

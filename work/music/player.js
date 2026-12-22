@@ -55,9 +55,9 @@ function showLine(i,inGap){
   while(first>0&&rows[first-1].start===center)first--;
   for(let j=first;j<=i;j++){
    const row=rows[j];if(j>first)cur.append('\n');
-   const [original,...extra]=row.text.split(/\s+\|\|\s+/);
+   const [original,...extra]=row.text.split(/\s+\|\|(?:\s+|$)/);
    appendWords(cur,original);
-   if(extra.length&&config.showSub)cur.append(make('span','editorSub',plain(extra.join(' '))));
+   if(extra.length&&config.showSub)for(const part of extra)if(part)cur.append(make('span','editorSub',plain(part)));
   }
  }
  if(!cur.textContent)cur.textContent=rows.length?'♪':'가사 파일을 열어 주세요';

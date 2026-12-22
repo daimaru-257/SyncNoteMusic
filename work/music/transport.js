@@ -26,6 +26,7 @@ function applyTrack(pack){
  highlight();
 }
 function canAdvance(){
+ if($('lab30').open)return false;
  return !$('online27').open&&!$('devices27').open&&mode!=='edit'&&abA===null&&!dirty&&loop<0&&!$('single').open&&!$('editor').open;
 }
 function nextSlot(){
