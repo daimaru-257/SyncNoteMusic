@@ -2,7 +2,7 @@
 
 Windows에서 PC에 저장한 음악을 들으며 가사 시간을 맞출 수 있는 플레이어입니다.
 
-**[이전 정식 버전 3.0.0 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v3.0.0/SyncNoteMusic-3.0.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v3.0.0)
+**[Windows x64 실행 파일 다운로드 · v3.1.0](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v3.1.0/SyncNoteMusic-3.1.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v3.1.0)
 
 ![사운드 스테이지](preview/stage31.png)
 
@@ -10,7 +10,7 @@ Windows에서 PC에 저장한 음악을 들으며 가사 시간을 맞출 수 �
 
 [전체 가사](preview/focus.png) · [대기열](preview/queue.png) · [재생 설정](preview/preferences.png) · [싱크 스튜디오](preview/lab.png) · [버전 비교](preview/diff.png) · [품질 보고서](preview/quality.png) · [세 줄 가사](preview/layers.png) · [미니 플레이어](preview/mini.png) · [태그 편집](preview/tag.png) · [백업 및 복구](preview/backup.png) · [온라인 가사 검색](preview/online.png) · [기기 연동](preview/receive.png)
 
-**3.1.0** · [정식 릴리스 목록](https://github.com/daimaru-257/SyncNoteMusic/releases) · Ctrl+U로 확장 도구를 열 수 있습니다.
+**Ctrl+U**로 확장 도구를 열 수 있습니다. [3.1.0 소스 ZIP](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v3.1.0/SyncNoteMusic-3.1.0-source.zip) · [Windows 빌드 기록](https://github.com/daimaru-257/SyncNoteMusic/actions/runs/50994757443)
 
 ## 시작하기
 
