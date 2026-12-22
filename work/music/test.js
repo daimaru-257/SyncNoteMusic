@@ -18,6 +18,7 @@ async function doTest(){
  check(duration===82000&&at===4&&$('current').textContent==='우리의 여름이 저물어','Demo');
  check($('shelf').childElementCount===6,'Library');
  const artTest=new Image();artTest.src='/albums.png';await artTest.decode();check(artTest.width>=1500,'Cover assets');
+ await desktopTest28();
  await snapshot('library');
  switchTo('now');await snapshot('now');
  switchTo('focus');await snapshot('focus');
@@ -67,6 +68,7 @@ async function doTest(){
  await new Promise(res=>{probeReady=res;send('refresh')});
  check(localSongs.length===1&&!!nowTrack.revision,'Refresh index and lyrics revision');
  await verifyDevices27();
+ await fileTest28();
  openLine(2);$('more').click();$('update').click();check(timing(2)===2600,'Single line edit');
  switchTo('edit');$('later').click();check(timing(1)===1100,'Adjust');
  $('save').click();

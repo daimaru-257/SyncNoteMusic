@@ -116,7 +116,7 @@ function applyOnline27(){
 function initLinks27(){
  for(const k of ['findFromPrefs','onlineMini','searchEditor27'])on(k,openSearch27);
  document.addEventListener('keydown',e=>{
-  if(e.ctrlKey&&e.code==='KeyL'&&!e.repeat&&!document.querySelector('dialog[open]')){e.preventDefault();openSearch27()}
+  if(e.ctrlKey&&!e.shiftKey&&e.code==='KeyL'&&!e.repeat&&!document.querySelector('dialog[open]')){e.preventDefault();openSearch27()}
  },true);
  $('searchForm27').onsubmit=e=>{e.preventDefault();searchLyrics27()};
  $('searchForm27').oninput=()=>{

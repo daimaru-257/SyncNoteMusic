@@ -1,0 +1,37 @@
+#desktopPrefs28{width:100%;margin-top:10px}
+#prefs28,#tag28{width:min(94%,560px)}
+.panel28{padding-top:15px}
+.panel28 label{cursor:pointer;gap:12px;margin:0;min-height:39px}
+.pair28{display:flex;gap:8px}
+#desktop28 .pair28{margin:0 0 12px}
+#desktop28 .pair28 button{flex:1;min-height:42px}
+#desktop28 .pair28 button[aria-pressed=true]{background:#9b83ff29;color:#e1d2ff;border-color:#bcacff72}
+.separate28{border-top:1px solid #ffffff17;margin:12px 0}
+#archiveStatus28,#tagState28,#updateStatus28{color:#a9e9d9;overflow-wrap:anywhere}
+.version28,.tagTop28{display:flex;align-items:center;gap:16px;border-radius:14px;background:linear-gradient(115deg,#9d78ff20,#ffffff05);padding:17px;margin:4px 0 15px}
+.version28 .logo{color:#bc9dff;width:46px;height:46px}
+.version28 strong{font-size:18px}
+.version28 p{margin:3px 0}
+.tagTop28>div:last-child{flex:1;min-width:0}
+#tagTitle28{display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#artTag28{width:96px;box-shadow:0 4px 16px #0003}
+#tagFields28{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+#tagFields28 label{margin:0;display:grid;justify-content:stretch;gap:5px;min-width:0;color:#d9d6ee;font-size:13px}
+#tagFields28 input{width:100%}
+#commit28,#update28{width:100%;min-height:40px}
+#desk .lyric:not(.active){transition:filter .26s,opacity .26s}
+body.blur28 #desk .primaryVerse .lyric:not(.active):not(:hover):not(:focus-visible){filter:blur(.85px)}
+body.blur28 #desk .primaryVerse .lyric.faint:not(:hover):not(:focus-visible){filter:blur(1.8px)}
+body.motion28 #desk .lyric.active .sweep28{--lead:#ffdeb8;background:linear-gradient(to right,var(--lead) var(--sweep28),#ffffff8c var(--sweep28));background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;text-decoration:none}
+body.motion28[data-screen=focus] #desk .primaryVerse .lyric.active .sweep28{--lead:#82ffe2}
+body.motion28 #desk #mini .lyric.active .sweep28{--lead:var(--coral);background-image:linear-gradient(to right,var(--lead) var(--sweep28),var(--c-ink) var(--sweep28))}
+body:not(.motion28) #desk .lyric.active{animation:none}
+#desk #miniBtn28.toggled{color:var(--coral)}
+@media(max-width:940px){#desk #miniBtn28{display:none}}
+@media(max-width:560px){
+ #artTag28{width:65px}.tagTop28{padding:10px;gap:11px}
+ #tag28 .pair28 button,#tabs28 button{font-size:12px;padding:5px 7px}
+ #tag28 .pair28 .icon,#overlayBtn28{display:none}
+ #tagFields28{grid-template-columns:1fr}
+ .panel28 label{font-size:13px}
+}

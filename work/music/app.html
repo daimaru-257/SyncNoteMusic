@@ -59,7 +59,7 @@
  <div class="wideTop">
  <div class="wordmark"><i class="logo"></i>SyncNote</div>
  <div class="segments"><button data-go="library">보관함</button><button class="selected" data-go="now">지금 재생 중</button></div>
- <div class="rightActions"><button id="subToggle" title="번역 표시" data-icon="translate"></button><button id="quickSave" data-icon="save" title="LRC 저장"></button><button data-go="edit" data-icon="pen">싱크 편집</button><button data-icon="expand" id="full" title="전체 화면 (F11)"></button></div>
+ <div class="rightActions"><button id="overlayBtn28" data-icon="bubble" title="바탕화면 가사 (Ctrl+Shift+L)"></button><button id="subToggle" title="번역 표시" data-icon="translate"></button><button id="quickSave" data-icon="save" title="LRC 저장"></button><button data-go="edit" data-icon="pen">싱크 편집</button><button data-icon="expand" id="full" title="전체 화면 (F11)"></button></div>
  </div>
  <div class="wideMain">
  <div class="sleeve">
@@ -83,7 +83,7 @@
  <button id="repeatAll" data-icon="repeat" title="반복 재생"></button>
  </div>
  <div class="volBar"><button id="mainMute" data-icon="volume" title="음소거"></button><input aria-label="음량" id="mainVol" type="range" min="0" max="100" value="70"></div>
- <div class="dockIcons"><button id="eqQuick" data-icon="tuner" title="이퀄라이저 (Ctrl + E)"></button><button id="playOpts" data-icon="sliders" title="재생 설정 및 취침 타이머"></button><button id="toNow" data-icon="disc" title="재생 화면"></button><button data-go="focus" data-icon="bubble" title="가사 크게 보기"></button><button id="queueBtn" data-icon="queue" title="재생 대기열"></button></div>
+ <div class="dockIcons"><button id="miniBtn28" data-icon="shrink" title="미니 플레이어 (Ctrl+M)"></button><button id="eqQuick" data-icon="tuner" title="이퀄라이저 (Ctrl + E)"></button><button id="playOpts" data-icon="sliders" title="재생 설정 및 취침 타이머"></button><button id="toNow" data-icon="disc" title="재생 화면"></button><button data-go="focus" data-icon="bubble" title="가사 크게 보기"></button><button id="queueBtn" data-icon="queue" title="재생 대기열"></button></div>
  <div class="fOffset"><span>싱크</span><button id="minus" data-icon="minus" title="0.1초 앞당기기"></button><b id="delta">0.00초</b><button id="plus" data-icon="plus" title="0.1초 늦추기"></button></div>
 </div>
 </div>
@@ -91,6 +91,7 @@
  <form method="dialog"><h2>설정<button class="close bare" data-icon="close" title="닫기"></button></h2></form>
  <p>보관함 테마</p><div class="choice"><button data-theme="light">라이트</button><button data-theme="dark">다크</button><button data-theme="auto">앨범 색상</button></div>
  <div class="linkActions"><button id="findFromPrefs" data-icon="search">온라인 가사 검색</button><button id="devicesOpen" data-icon="folder">기기 연동</button></div>
+ <button id="desktopPrefs28" data-icon="settings">미니 플레이어 · 가사 · 백업 · 업데이트</button>
  <button id="eqFromPrefs" data-icon="tuner">이퀄라이저 · 음향 · 미디어 키</button><button id="soundPrefs" data-icon="sliders">재생 · 가사 · 취침 타이머</button>
  <p>음악 폴더와 파일</p><div id="sources"></div>
  <p>등록한 폴더는 실행할 때 하위 폴더까지 다시 읽습니다. 보관함에서 제외해도 원본 파일은 유지됩니다.</p>
@@ -216,4 +217,49 @@
   <button id="transfer27" class="primary">선택 항목 보내기</button>
  </div>
  <p id="syncStatus27" role="status"></p>
+</dialog>
+<dialog id="prefs28" class="popup extraPanel">
+ <form method="dialog"><h2>플레이어 설정<button class="close bare" data-icon="close" title="닫기"></button></h2></form>
+ <div id="tabs28" class="tabs26"><button data-panel28="desktop28">창과 가사</button><button data-panel28="backup28">백업 · 복구</button><button data-panel28="upgrade28">업데이트</button></div>
+ <div id="desktop28" class="panel28">
+  <div class="pair28"><button id="mini28" data-icon="shrink" aria-pressed="false">미니 플레이어</button><button id="overlay28" data-icon="bubble" aria-pressed="false">바탕화면 가사</button></div>
+  <label>미니 플레이어 항상 위에 표시<input type="checkbox" id="pin28"></label>
+  <label>바탕화면 가사 위치 잠금 · 클릭 통과<input type="checkbox" id="lockText28"></label>
+  <label>바탕화면 가사 크기<input type="range" id="size28" min="22" max="68"><output id="sizeOut28"></output></label>
+  <div class="separate28"></div>
+  <label>닫기 버튼을 누르면 트레이로 숨기기<input type="checkbox" id="tray28"></label>
+  <label>시작할 때 재생 위치와 대기열 복원<input type="checkbox" id="resume28"></label>
+  <label>가사 부드럽게 전환 · 단어 채우기<input type="checkbox" id="motion28"></label>
+  <label>주변 가사 흐리게<input type="checkbox" id="blur28"></label>
+  <p>Ctrl+M으로 미니 플레이어를 열고 Ctrl+Shift+L로 바탕화면 가사를 켜거나 끄세요. 두 창은 끌어서 옮길 수 있고 오른쪽 아래 모서리로 크기를 조절할 수 있습니다.</p>
+ </div>
+ <div id="backup28" class="panel28" hidden>
+  <strong>보관함과 설정</strong>
+  <p>보관함 경로, 재생 설정, 좋아요, 플레이리스트, EQ와 곡별 보정을 이 PC에 최대 20개까지 보관합니다.</p>
+  <div class="line26"><select id="prefVersions" aria-label="설정 백업"></select><button id="restorePrefs28">복원</button></div>
+  <button id="savePrefs28" data-icon="save">현재 설정 백업</button>
+  <div class="separate28"></div>
+  <strong id="historySong28"></strong>
+  <p>수정 중인 가사와 저장 전 원본은 총 30개, 태그와 표지 변경 전 음원은 3개까지 곡별로 보관합니다. 가사 복구본은 편집기에서 먼저 확인할 수 있습니다.</p>
+  <div class="line26"><select id="lyricVersions" aria-label="가사 기록"></select><button id="restoreLrc28">가사 열기</button></div>
+  <div class="line26"><select id="audioVersions" aria-label="음원 백업"></select><button id="restoreAudio28">음원 복원</button></div>
+  <p id="archiveStatus28" role="status"></p>
+ </div>
+ <div id="upgrade28" class="panel28" hidden>
+  <div class="version28"><i class="logo"></i><div><strong>SyncNote Music</strong><p>2.8.0 · Windows x64</p></div></div>
+  <label>시작할 때 GitHub에서 새 버전 확인<input type="checkbox" id="autoCheck28"></label>
+  <label>새 버전이 있으면 자동으로 내려받기<input type="checkbox" id="autoFetch28"></label>
+  <p>공식 공개 저장소에서 정식 릴리스만 확인합니다. 다운로드한 파일의 SHA-256을 대조한 뒤 확인을 받고 실행합니다. 기존 실행 파일은 보존됩니다.</p>
+  <button class="primary" id="update28">업데이트 확인</button>
+  <p id="updateStatus28" role="status"></p>
+ </div>
+</dialog>
+<dialog id="tag28" class="popup extraPanel">
+ <form method="dialog"><h2>태그 · 앨범 아트<button class="bare close" data-icon="close" title="닫기"></button></h2></form>
+ <div class="tagTop28"><div class="cover" id="artTag28"></div><div><strong id="tagTitle28"></strong><p id="tagHint28"></p>
+ <div class="pair28"><button id="pickCover28" data-icon="disc">표지 교체</button><button id="extract28">이미지 추출</button></div></div></div>
+ <div id="tagFields28"></div>
+ <p>변경한 항목만 음원에 기록합니다. 여러 아티스트와 장르는 세미콜론으로 구분하세요. 저장하기 전에 원본 음원을 이 PC에 백업합니다.</p>
+ <p id="tagState28" role="status"></p>
+ <button class="primary" id="commit28">음원에 저장</button>
 </dialog>

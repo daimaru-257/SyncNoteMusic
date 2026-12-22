@@ -117,9 +117,9 @@ function bindAudio(){
  connectAudio(audio);
  const el=audio,play=el.onplay,pause=el.onpause,update=el.ontimeupdate;
  el.onplay=()=>{if(activeGraph?.ctx.state==='suspended')activeGraph.ctx.resume().catch(()=>{});play();updatePlay();wakeControls();sampleWhen=0;listeningTick();mediaState26()};
- el.onpause=()=>{listeningTick(true);if(!el.ended)cancelJoin();finishFade();pause();updatePlay();wakeControls();flushHistory();mediaState26()};
+ el.onpause=()=>{listeningTick(true);if(!el.ended)cancelJoin();finishFade();pause();updatePlay();wakeControls();flushHistory();mediaState26();saveSession28(true)};
  const seeked=el.onseeked;
- el.onseeked=()=>{samplePos=el.currentTime;sampleWhen=performance.now();seeked();mediaState26()};
+ el.onseeked=()=>{samplePos=el.currentTime;sampleWhen=performance.now();seeked();mediaState26();if(audio.paused)saveSession28(true)};
  el.onseeking=()=>{cancelJoin();sampleWhen=0;finishFade()};
  el.onvolumechange=()=>{syncJoinVolume();updateVolume();if(tail){tail.el.muted=el.muted;if(tail.automated)tail.el.volume=el.volume}};
  el.ontimeupdate=()=>{rangeTick();update();listeningTick();monitorNext()};

@@ -5,6 +5,39 @@ using System.Threading.Tasks;
 using System.Drawing;
 using Microsoft.Web.WebView2.Core;
 internal sealed partial class PlayerWindow{
+    internal static int CheckFormats(){
+        int failed=0;
+        var dir=Path.Combine(Program.Home,"Formats");
+        if(!Directory.Exists(dir))return 2;
+        foreach(var sample in Directory.EnumerateFiles(dir,"sample.*")){
+          string ext=Path.GetExtension(sample);
+          if(!Taggable(ext.Substring(1)))continue;
+          string work=Path.Combine(dir,Guid.NewGuid().ToString("N")+ext);
+          try{
+            var original=File.ReadAllBytes(sample);
+            File.WriteAllBytes(work,original);
+            var song=new Song(work,new Sources(),new System.Collections.Generic.Dictionary<string,TagIndex>());
+            var p=new Request28{title="테스트",album="여름",artist="서하",genre="Pop",albumArtist="서하",number=3,art=true};
+            ChangeSong(song,p,DemoCover28(),null);
+            var changed=new Song(work,new Sources(),new System.Collections.Generic.Dictionary<string,TagIndex>());
+            if(changed.title!=p.title||changed.genre!=p.genre||!changed.cover)throw new IOException("Tag scan mismatch");
+            string copy=Directory.GetFiles(ArchiveFolder("Audio",song))[0];
+            ChangeSong(changed,p,null,copy);
+            if(!System.Linq.Enumerable.SequenceEqual(original,File.ReadAllBytes(work)))throw new IOException("Restore mismatch");
+            Console.WriteLine(ext+" tags, artwork and byte-for-byte restoration OK");
+          }catch(Exception e){Console.WriteLine(ext+" "+e.Message);failed++;}
+          finally{if(File.Exists(work))File.Delete(work);}
+        }
+        return failed;
+    }
+    static byte[] DemoCover28(){
+        using(var img=Image.FromStream(new MemoryStream(Program.Read("albums.png"))))
+        using(var bmp=new Bitmap(240,240))
+        using(var ms=new MemoryStream()){
+           using(var g=Graphics.FromImage(bmp))g.DrawImage(img,new Rectangle(0,0,240,240),new Rectangle(0,0,img.Width/3,img.Height/2),GraphicsUnit.Pixel);
+           bmp.Save(ms,System.Drawing.Imaging.ImageFormat.Png);return ms.ToArray();
+        }
+    }
     async void Snapshot(string name){
         try{
             if(name=="compact")ClientSize=new Size(1000,620);

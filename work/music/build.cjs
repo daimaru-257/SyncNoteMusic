@@ -2,15 +2,15 @@ const fs=require('node:fs');
 process.chdir(__dirname);
 const read=p=>fs.readFileSync(p,'utf8').replace(/\r\n/g,'\n'),img=p=>fs.readFileSync(p).toString('base64');
 const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-const license=['LICENSE.txt','NOTICE.txt'].map(p=>read('../webview/'+p)).join('\n\n');
+const license=['LICENSE.txt','NOTICE.txt'].map(p=>read('../webview/'+p)).join('\n\n')+'\n\nTagLibSharp 2.3.0 · Copyright (c) 2006-2007 Brian Nickel, (c) 2009-2020 Other contributors · https://github.com/mono/taglib-sharp\n'+read('TagLib-LICENSE.txt');
 let html=read('index.html').replace('<body>',()=>'<body data-screen="library" data-skin="light">\n'+read('app.html'))
  .replace('img-src data:; media-src blob:; connect-src \'none\'',"img-src data: 'self'; media-src blob:; connect-src 'self'")
  .replace('<div class="brand">','<button id="editorBack" class="bare" data-icon="left" title="플레이어로 돌아가기">돌아가기</button><div class="brand">')
- .replace('<footer><button id="example"',()=>'<details style="margin-top:16px;color:#bcb7cf"><summary style="cursor:pointer">Microsoft WebView2 SDK · 라이선스</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">'+esc(license)+'</pre></details><footer><button id="example"')
+ .replace('<footer><button id="example"',()=>'<details style="margin-top:16px;color:#bcb7cf"><summary style="cursor:pointer">Microsoft WebView2 SDK · TagLibSharp 라이선스</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px">'+esc(license)+'</pre></details><footer><button id="example"')
  .replace('음원과 LRC, SRT, VTT 파일을 창에 함께 끌어 놓거나 각각 열어 주세요.', '폴더 추가 또는 음원 추가를 눌러 보관함을 만듭니다. 앨범 또는 곡을 눌러 재생하고 오른쪽 표지를 눌러 감상 화면으로 전환하세요. 음원과 이름이 같은 LRC, SRT, VTT는 자동으로 불러옵니다. 음원과 가사를 함께 끌어 놓을 수도 있습니다.')
  .replace('수정한 시간을 반영해 새 LRC 파일을 만듭니다.', '저장할 위치를 선택하면 수정된 LRC를 만들고 현재 곡에 연결합니다.')
  .replace('데모 다시 열기','데모 보관함')
- .replace('<div class="keys">','<div class="keys"><span>화면 돌아가기</span><kbd>Esc</kbd><span>가사 화면 조작부 숨기기</span><kbd>I</kbd><span>가사 전체 화면</span><kbd>F11</kbd><span>보관함 검색</span><kbd>Ctrl + F</kbd><span>LRC 저장</span><kbd>Ctrl + S</kbd>');
+ .replace('<div class="keys">','<div class="keys"><span>미니 플레이어</span><kbd>Ctrl + M</kbd><span>바탕화면 가사</span><kbd>Ctrl + Shift + L</kbd><span>화면 돌아가기</span><kbd>Esc</kbd><span>가사 화면 조작부 숨기기</span><kbd>I</kbd><span>가사 전체 화면</span><kbd>F11</kbd><span>보관함 검색</span><kbd>Ctrl + F</kbd><span>LRC 저장</span><kbd>Ctrl + S</kbd>');
 let player=read('player.js')
  .replace('cur.scrollTop=0;','cur.scrollTop=0;htmlVerse(i,inGap);')
  .replace('if(force||Math.floor(percent*canvas.width)', 'paintDock(ms,percent,force);\n if(force||Math.floor(percent*canvas.width)')
@@ -29,6 +29,6 @@ let demo=read('demo.js').replace("'조용히 눈을 감으면','바람에 실린
  .replace('별이 머무는 밤','여름의 끝').replace('[ar:SyncNote]','[ar:서하]').replace('function compose(){','function compose(variant=0){')
  .replace('const id=key+100*kind;','key+=[0,3,5,-2,-5,2][variant]; const id=key+100*kind;')
  .replace('c=chords[b%8]','c=chords[(b+variant*2)%8]').replace('tune[(b/2)%8]','tune[(b/2+variant)%8]').replace('t+i*.25,c[n]+12','t+i*.25,c[n]+(variant%2?0:12)');
-const css=read('../ui.css').replace('data:image/png;base64,LAKE_IMAGE','/lake.png')+'\n'+read('music.css').replace('data:image/png;base64,SEA_HERE','/sea.png').replace('data:image/png;base64,ATLAS_HERE','/albums.png').replaceAll('#wide~#dock',':where(#wide)~#dock')+'\n'+read('fix.css')+'\n'+read('listening.css')+'\n'+read('studio.css')+'\n'+read('maker.css')+'\n'+read('words.css')+'\n'+read('polish.css')+'\n'+read('extras.css')+'\n'+read('links.css');
-const js=[read('../lyrics.js'),demo,read('../mp3.js'),icons,player,files,read('music.js'),read('actions.js'),read('listening.js'),read('transport.js'),read('studio.js'),read('maker.js'),read('words.js'),read('gapless.js'),read('insights.js'),read('audioTools.js'),read('search27.js'),read('devices.js'),read('test27.js'),read('test26.js'),read('test.js'),"all('.logo').forEach(el=>el.innerHTML='<svg viewBox=\"0 0 38 38\"><path d=\"M3 16v7M11 10v18M19 4v30M27 11v15M35 16v5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"4.8\" stroke-linecap=\"round\"/></svg>');startLibrary();"].join('\n');
+const css=read('../ui.css').replace('data:image/png;base64,LAKE_IMAGE','/lake.png')+'\n'+read('music.css').replace('data:image/png;base64,SEA_HERE','/sea.png').replace('data:image/png;base64,ATLAS_HERE','/albums.png').replaceAll('#wide~#dock',':where(#wide)~#dock')+'\n'+read('fix.css')+'\n'+read('listening.css')+'\n'+read('studio.css')+'\n'+read('maker.css')+'\n'+read('words.css')+'\n'+read('polish.css')+'\n'+read('extras.css')+'\n'+read('links.css')+'\n'+read('desk28.css');
+const js=[read('../lyrics.js'),demo,read('../mp3.js'),icons,player,files,read('music.js'),read('actions.js'),read('listening.js'),read('transport.js'),read('studio.js'),read('maker.js'),read('words.js'),read('gapless.js'),read('insights.js'),read('audioTools.js'),read('search27.js'),read('devices.js'),read('desk28.js'),read('manage28.js'),read('test28.js'),read('test27.js'),read('test26.js'),read('test.js'),"all('.logo').forEach(el=>el.innerHTML='<svg viewBox=\"0 0 38 38\"><path d=\"M3 16v7M11 10v18M19 4v30M27 11v15M35 16v5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"4.8\" stroke-linecap=\"round\"/></svg>');startLibrary();"].join('\n');
 new Function(js);fs.writeFileSync('player.html',html.replace('STYLE_HERE',()=>css).replace('SCRIPT_HERE',()=>js));

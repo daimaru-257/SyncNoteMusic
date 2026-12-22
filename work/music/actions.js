@@ -45,6 +45,9 @@ function options(items,data,pl){
  if(items.length===1)action(likes.has(t.id)?'좋아요 취소':'좋아요',()=>heart(t),'heart');
  if(!hasDemo(t)){
   const keys=items.map(t=>t.id).join(',');
+  action(items.length>1?'태그 · 표지 일괄 편집':'태그 · 앨범 아트 편집',()=>openTag28(items),'pen');
+  if(items.length===1&&t.cover)action('현재 표지 이미지 추출',()=>export28(t),'save');
+  if(items.length===1)action('가사 · 음원 복구 기록',()=>openSettings28('backup28',t),'reset');
   action(items.length>1?'앨범 표지 변경':'곡 표지 변경',()=>send('cover:'+keys),'disc');
   if(items.some(x=>x.customCover))action('기본 표지로 복원',()=>send('uncover:'+keys),'reset');
  }
@@ -71,12 +74,27 @@ function catalog(m){
  localSongs=m.songs;
  for(const t of localSongs)if(prior.get(t.id)?.manual)t.manual=prior.get(t.id).manual;
  prefs();dropWarm();
+ if(m.selected==='tags'){
+   if(!showDemo){
+    songs=localSongs;
+    for(const t of songs){
+     const prev=prior.get(t.id),note=prev&&noteFor(prev);
+     if(note&&prev.lyric===t.lyric)note.rev=revision(t);
+    }
+    stash();nowTrack=findById(nowTrack?.id)||nowTrack;
+    const remap=a=>a.map(t=>findById(t.id)).filter(Boolean);
+    queue=remap(queue);deck=remap(deck);step=Math.max(0,deck.findIndex(live));orderHistory.length=0;
+    if(nowTrack)setTrack();if(subPage&&page==='albums')showPage(page);else fill();
+   }
+   render(true);return;
+ }
  if(m.selected==='art'&&!showDemo&&nowTrack&&localSongs.some(t=>live(t)&&revision(t)===revision(nowTrack))){
     songs=localSongs;nowTrack=findById(nowTrack.id)||nowTrack;
     const sync=a=>a.map(t=>findById(t.id)||t);
     queue=sync(queue);deck=sync(deck);setTrack();fill();return;
  }
  if(m.missing)toast('연결되지 않은 음악 폴더가 있습니다. 설정에서 확인해 주세요.');
+ if(!nowTrack&&localSongs.length&&!m.selected&&resumeSession28())return;
  if(!localSongs.length){
    if(!nowTrack||(!dirty&&!showDemo))useCollection(true);
    else fill();
@@ -114,7 +132,7 @@ function onMessage(e){
    pendingLrc='';return;
  }
  switch(m.type){
- case 'catalog':catalog(m);break;
+ case 'catalog':catalog(m);if(!testing&&m.selected!=='art'&&m.selected!=='tags')snapshotPrefs28().catch(()=>{});break;
  case 'scanning':scanning=true;show('demoTag','읽는 중');$('demoTag').hidden=false;break;
  case 'notice':scanning=false;toast(m.message);fill();break;
  case 'linked':{
@@ -189,6 +207,6 @@ function startLibrary(){
   if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();switchTo('library');document.body.classList.add('openSide');$('search').focus()}
  },true);
  new ResizeObserver(drawFocus).observe($('focusWave'));
- initMedia26();initLinks27();
+ initMedia26();initLinks27();initDesk28();initManage28();
  send('init');
 }

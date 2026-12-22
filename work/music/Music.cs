@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("SyncNote Music")]
 [assembly: AssemblyProduct("SyncNote Music")]
 [assembly: AssemblyDescription("로컬 음악 플레이어와 싱크 가사 편집기")]
-[assembly: AssemblyVersion("2.7.0.0")]
-[assembly: AssemblyFileVersion("2.7.0.0")]
+[assembly: AssemblyVersion("2.8.0.0")]
+[assembly: AssemblyFileVersion("2.8.0.0")]
 
 internal static class Program {
     internal static bool Testing;
@@ -27,7 +27,7 @@ internal static class Program {
     }
     static Assembly Resolve(object sender,ResolveEventArgs e){
         string key=new AssemblyName(e.Name).Name;
-        if(key=="Microsoft.Web.WebView2.Core" || key=="Microsoft.Web.WebView2.WinForms")
+        if(key=="TagLibSharp" || key=="Microsoft.Web.WebView2.Core" || key=="Microsoft.Web.WebView2.WinForms")
             return Assembly.Load(Read(key+".dll"));
         return null;
     }
@@ -60,16 +60,20 @@ internal static class Program {
     }
     [STAThread]
     static int Main(string[] args){
+        System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+        if(args.Length==1&&args[0]=="--check-update")return PlayerWindow.VerifyUpdate();
         if(args.Length==1&&args[0]=="--check-lrclib"){
             try{return PlayerWindow.CheckSearch27();}
             catch(Exception ex){Console.Error.WriteLine(ex.GetBaseException().Message);return 1;}
         }
         bool verify=args.Length==1&&args[0]=="--verify";
-        Testing=verify||(args.Length==1&&args[0]=="--self-test");
+        bool formats=args.Length==1&&args[0]=="--check-formats";
+        Testing=formats||verify||(args.Length==1&&args[0]=="--self-test");
         try{
             AppDomain.CurrentDomain.AssemblyResolve+=Resolve;
             Home=Testing?Path.Combine(Path.GetTempPath(),"SyncNote-Music-Check"):
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"SyncNote Music");
+            if(formats)return PlayerWindow.CheckFormats();
             Run(InstallLoader(),verify);
         }catch(Exception ex){Error(ex);}
         return Result;
@@ -116,7 +120,7 @@ internal sealed partial class PlayerWindow:Form{
         Controls.Add(status);
         if(Program.Testing){
             ShowInTaskbar=false;Opacity=0;Program.Result=2;
-            timeout=new Timer{Interval=100000};
+            timeout=new Timer{Interval=135000};
             timeout.Tick+=delegate{Console.Error.WriteLine("Startup timed out.");Finish(3);};
             timeout.Start();
         }
@@ -206,6 +210,8 @@ internal sealed partial class PlayerWindow:Form{
             WndProc(ref testKey);return;
         }
         if(msg!=null&&msg.StartsWith("link27:",StringComparison.Ordinal)){CallBridge27(msg.Substring(7));return;}
+        if(msg.StartsWith("manage28:")){Manage(msg.Substring(9));return;}
+        if(msg.StartsWith("desk28:")){DesktopCommand(msg.Substring(7));return;}
         if(Commands(msg,e))return;
         if(Program.Testing&&msg.StartsWith("snap:")){Snapshot(msg.Substring(5));return;}
         if(Program.Testing&&msg=="probe"){Probe();return;}
@@ -235,7 +241,7 @@ internal sealed partial class PlayerWindow:Form{
         BeginInvoke(new Action(delegate{SaveLyrics(key,name,text);}));
     }
     static void WriteLyrics(string path,string text){
-        File.WriteAllText(path,text,new UTF8Encoding(false));
+        AtomicText(path,text);
     }
     void SaveLyrics(string key,string name,string text){
         bool ok=false;
@@ -248,6 +254,7 @@ internal sealed partial class PlayerWindow:Form{
                 if(picker.ShowDialog(this)==DialogResult.OK){
                     if(!picker.FileName.EndsWith(".lrc",StringComparison.OrdinalIgnoreCase))
                         throw new IOException("파일 확장자를 .lrc로 지정하세요.");
+                    BackupLyrics(song,picker.FileName);
                     WriteLyrics(picker.FileName,text);ok=true;
                     if(song!=null){
                         library.bindings[key]=picker.FileName;song.sub=picker.FileName;song.lyric=Path.GetFileName(song.sub);song.revision=song.tags.stamp+"-"+File.GetLastWriteTimeUtc(song.sub).Ticks+"-"+song.lyric;WriteDb();
@@ -260,22 +267,28 @@ internal sealed partial class PlayerWindow:Form{
     }
     protected override void OnFormClosing(FormClosingEventArgs e){
         base.OnFormClosing(e);
+        if(writing28&&!allowClose){e.Cancel=true;Notify("파일 저장이 끝난 뒤 종료하세요.");return;}
         if(!allowClose&&loaded&&e.CloseReason==CloseReason.UserClosing){
+            if(trayClose&&!exitRequested&&!Program.Testing){e.Cancel=true;Hide();return;}
             e.Cancel=true;
             if(!closing){closing=true;BeginInvoke(new Action(CheckChanges));}
         }
     }
     async void CheckChanges(){
         bool ask=true;
-        try{ask=await view.CoreWebView2.ExecuteScriptAsync("flushHistory();stash();Boolean(!keepDraft() || wordChanged() || dirty || (document.getElementById('editor').open && document.getElementById('raw').value !== doc.raw) || document.getElementById('single').open)")!="false";}catch{}
+        try{ask=await view.CoreWebView2.ExecuteScriptAsync("saveSession28(true);backupDraft28();flushHistory();stash();Boolean(!keepDraft() || wordChanged() || dirty || (document.getElementById('editor').open && document.getElementById('raw').value !== doc.raw) || document.getElementById('single').open)")!="false";}catch{}
         if(IsDisposed)return;
         if(ask&&MessageBox.Show(this,"저장하지 않은 가사 수정 내용이 있을 수 있습니다.\r\n저장하지 않고 종료하시겠어요?","SyncNote",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
-            closing=false;return;
+            closing=false;exitRequested=false;restart28=false;return;
         }
+        try{
+          string prefs=await view.CoreWebView2.ExecuteScriptAsync("JSON.stringify(collectSettings28())");
+          if(prefs!="null")Snapshot28(new Request28{op="saveSettings",content=json.Deserialize<string>(prefs)});
+        }catch{}
         allowClose=true;Close();
     }
     protected override void Dispose(bool disposing){
-        if(disposing&&timeout!=null)timeout.Dispose();
+        if(disposing){if(timeout!=null)timeout.Dispose();DisposeDesktop();}
         base.Dispose(disposing);
     }
 }

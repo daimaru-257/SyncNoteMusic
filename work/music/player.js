@@ -81,6 +81,7 @@ function render(force=false){
   at=i;wasGap=gap;
  }
  for(const w of spans){
+   paintWord28(w,t,i);
    w.node.classList.toggle('sung',w.time<=t);
    w.node.classList.toggle('singing',w.time<=t&&t<w.end);
  }

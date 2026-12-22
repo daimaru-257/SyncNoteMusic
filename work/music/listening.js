@@ -213,6 +213,7 @@ function htmlVerse(i,gap){
  const rows=displayLines(),index=rows.findIndex(r=>r.first<=i&&r.last>=i);
  $('subToggle').hidden=!rows.some(r=>r.translation);
  for(const box of all('.verse')){
+  const oldLine=box.querySelector('.active');const priorTop=oldLine?.getBoundingClientRect().top;
   box.replaceChildren();
   if(!rows.length){box.append(elementButton('noLyric','가사 열기',()=>$('lyricsInput').click(),'file'));continue}
   const compact=box.classList.contains('miniVerse'),count=compact?1:2;
@@ -237,6 +238,11 @@ function htmlVerse(i,gap){
    if(val.length>18){el.style.fontSize='0.76em';el.classList.add('long')}
    if(val.length>36)el.style.fontSize='0.62em';
    box.append(el);
+  }
+  if(oldLine&&priorTop!==undefined&&i!==at&&Math.abs(i-at)===1&&motionAllowed28()){
+    const incoming=box.querySelector('.active');
+    const dist=Math.max(18,Math.min(80,incoming.offsetHeight*.8))*(i>at?1:-1);
+    for(const line of box.children)line.animate([{transform:'translateY('+dist+'px)'},{transform:'translateY(0)'}],{duration:360,easing:'cubic-bezier(.2,.75,.24,1)'});
   }
  }
 }

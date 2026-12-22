@@ -2,17 +2,46 @@
 
 Windows에서 PC에 저장한 음악을 들으며 가사 시간을 맞출 수 있는 플레이어입니다.
 
-**[Windows x64 실행 파일 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v2.7.0/SyncNoteMusic-2.7.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v2.7.0)
+**[Windows x64 실행 파일 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v2.8.0/SyncNoteMusic-2.8.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v2.8.0)
 
 ![앨범 감상](preview/now.png)
 
-[전체 가사](preview/focus.png) · [대기열](preview/queue.png) · [재생 설정](preview/preferences.png) · [온라인 가사 검색](preview/online.png) · [기기 연동](preview/receive.png) · [청취 통계](preview/insights.png) · [스마트 목록](preview/rule.png) · [음향 설정](preview/sound.png)
+[전체 가사](preview/focus.png) · [대기열](preview/queue.png) · [재생 설정](preview/preferences.png) · [미니 플레이어](preview/mini.png) · [태그 편집](preview/tag.png) · [백업 및 복구](preview/backup.png) · [온라인 가사 검색](preview/online.png) · [기기 연동](preview/receive.png) · [청취 통계](preview/insights.png) · [스마트 목록](preview/rule.png) · [음향 설정](preview/sound.png)
 
 ## 시작하기
 
 폴더 추가로 음악을 등록한 뒤 앨범 표지를 눌러 가사 화면을 여세요. 같은 이름의 LRC, SRT, VTT 파일을 함께 읽습니다. 싱크 편집에서 가사 시간을 조절한 뒤 LRC 저장으로 내보낼 수 있습니다.
 
 Windows x64용 로컬 음악 플레이어와 싱크 가사 편집기입니다. 실행 환경은 .NET Framework 4.8과 Microsoft Edge WebView2 런타임입니다. 기존 버전을 종료한 뒤 새 실행 파일을 여세요. 보관함과 설정은 같은 PC의 `%LOCALAPPDATA%\SyncNote Music`을 사용합니다.
+
+## 2.8에서 추가한 기능
+
+### 미니 플레이어와 바탕화면 가사
+
+- **Ctrl+M**으로 미니 플레이어를 엽니다. 제목, 표지, 현재 가사와 진행 막대가 표시됩니다. 진행 막대 클릭으로 위치를 바꾸고 오른쪽 위 창 버튼으로 기본 창을 숨기거나 다시 엽니다. 핀 버튼은 항상 위에 표시할지를 전환합니다.
+- **Ctrl+Shift+L**로 투명한 가사 창을 엽니다. 첫 줄은 현재 가사이며 둘째 줄에는 번역 또는 다음 가사가 나옵니다. 창을 끌어서 옮기고 오른쪽 아래 모서리로 크기를 조정하세요. 위치 잠금을 켜면 아래 창으로 클릭이 전달됩니다. 해제하려면 트레이 메뉴 또는 설정을 사용하세요.
+- **설정 → 미니 플레이어 · 가사 · 백업 · 업데이트 → 창과 가사**에서 가사 크기, 주변 가사 흐림, 부드러운 줄 전환, 단어별 색 채우기를 선택하세요. 단어 채우기는 어절별 시간이 있는 가사에 적용됩니다. Windows에서 동작 줄이기를 켜면 효과를 줄입니다.
+- 트레이로 숨기기를 켜면 기본 창을 닫아도 재생이 계속됩니다. 트레이 아이콘을 우클릭하면 재생 제어, 가사, 미니 플레이어와 종료 메뉴가 열립니다. 더블클릭하면 기본 창으로 돌아옵니다.
+- 재실행 시에는 개인 보관함에서 마지막 곡과 위치, 대기열 순서, 임의 재생 및 반복 모드를 복구하고 일시 정지합니다. 삭제되거나 연결이 끊어진 곡은 건너뜁니다. 위치 복원을 끄면 저장한 세션을 지웁니다.
+
+### 태그 편집과 앨범 아트
+
+1. **노래 → 곡 옆 더 보기 → 태그 · 앨범 아트 편집**에서 제목, 아티스트, 앨범, 앨범 아티스트, 장르와 트랙 번호를 조정합니다. 여러 아티스트나 장르를 입력할 때는 세미콜론으로 구분하세요.
+2. **표지 교체**는 8MB 이하의 JPG 또는 PNG를 음원에 삽입합니다. **이미지 추출**은 현재 보이는 표지를 별도 이미지 파일로 저장합니다. 보관함에서만 다른 표지를 쓰려면 기존 ‘곡 표지 변경’ 메뉴를 사용하세요.
+3. 앨범, 아티스트 또는 폴더의 더 보기 메뉴에서 공통 태그와 표지를 일괄 편집합니다. 일괄 편집 시 빈칸은 원래 값을 유지합니다. MP3, FLAC, M4A, WAV, OGG, OPUS를 대상으로 하며 파일마다 쓰기 가능 여부가 다를 수 있습니다.
+4. 저장하면 음원 자체가 변경됩니다. 임시 복사본을 편집하고 태그를 다시 읽은 다음 백업을 만들어 원본을 교체합니다. 쓸 수 없는 파일은 건너뜁니다. 음원 크기가 바뀌면 2.7 기기 연동의 파일 식별자도 바뀌므로 두 PC에서 같은 파일을 사용하세요.
+
+### 백업과 복구
+
+**설정 → 미니 플레이어 · 가사 · 백업 · 업데이트 → 백업 · 복구** 또는 개인 보관함의 **곡 옆 더 보기 → 가사 · 음원 복구 기록**을 사용하세요.
+
+- 보관함 경로와 주요 설정, 좋아요, 일반·스마트 목록, EQ, 곡별 보정 설정은 최근 20개까지 보관합니다. 복원하기 전 현재 설정도 백업합니다.
+- 편집기에 적용한 미저장 가사를 15초마다 변경 시 보관하고 저장 직전의 가사 파일도 보존합니다. 곡별 최대 30개입니다. 가사 복구본은 편집기에서 확인한 뒤 직접 저장합니다.
+- 태그나 내장 표지를 바꾸면 곡별로 최근 3개의 음원 원본을 보관합니다. 음원 복원은 파일 전체를 교체합니다. 백업은 같은 PC의 `%LOCALAPPDATA%\SyncNote Music\Backups`에 있으므로 큰 앨범을 수정할 때는 디스크 여유 공간을 확인하세요.
+
+### 업데이트
+
+자동 확인과 자동 다운로드는 처음에는 꺼져 있습니다. 업데이트 탭에서 수동 확인하거나 시작할 때 확인하도록 설정하세요. GitHub 공식 저장소의 최신 정식 릴리스에서 파일 크기와 SHA-256을 대조합니다. 새 버전은 확인 후 실행하며 기존 EXE를 덮어쓰지 않습니다. 새 파일은 `%LOCALAPPDATA%\SyncNote Music\Updates`에 있습니다. 실행 파일은 코드 서명되지 않았습니다.
 
 ## 2.7에서 추가한 기능
 
@@ -105,12 +134,17 @@ Windows x64용 로컬 음악 플레이어와 싱크 가사 편집기입니다. �
 
 ## 소스 빌드
 
-Windows x64에서 PowerShell 7, Node.js 18 이상, .NET Framework 4.8을 사용합니다. 첫 빌드는 NuGet에서 Microsoft WebView2 SDK를 내려받습니다. SDK 패키지가 이미 있다면 `work/webview-1.0.4402.50.zip` 경로에 두세요. SDK 고지는 앱의 설정 → 사용법에서 확인할 수 있습니다.
+Windows x64에서 PowerShell 7, Node.js 18 이상, .NET Framework 4.8을 사용합니다. 첫 빌드는 NuGet에서 Microsoft WebView2 SDK를 내려받습니다. SDK 패키지가 이미 있다면 `work/webview-1.0.4402.50.zip` 경로에 두세요. 첫 빌드에서 TagLibSharp 2.3.0도 NuGet으로 내려받습니다. 오프라인 빌드 시 해당 nupkg를 `work/taglib.zip`으로 저장하세요. 두 패키지 모두 해시를 확인합니다. SDK와 라이브러리 고지는 앱의 설정 → 사용법에서 확인할 수 있습니다.
 
 ```powershell
 .\build.ps1
-$test = Start-Process -FilePath .\outputs\SyncNoteMusic-2.7.0.exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
+$test = Start-Process -FilePath .\outputs\SyncNoteMusic-2.8.0.exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
 $test.ExitCode
 ```
 
 자동 점검은 임시 테스트 보관함을 사용합니다. 종료 코드 0은 성공입니다.
+
+
+## 태그 라이브러리
+
+[TagLibSharp 2.3.0](https://www.nuget.org/packages/TagLibSharp/2.3.0) · Copyright (c) 2006–2007 Brian Nickel, (c) 2009–2020 Other contributors. LGPL-2.1-only. 라이선스는 `work/music/TagLib-LICENSE.txt`, [원본 소스](https://github.com/mono/taglib-sharp/tree/TaglibSharp-2.3.0.0)의 라이브러리 소스와 빌드 파일은 `work/vendor/TagLibSharp-2.3.0-source.zip`에 동봉했습니다. 해당 소스를 별도 폴더에 풀어 .NET SDK로 `dotnet build src/TaglibSharp/TaglibSharp.csproj -c Release -f net462 -p:SignAssembly=false -p:GeneratePackageOnBuild=false`를 실행할 수 있습니다. 호환되는 수정 DLL의 절대 경로를 `SYNCNOTE_TAGLIB` 환경 변수로 지정한 뒤 앱을 다시 빌드하면 그 DLL과 다시 연결됩니다.

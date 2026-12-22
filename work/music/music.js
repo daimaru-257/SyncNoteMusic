@@ -36,7 +36,7 @@ function art(el,t){
  if(hasDemo(t))el.style.backgroundPosition=(t.demo%3)*50+'% '+(t.demo>2?100:0)+'%';
  else{
     el.style.backgroundPosition='center';
-    if(t?.cover)el.style.backgroundImage='url("/art/'+t.id+'")';
+    if(t?.cover)el.style.backgroundImage='url("/art/'+t.id+'?rev='+encodeURIComponent((t.revision||'').split('-')[0])+'")';
  }
 }
 function tint(t){
@@ -190,6 +190,7 @@ async function choose(t,autoplay=true,initial=0,force=false){
  }catch(e){toast(e.message);return false}
 }
 function updatePlay(){
+ if(nowTrack){paintDesk28(true);saveSession28(false)}
  if($('syncMaker').open)makerClock();
  if(beat)beatClock();
  syncOpenQueue();
@@ -270,7 +271,7 @@ function fill(){
  const pl=typeof page==='number'?playlists[page]:null;
  const grouped=!q&&!subPage&&['albums','artists','folders'].includes(page);
  let data=songs.slice();
- if(q)data=data.filter(t=>[t.title,t.album,t.artist,t.folderName].join(' ').toLowerCase().includes(q));
+ if(q)data=data.filter(t=>[t.title,t.album,t.artist,t.folderName,t.genre].join(' ').toLowerCase().includes(q));
  else if(subPage)data=data.filter(t=>groupKey(t)===subPage.key);
  else if(page==='favs')data=data.filter(t=>likes.has(t.id));
  else if(pl)data=pl.ids.map(findById).filter(Boolean);

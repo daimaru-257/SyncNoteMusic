@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.Core;
 using System.Web.Script.Serialization;
 
 internal class TagIndex {
- public string title,artist,album,albumArtist,stamp;
+ public string title,artist,album,albumArtist,stamp,genre;
  public int number,artSize;
  public long artPos,added;
  public bool embedded;
@@ -18,7 +18,7 @@ internal class TagIndex {
 internal class Song {
  public string portable,id,title,album,artist,folder,folderName,filename,format,lyric;
  public long date;
- public string albumArtist,revision;
+ public string albumArtist,revision,genre;
  public bool embedded,customCover;
  [ScriptIgnore] public TagIndex tags;
  public int number;
@@ -126,7 +126,7 @@ internal class Song {
     cache.TryGetValue(id,out old);
     date=old!=null&&old.added>0?old.added:DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     if(old!=null&&old.stamp==stamp){
-        title=old.title;artist=old.artist;album=old.album;albumArtist=old.albumArtist;number=old.number;embedded=old.embedded;
+        genre=old.genre;title=old.title;artist=old.artist;album=old.album;albumArtist=old.albumArtist;number=old.number;embedded=old.embedded;
         if(old.artPos>=0&&old.artSize>0&&old.artPos<=info.Length-old.artSize)SetCover(old.artPos,old.artSize);
     }else{
     try{
@@ -135,8 +135,21 @@ internal class Song {
         }
     }catch(Exception){}
     }
+    if(old==null||old.stamp!=stamp){
+      try{
+        if(PlayerWindow.Taggable(format))using(var f=TagLib.File.Create(path,TagLib.ReadStyle.None)){
+            var m=f.Tag;
+            if(!String.IsNullOrWhiteSpace(m.Title))title=m.Title;
+            if(!String.IsNullOrWhiteSpace(m.FirstPerformer))artist=m.JoinedPerformers;
+            if(!String.IsNullOrWhiteSpace(m.Album))album=m.Album;
+            if(!String.IsNullOrWhiteSpace(m.FirstAlbumArtist))albumArtist=m.FirstAlbumArtist;
+            genre=m.JoinedGenres;number=(int)m.Track;
+            if(!cover&&m.Pictures.Length>0&&m.Pictures[0].Data.Count<=16000000){art=path;artSize=-1;cover=true;}
+        }
+      }catch{}
+    }else if(old.artSize==-1){art=path;artSize=-1;cover=true;}
     if(String.IsNullOrWhiteSpace(albumArtist))albumArtist=artist;
-    tags=new TagIndex{title=title,artist=artist,album=album,albumArtist=albumArtist,number=number,artSize=artSize,artPos=artPos,added=date,stamp=stamp,embedded=embedded};
+    tags=new TagIndex{genre=genre,title=title,artist=artist,album=album,albumArtist=albumArtist,number=number,artSize=artSize,artPos=artPos,added=date,stamp=stamp,embedded=embedded};
     string chosen;
     if(sources.covers.TryGetValue(id,out chosen)&&File.Exists(chosen)){
         art=chosen;cover=customCover=true;artSize=0;artPos=0;
@@ -152,6 +165,7 @@ internal class Song {
  }
  public static FileStream Open(string path){return new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);}
  public byte[] Image(){
+    if(artSize==-1)using(var f=TagLib.File.Create(path,TagLib.ReadStyle.None)){return f.Tag.Pictures[0].Data.Data;}
     using(var stream=Open(art)){
         int count=artSize>0?artSize:(int)Math.Min(stream.Length,16000000);
         stream.Position=artPos;
@@ -194,7 +208,7 @@ internal sealed partial class PlayerWindow{
     }
  }
  async void Scan(string selected){
-    if(scanning){Notify("보관함을 읽고 있습니다.");return;}
+    if(writing28||scanning){Notify("보관함을 읽고 있습니다.");return;}
     scanning=true;
     Send(new{type="scanning"});
     try{
@@ -203,7 +217,7 @@ internal sealed partial class PlayerWindow{
           var map=new Dictionary<string,Song>();
           var cache=new Dictionary<string,TagIndex>();
           var codec=new JavaScriptSerializer{MaxJsonLength=Int32.MaxValue};
-          string index=Path.Combine(Program.Home,"tags-v1.json");
+          string index=Path.Combine(Program.Home,"tags-v2.json");
           try{if(File.Exists(index))cache=codec.Deserialize<Dictionary<string,TagIndex>>(File.ReadAllText(index))??cache;}catch{}
           int hits=0;
           foreach(string file in snapshot.files.Concat(snapshot.roots.SelectMany(Under)).Distinct(StringComparer.OrdinalIgnoreCase)){
