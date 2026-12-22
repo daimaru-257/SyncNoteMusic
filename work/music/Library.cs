@@ -10,12 +10,16 @@ using Microsoft.Web.WebView2.Core;
 using System.Web.Script.Serialization;
 
 internal class TagIndex {
+ public double? gain31,peak31,albumGain31,albumPeak31;
  public string title,artist,album,albumArtist,stamp,genre;
  public int number,artSize;
  public long artPos,added;
  public bool embedded;
 }
 internal class Song {
+ public long size;
+ public double? gain31,peak31,albumGain31,albumPeak31;
+ static double? Finite31(double n){return double.IsNaN(n)||double.IsInfinity(n)?(double?)null:n;}
  public string portable,id,title,album,artist,folder,folderName,filename,format,lyric;
  public long date;
  public string albumArtist,revision,genre;
@@ -119,13 +123,14 @@ internal class Song {
     var bindings=sources.bindings;
     path=file;id=Key(file);folder=Path.GetDirectoryName(file);folderName=new DirectoryInfo(folder).Name;filename=Path.GetFileName(file);
     title=Path.GetFileNameWithoutExtension(path);format=Path.GetExtension(path).Substring(1).ToLowerInvariant();album=folderName;artist="알 수 없는 아티스트";
-    var info=new FileInfo(file);
+    var info=new FileInfo(file);size=info.Length;
     portable=PlayerWindow.PortableKey(filename,info.Length);
     string stamp=info.LastWriteTimeUtc.Ticks+"-"+info.Length;
     TagIndex old;
     cache.TryGetValue(id,out old);
     date=old!=null&&old.added>0?old.added:DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     if(old!=null&&old.stamp==stamp){
+        gain31=old.gain31;peak31=old.peak31;albumGain31=old.albumGain31;albumPeak31=old.albumPeak31;
         genre=old.genre;title=old.title;artist=old.artist;album=old.album;albumArtist=old.albumArtist;number=old.number;embedded=old.embedded;
         if(old.artPos>=0&&old.artSize>0&&old.artPos<=info.Length-old.artSize)SetCover(old.artPos,old.artSize);
     }else{
@@ -144,12 +149,14 @@ internal class Song {
             if(!String.IsNullOrWhiteSpace(m.Album))album=m.Album;
             if(!String.IsNullOrWhiteSpace(m.FirstAlbumArtist))albumArtist=m.FirstAlbumArtist;
             genre=m.JoinedGenres;number=(int)m.Track;
+            gain31=Finite31(m.ReplayGainTrackGain);peak31=Finite31(m.ReplayGainTrackPeak);
+            albumGain31=Finite31(m.ReplayGainAlbumGain);albumPeak31=Finite31(m.ReplayGainAlbumPeak);
             if(!cover&&m.Pictures.Length>0&&m.Pictures[0].Data.Count<=16000000){art=path;artSize=-1;cover=true;}
         }
       }catch{}
     }else if(old.artSize==-1){art=path;artSize=-1;cover=true;}
     if(String.IsNullOrWhiteSpace(albumArtist))albumArtist=artist;
-    tags=new TagIndex{genre=genre,title=title,artist=artist,album=album,albumArtist=albumArtist,number=number,artSize=artSize,artPos=artPos,added=date,stamp=stamp,embedded=embedded};
+    tags=new TagIndex{gain31=gain31,peak31=peak31,albumGain31=albumGain31,albumPeak31=albumPeak31,genre=genre,title=title,artist=artist,album=album,albumArtist=albumArtist,number=number,artSize=artSize,artPos=artPos,added=date,stamp=stamp,embedded=embedded};
     string chosen;
     if(sources.covers.TryGetValue(id,out chosen)&&File.Exists(chosen)){
         art=chosen;cover=customCover=true;artSize=0;artPos=0;
@@ -217,8 +224,15 @@ internal sealed partial class PlayerWindow{
           var map=new Dictionary<string,Song>();
           var cache=new Dictionary<string,TagIndex>();
           var codec=new JavaScriptSerializer{MaxJsonLength=Int32.MaxValue};
-          string index=Path.Combine(Program.Home,"tags-v2.json");
-          try{if(File.Exists(index))cache=codec.Deserialize<Dictionary<string,TagIndex>>(File.ReadAllText(index))??cache;}catch{}
+          string index=Path.Combine(Program.Home,"tags-v31.json");
+          try{if(File.Exists(index))cache=codec.Deserialize<Dictionary<string,TagIndex>>(File.ReadAllText(index))??cache;
+              else{
+               string legacy=Path.Combine(Program.Home,"tags-v2.json");
+               if(File.Exists(legacy)){
+                cache=codec.Deserialize<Dictionary<string,TagIndex>>(File.ReadAllText(legacy))??cache;
+                foreach(var entry in cache.Values)if(entry!=null)entry.stamp=null;
+               }
+              }}catch{}
           int hits=0;
           foreach(string file in snapshot.files.Concat(snapshot.roots.SelectMany(Under)).Distinct(StringComparer.OrdinalIgnoreCase)){
               try{if(File.Exists(file)){Song item=new Song(file,snapshot,cache);map[item.id]=item;

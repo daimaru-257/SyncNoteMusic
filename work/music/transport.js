@@ -26,7 +26,7 @@ function applyTrack(pack){
  highlight();
 }
 function canAdvance(){
- if($('lab30').open)return false;
+ if(stage31||$('lab30').open)return false;
  return !$('online27').open&&!$('devices27').open&&mode!=='edit'&&abA===null&&!dirty&&loop<0&&!$('single').open&&!$('editor').open;
 }
 function nextSlot(){
@@ -54,7 +54,7 @@ async function prefetchTrack(t){
   if(slot!==warmSlot)return;
   const ready=await preparePack(pack,()=>slot===warmSlot);
   if(slot!==warmSlot){releasePlayer(ready.el,ready.src);return}
-  Object.assign(slot,ready);
+  Object.assign(slot,ready);applyLevel31(slot.el,t);
  }catch{slot.failed=true}
 }
 function finishFade(){
@@ -91,7 +91,7 @@ function installSlot(slot,initial,seconds=0){
  if(initial)audio.currentTime=clamp(initial/1000,0,audio.duration);
  if(seconds)tail={el:prior,src:oldUrl,seconds,automated:!!slot.overlap};
  else releasePlayer(prior,oldUrl);
- wirePlayer();bindAudio();
+ wirePlayer();bindAudio();applyLevel31(audio,slot.t);
  media.onerror=()=>{if(audio===slot.el){finishFade();toast('음원을 재생할 수 없습니다.')}};
  wave.setAttribute('aria-valuemax',audio.duration);
  applyTrack(slot.pack);sizeWave();drawFocus();updatePlay();render(true);

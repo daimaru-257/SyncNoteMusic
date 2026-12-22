@@ -177,7 +177,7 @@ function demoLyrics(i){
  return '[ti:'+demos[i].title+']\n[ar:'+demos[i].artist+']\n'+Array.from({length:20},(_,k)=>'['+clock(1000+k*4000)+']'+lines[k%lines.length]).join('\n');
 }
 async function choose(t,autoplay=true,initial=0,force=false){
- if(!t||$('lab30').open||beat||$('syncMaker').open||(!force&&!confirmReplace()))return false;
+ if(!t||stage31||$('lab30').open||beat||$('syncMaker').open||(!force&&!confirmReplace()))return false;
  const job=++serial;audio.pause();finishFade();dropWarm();pendingPlay=false;
  try{
    const pack=await loadTrack(t);
@@ -219,7 +219,7 @@ async function playItem(t,items){
  if(await choose(t))changeQueue(items,t);
 }
 async function skip(by,ended=false){
- if(beat||$('syncMaker').open)return;
+ if(stage31||beat||$('syncMaker').open)return;
  if(!deck.length)return;
  if(ended&&!canAdvance()){render(true);return}
  if(ended&&repeatMode===2){seek(0);start();return}
@@ -270,7 +270,7 @@ function fill(){
  let q=$('search').value.trim().toLocaleLowerCase();
  const pl=typeof page==='number'?playlists[page]:null;
  const grouped=!q&&!subPage&&['albums','artists','folders'].includes(page);
- let data=songs.slice();
+ let data=songs.filter(t=>!hidden31.has(t.id));
  if(q)data=data.filter(t=>[t.title,t.album,t.artist,t.folderName,t.genre].join(' ').toLowerCase().includes(q));
  else if(subPage)data=data.filter(t=>groupKey(t)===subPage.key);
  else if(page==='favs')data=data.filter(t=>likes.has(t.id));

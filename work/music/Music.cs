@@ -12,8 +12,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("SyncNote Music")]
 [assembly: AssemblyProduct("SyncNote Music")]
 [assembly: AssemblyDescription("로컬 음악 플레이어와 싱크 가사 편집기")]
-[assembly: AssemblyVersion("3.0.0.0")]
-[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
+[assembly: AssemblyFileVersion("3.1.0.0")]
 
 internal static class Program {
     internal static bool Testing;
@@ -61,6 +61,7 @@ internal static class Program {
     [STAThread]
     static int Main(string[] args){
         System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+        if(args.Length==1&&args[0]=="--check-exclusive")return Output31.TestSilence();
         if(args.Length==1&&args[0]=="--stems")return StemHost.Run();
         if(args.Length==1&&args[0]=="--check-stems")return StemHost.Probe();
         if(args.Length==1&&args[0]=="--check-update")return PlayerWindow.VerifyUpdate();
@@ -290,7 +291,7 @@ internal sealed partial class PlayerWindow:Form{
         allowClose=true;Close();
     }
     protected override void Dispose(bool disposing){
-        if(disposing){if(timeout!=null)timeout.Dispose();StopStems();DisposeDesktop();}
+        if(disposing){if(timeout!=null)timeout.Dispose();Stop31();StopStems();DisposeDesktop();}
         base.Dispose(disposing);
     }
 }

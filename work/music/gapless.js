@@ -10,7 +10,7 @@ function scheduleAudio(ctx,buffer,destination,start,offset=0){
 class PcmDeck{
  constructor(media,buffer){
   this.media=media;this.buffer=buffer;this.ctx=activeGraph.ctx;
-  this.output=this.ctx.createGain();this.output.connect(activeGraph.inGain);
+  this.output=this.ctx.createGain();this.level31=this.ctx.createGain();this.output.connect(this.level31);this.level31.connect(activeGraph.inGain);
   this.envelope=this.ctx.createGain();this.envelope.connect(this.output);
   sources.set(this,this.output);
   this.readyState=4;this.pos=0;this.paused=true;this.ended=false;

@@ -1,0 +1,46 @@
+<dialog id="suite31" aria-label="확장 도구">
+ <div class="sHead"><strong>SyncNote</strong><span>확장 도구</span><button id="close31">닫기</button></div>
+ <div id="tabs31"><button>사운드 스테이지</button><button>테마</button><button>가상 앨범</button><button>중복 관리</button><button>재생 기록</button><button>플러그인</button></div>
+ <section class="pane31">
+  <div id="stageFace31">
+   <canvas id="spectrum31"></canvas>
+   <div class="sBar"><span id="track31"></span><select id="visual31" aria-label="시각 효과"><option>스펙트럼</option><option>파동</option><option>고리</option><option>효과 끄기</option></select><button id="large31">크게 보기</button></div>
+   <div class="sing31"><div id="before31"></div><strong id="lyric31"></strong><div id="after31"></div></div>
+   <div class="sBar"><button id="play31" class="prime31">재생</button><time id="time31">0:00</time><input id="seek31" aria-label="위치" type="range" min="0" step="10"><time id="end31"></time></div>
+  </div>
+  <div class="sCols">
+   <div><b>노래방</b><div class="sBar"><button id="karaoke31">반주 만들기</button><select id="source31" aria-label="재생 소스"><option>원곡</option><option disabled>반주</option><option disabled>보컬</option></select></div>
+   <div class="sBar"><label for="pitch31">키</label><input id="pitch31" type="range" min="-12" max="12" value="0"><button id="resetPitch31" title="원래 키로">0</button></div></div>
+   <div><b>ReplayGain</b><select id="gain31" aria-label="음량 보정"><option value="off">보정 끄기</option><option value="track">곡 기준</option><option value="album">앨범 기준</option></select><small id="level31"></small></div>
+   <div><b>스테이지 출력</b><select id="device31" aria-label="출력 방식"><option value="shared">Windows 공유</option><option value="44100">WASAPI 독점 · 44.1 kHz</option><option value="48000">WASAPI 독점 · 48 kHz</option></select>
+   <div class="sBar"><label for="vol31">음량</label><input id="vol31" aria-label="스테이지 음량" type="range" min="0" max="100"></div></div>
+  </div>
+ </section>
+ <section class="pane31" hidden>
+  <div class="stylePreview31"><small>가사 미리 보기</small><strong id="sample31">우리의 여름이 저물어</strong><span>붉게 물든 바다 위로</span></div>
+  <div class="sCols">
+   <div><b>색상</b><label>강조색 <input type="color" id="accent31"></label><label>배경색 <input type="color" id="bg31"></label></div>
+   <div><b>가사 글꼴</b><select id="font31" aria-label="폰트"><option>맑은 고딕</option><option>굴림</option><option>바탕</option><option>Segoe UI</option><option>Arial</option></select><label>크기 <input type="range" id="size31" min="70" max="140"></label></div>
+   <div><b>배경 이미지</b><div class="sBar"><button id="photo31">사진 선택</button><button id="clearPhoto31">지우기</button></div><label>가림막 농도 <input id="shade31" type="range" min="10" max="100"></label></div>
+  </div>
+  <div class="sBar"><button id="default31">기본 테마 복원</button><button class="prime31" id="saveStyle31">테마 적용</button></div><input type="file" hidden accept="image/jpeg,image/png,image/webp" id="img31">
+ </section>
+ <section class="pane31" hidden>
+  <div class="sBar"><select id="album31" aria-label="가상 앨범 선택"></select><input id="name31" maxlength="80" placeholder="가상 앨범 이름"><button id="saveAlbum31" class="prime31">저장</button><button id="deleteAlbum31">앨범 삭제</button></div>
+  <div class="sBar"><input id="filter31" type="search" placeholder="곡, 앨범, 아티스트 검색"><button id="playAlbum31">순서대로 듣기</button></div>
+  <div class="collection31"><div class="list31" id="pick31"></div><div class="list31" id="chosen31"></div></div>
+ </section>
+ <section class="pane31" hidden>
+  <div class="sBar"><button class="prime31" id="scan31">중복 검사</button><button id="recover31">숨긴 곡 보기</button><span id="count31"></span></div>
+  <div class="list31" id="duplicates31"></div>
+ </section>
+ <section class="pane31" hidden>
+  <div class="sBar"><input type="date" aria-label="청취 날짜" id="day31"><button id="today31">오늘</button><button id="month31">최근 30일</button><input id="historyQuery31" type="search" placeholder="곡명 또는 아티스트 검색"><button id="forget31">선택일 기록 삭제</button></div>
+  <div id="history31" class="list31"></div>
+ </section>
+ <section class="pane31" hidden>
+  <div class="sBar"><button class="prime31" id="install31">JSON 불러오기</button><button id="example31">예제 열기</button><input type="file" hidden id="json31" accept=".json"></div>
+  <div class="collection31"><div class="list31" id="plugins31"></div><div class="pluginCode31"><textarea id="code31" spellcheck="false" aria-label="플러그인 정의"></textarea><button id="add31">검사 후 설치</button></div></div>
+ </section>
+ <small id="status31" role="status"></small>
+</dialog>

@@ -66,7 +66,7 @@ async function writeTag28(){
   finally{$('pickCover28').disabled=false;validateTag28()}
  }else show('tagState28','트랙 번호는 0부터 9999 사이의 정수로 입력하세요.');
 }
-const settingsKeys28=['theme','likes','playlists','annotations','smartRules.v1','equalizer','profiles26','sound26','customBands','listening','volume','desk28','repeat','shuffle'];
+const settingsKeys28=['style31','albums31','plugins31','hidden31','gain31','theme','likes','playlists','annotations','smartRules.v1','equalizer','profiles26','sound26','customBands','listening','volume','desk28','repeat','shuffle'];
 function collectSettings28(){
  return Object.fromEntries(settingsKeys28.map(k=>[k,localStorage.getItem(k)]));
 }

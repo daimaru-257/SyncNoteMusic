@@ -38,9 +38,10 @@ function makeGraph(ctx){
 function connectAudio(el){
  if(!activeGraph||sources.has(el))return;
  const input=activeGraph.ctx.createMediaElementSource(el);
- input.connect(activeGraph.inGain);sources.set(el,input);
+ el.level31=activeGraph.ctx.createGain();input.connect(el.level31);el.level31.connect(activeGraph.inGain);sources.set(el,input);
 }
 function releaseSource(el){
+ el.level31?.disconnect();
  if(sources.has(el)){sources.get(el).disconnect();sources.delete(el)}
 }
 function eqActive(){return eqPref.enabled&&!(mode==='edit'&&eqPref.bypass)}

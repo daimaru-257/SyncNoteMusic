@@ -2,17 +2,55 @@
 
 Windows에서 PC에 저장한 음악을 들으며 가사 시간을 맞출 수 있는 플레이어입니다.
 
-**[Windows x64 실행 파일 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v3.0.0/SyncNoteMusic-3.0.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v3.0.0)
+**[이전 정식 버전 3.0.0 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/v3.0.0/SyncNoteMusic-3.0.0.exe)** · [릴리스 안내](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/v3.0.0)
 
-![앨범 감상](preview/now.png)
+![사운드 스테이지](preview/stage31.png)
+
+[가상 앨범](preview/album31.png) · [테마](preview/theme31.png) · [앨범 감상](preview/now.png)
 
 [전체 가사](preview/focus.png) · [대기열](preview/queue.png) · [재생 설정](preview/preferences.png) · [싱크 스튜디오](preview/lab.png) · [버전 비교](preview/diff.png) · [품질 보고서](preview/quality.png) · [세 줄 가사](preview/layers.png) · [미니 플레이어](preview/mini.png) · [태그 편집](preview/tag.png) · [백업 및 복구](preview/backup.png) · [온라인 가사 검색](preview/online.png) · [기기 연동](preview/receive.png)
+
+**3.1.0** · [정식 릴리스 목록](https://github.com/daimaru-257/SyncNoteMusic/releases) · Ctrl+U로 확장 도구를 열 수 있습니다.
 
 ## 시작하기
 
 폴더 추가로 음악을 등록한 뒤 앨범 표지를 눌러 가사 화면을 여세요. 같은 이름의 LRC, SRT, VTT, ASS, TTML, YRC 파일을 함께 읽습니다. **Ctrl+J**로 싱크 스튜디오를 열어 가사 시간을 조절한 뒤 LRC 저장으로 내보낼 수 있습니다.
 
 Windows x64용 로컬 음악 플레이어와 싱크 가사 편집기입니다. 실행 환경은 .NET Framework 4.8과 Microsoft Edge WebView2 런타임입니다. 기존 버전을 종료한 뒤 새 실행 파일을 여세요. 보관함과 설정은 같은 PC의 `%LOCALAPPDATA%\SyncNote Music`을 사용합니다.
+
+## 3.1 확장 도구
+
+기존 버전을 닫고 새 EXE를 실행하세요. **Ctrl+U** 또는 보관함 왼쪽 아래 **확장 도구**에서 여섯 탭을 사용할 수 있습니다.
+
+### 사운드 스테이지
+
+- 현재 곡의 위치에서 스테이지로 이동합니다. 재생을 누른 뒤 스펙트럼, 파동, 고리 효과를 고르세요. 크게 보기에서 Esc를 누르면 조작부가 돌아옵니다. 닫으면 해당 시점에서 기본 플레이어가 일시 정지된 채로 이어집니다.
+- **반주 만들기**를 누르면 곡을 PC에서 분리하고 반주를 선택합니다. 원곡·반주·보컬 중 하나를 선택해 가사를 따라 부르세요. 단어별 시간이 있으면 단어 단위, 줄별 시간이 있으면 줄 단위로 색을 채웁니다. 마이크 입력과 녹음은 사용하지 않습니다.
+- **키**는 ±12반음입니다. 원래 재생 길이를 유지하도록 소리를 짧게 나누고 파형이 비슷한 지점을 겹칩니다. 큰 폭으로 이동할 때 일부 악기나 보컬에서 왜곡이 들릴 수 있습니다. 옆 숫자를 누르면 원래 키로 돌아갑니다.
+- **ReplayGain**은 기본 재생과 스테이지에 적용됩니다. 곡 또는 앨범 태그의 보정량을 읽고 피크 태그가 있으면 과도한 증폭을 제한합니다. 앨범 정보가 없으면 곡 태그를 사용합니다. 태그가 없는 디코딩된 곡은 무음 구간을 제외한 RMS로 추정하고, 버퍼 없이 재생하는 곡은 원래 음량을 유지합니다.
+- **WASAPI 독점 출력**은 기본 멀티미디어 장치의 16비트 스테레오 PCM 44.1 또는 48kHz를 사용합니다. 스테이지에서 출력 장치를 바꾸고 음량을 낮춘 뒤 재생하세요. 다른 앱이 같은 장치를 쓰지 못할 수 있습니다. 장치가 지원하지 않거나 사용 중이라면 Windows 공유 출력을 선택하세요. 일시 정지와 창 닫기로 장치를 해제합니다. 독점 모드에서 위치나 음량을 변경하면 출력 데이터를 다시 준비합니다.
+- 스테이지는 한 곡씩 처리하며 10분 이내 음원에서 작동합니다. 분리와 음정 변경, 독점 출력 준비에는 시간이 걸립니다. 기본 플레이어의 EQ와 크로스페이드는 스테이지에 적용되지 않습니다.
+
+### 테마와 보관함
+
+- **테마**에서 강조색, 배경색, 글꼴, 크기, 사진과 가림막 농도를 조절하세요. 선택한 사진은 축소하여 PC의 설정에 저장됩니다. 기본 테마 복원으로 사용자 설정을 해제할 수 있습니다.
+- **가상 앨범**에서 이름을 정하고 곡을 골라 ↑·↓로 순서를 바꾼 뒤 저장합니다. 순서대로 듣기는 셔플을 해제합니다. 앨범을 삭제해도 원본 음악은 유지됩니다.
+- **중복 관리**는 크기가 같은 파일을 SHA-256으로 비교합니다. 제목과 아티스트를 정규화해 비슷한 후보도 따로 표시합니다. 숨기기는 보관함 목록에서만 제외합니다. 기존 재생 목록과 파일은 유지됩니다.
+- **재생 기록**은 최근 30일간 기본 플레이어에 기록된 곡별 청취 시간과 횟수를 날짜별로 검색합니다. 선택일 삭제는 검색어와 관계없이 해당 날짜의 현재 보관함 기록을 지웁니다. 전체 누적 통계는 유지됩니다.
+
+### 플러그인 API 1
+
+확장 도구의 **플러그인**에서 JSON 파일을 읽거나 정의를 직접 작성한 후 검사하고 설치하세요. 같은 이름으로 재설치하면 교체 여부를 확인합니다. 예제 열기로 아래 두 형식을 번갈아 확인할 수 있습니다.
+
+```json
+{"api":1,"name":"FLAC 모아 듣기","type":"collection","rules":[{"field":"format","contains":"flac"}]}
+```
+
+```json
+{"api":1,"name":"달빛","type":"theme","accent":"#90e6f8","bg":"#252355"}
+```
+
+곡 필터는 현재 보관함에서 artist, genre, title, album, format, folderName, lyric 중 1~16개 조건을 모두 만족하는 곡을 선택합니다. 테마는 배경색과 강조색을 적용합니다. JSON 정의 크기는 32KB 이내이며 외부 스크립트 또는 DLL 실행은 지원하지 않습니다.
 
 ## 3.0 싱크 스튜디오
 
@@ -166,7 +204,7 @@ Windows x64에서 PowerShell 7, Node.js 18 이상, .NET Framework 4.8을 사용�
 
 ```powershell
 .\build.ps1
-$test = Start-Process -FilePath .\outputs\SyncNoteMusic-3.0.0.exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
+$test = Start-Process -FilePath .\outputs\SyncNoteMusic-3.1.0.exe -ArgumentList '--self-test' -PassThru -Wait -WindowStyle Hidden
 $test.ExitCode
 ```
 

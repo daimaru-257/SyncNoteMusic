@@ -160,6 +160,21 @@ internal sealed partial class PlayerWindow{
    switch(q.op){
     case "saveSettings":case "settingsHistory":case "restoreSettings":result=Snapshot28(q);break;
     case "applyUpdate":ApplyRelease28();break;
+    case "wasBegin":case "wasData":case "wasPlay":case "wasStop":case "wasProbe":case "wasClock":
+     result=await Audio31(q);break;
+    case "duplicateTest31":{
+     if(!Program.Testing)throw new IOException();
+     string path=Path.Combine(Program.Home,Guid.NewGuid().ToString("N")+".wav");
+     File.Copy(song.path,path);
+     try{
+      var copy=new Song(path,new Sources(),new Dictionary<string,TagIndex>());
+      result=Duplicates31(new[]{song,copy});
+     }finally{File.Delete(path);}
+     break;
+    }
+    case "duplicates31":{
+     var tracks=catalog.Values.ToArray();result=await Task.Run(()=>Duplicates31(tracks));break;
+    }
     case "separate":result=await Separate30(q.content);break;
     case "stopStems":StopStems();result=true;break;
     case "duration30":{

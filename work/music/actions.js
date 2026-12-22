@@ -207,6 +207,6 @@ function startLibrary(){
   if(e.ctrlKey&&e.key.toLowerCase()==='f'){e.preventDefault();switchTo('library');document.body.classList.add('openSide');$('search').focus()}
  },true);
  new ResizeObserver(drawFocus).observe($('focusWave'));
- initMedia26();initLinks27();initDesk28();initManage28();initLab30();
+ initMedia26();initLinks27();initDesk28();initManage28();initLab30();init31();
  send('init');
 }

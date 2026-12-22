@@ -80,7 +80,7 @@ function mediaState26(){
  }catch{}
 }
 function handleMedia(action,detail={}){
- if($('lab30').open)return;
+ if(stage31||$('lab30').open)return;
  if(!duration)return;
  const key=['pause','play','toggle'].includes(action)?'playpause':action;
  const now=performance.now();

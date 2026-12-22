@@ -32,7 +32,7 @@ internal sealed partial class PlayerWindow{
  }
  static async Task<byte[]> RequestUpdate28(string url){
   using(var request=new HttpRequestMessage(HttpMethod.Get,url)){
-   request.Headers.UserAgent.ParseAdd("SyncNoteMusic/3.0.0");
+   request.Headers.UserAgent.ParseAdd("SyncNoteMusic/3.1.0");
    using(var response=await updateClient.SendAsync(request).ConfigureAwait(false)){
     response.EnsureSuccessStatusCode();
     if(response.RequestMessage.RequestUri.Scheme!="https")throw new IOException("HTTPS 연결이 필요합니다.");
