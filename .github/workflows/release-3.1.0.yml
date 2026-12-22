@@ -8,8 +8,8 @@ permissions:
 jobs:
   release:
     if: github.repository == 'daimaru-257/SyncNoteMusic' && startsWith(github.event.head_commit.message, 'Release SyncNote Music v3.1.0')
-    runs-on: windows-2022
-    timeout-minutes: 15
+    runs-on: windows-2025
+    timeout-minutes: 9
     defaults:
       run:
         shell: pwsh
@@ -22,12 +22,32 @@ jobs:
           if ($LASTEXITCODE) { throw 'Source fetch failed' }
           git checkout --detach FETCH_HEAD
           if ($LASTEXITCODE -or (git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected commit' }
-      - name: Build Windows x64 and validate the bundled model
+      - name: Download pinned dependencies
+        timeout-minutes: 4
         run: |
+          function Get-ReleaseFile([string]$Uri,[string]$OutFile) {
+            curl.exe --fail --location --retry 2 --max-time 60 --silent --show-error --output $OutFile $Uri
+            if ($LASTEXITCODE) { throw "Fetch failed for $OutFile" }
+            Get-FileHash $OutFile
+          }
+          New-Item -ItemType Directory -Force -Path work/separation | Out-Null
+          Get-ReleaseFile 'https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4402.50/microsoft.web.webview2.1.0.4402.50.nupkg' 'work/webview-1.0.4402.50.zip'
+          Get-ReleaseFile 'https://api.nuget.org/v3-flatcontainer/taglibsharp/2.3.0/taglibsharp.2.3.0.nupkg' 'work/taglib.zip'
+          Get-ReleaseFile 'https://api.nuget.org/v3-flatcontainer/org.k2fsa.sherpa.onnx.runtime.win-x64/1.13.3/org.k2fsa.sherpa.onnx.runtime.win-x64.1.13.3.nupkg' 'work/separation/runtime.zip'
+          Get-ReleaseFile 'https://github.com/k2-fsa/sherpa-onnx/releases/download/source-separation-models/sherpa-onnx-spleeter-2stems-fp16.tar.bz2' 'work/separation/stems.tar.bz2'
+      - name: Verify checksums and compile
+        timeout-minutes: 3
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
           ./build.ps1
+      - name: Validate the distribution
+        timeout-minutes: 2
+        run: |
           $exe = Resolve-Path outputs/SyncNoteMusic-3.1.0.exe
           if ((Get-Item $exe).VersionInfo.FileVersion -ne '3.1.0.0') { throw 'Incorrect version' }
-          $test = Start-Process -FilePath $exe -ArgumentList '--check-stems' -WindowStyle Hidden -Wait -PassThru
+          $test = Start-Process -FilePath $exe -ArgumentList '--check-stems' -WindowStyle Hidden -PassThru -RedirectStandardOutput 'probe.log' -RedirectStandardError 'probe.err'
+          if (!$test.WaitForExit(60000)) { throw 'Stem test timed out' }
+          Get-Content probe.log,probe.err
           if ($test.ExitCode -ne 0) { throw 'Stem self-test failed' }
           git archive --format=zip --prefix=SyncNoteMusic-3.1.0-source/ -o outputs/SyncNoteMusic-3.1.0-source.zip HEAD README.md build.ps1 work
           if ($LASTEXITCODE) { throw 'Archive failed' }
