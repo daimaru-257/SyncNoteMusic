@@ -234,3 +234,12 @@ body.immersive .stageBar{display:flex;gap:16px;align-items:center;justify-conten
 #lines button.active[data-voice] .sung{color:white}
 @media(max-width:380px){#bar button{padding-inline:5px}#bar strong{font-size:12px}}
 
+.drillGrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.drillGrid>*{min-width:0}
+.drillGrid label:last-child{grid-column:1/-1}
+#content .drillGrid h3{margin:10px 4px 6px;font-size:13px}
+#content .drillGrid input,#content .drillGrid select{height:44px;padding:7px 10px;font-variant-numeric:tabular-nums;color:var(--ink)}
+#content .drillInfo{font-weight:700;background:var(--tint);border-radius:12px;padding:10px 12px;margin:12px 0;color:var(--ink)}
+#lines button.cloze{padding:14px 18px;margin:9px 0;background:#ffffff14;border:1px dashed #ffffff6b;border-radius:14px;color:#fff;font-size:.87em}
+#loopText{max-width:65%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+

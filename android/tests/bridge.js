@@ -12,6 +12,7 @@ const source=Array.from({length:20},(_,i)=>'['+String(Math.floor((i*4+1)/60)).pa
 let saved='',m3u='',soundSent=null,recorded=null,timerSent=null;
 window.Android={post:raw=>{
  const v=JSON.parse(raw);
+ if(['train','sleepAfter','unplug','endPractice'].includes(v.op)){window.lastPractice=v;return}
  if(v.op==='remember'){recorded=v;return}
  if(v.op==='timer'){timerSent=v;return}
  if(['wave','cancelWave','immersive','history','recall'].includes(v.op))return;
@@ -213,6 +214,33 @@ async function test(){
  speed=.75;loopA=500;loopB=3000;practice();hit('현재 설정 저장');
  ok(pref('practice.'+id,null).speed===.75&&!pref('practice.'+many[1].id,null),'practice saved only for chosen song');
  hit('저장한 설정 삭제');ok(!pref('practice.'+id,null),'delete practice profile');
+ closeSheet();
+ const drill={name:'후렴',a:1000,b:6500,count:3,gap:2,step:5,base:75,lead:3};
+ training(drill);hit('프리셋 저장');
+ training({...drill,name:'첫 소절',a:200,b:1700});hit('프리셋 저장');
+ ok(drills().length===2&&drills()[0].name==='후렴','multiple named presets per song');
+ training(drills()[0],0);$('content').querySelector('input').value='코러스';hit('프리셋 저장');
+ ok(drills()[0].name==='코러스'&&drills()[1].b===1700,'editing one preset leaves the other unchanged');
+ $('content').querySelector('[aria-label="바로 연습"]').click();
+ ok(lastPractice.op==='train'&&lastPractice.id===id&&lastPractice.gap===2&&lastPractice.step===5&&lastPractice.lead===3&&lastPractice.count===3,'training parameters submitted to playback service');
+ ok(validBackup({...sample,['sets.'+id]:drills()})&&!validBackup({...sample,['sets.'+id]:[{...drill,b:1010}]}),'preset backup validation');
+ const combined=restoreValues({},values(),{practice:true});
+ ok(combined['sets.'+id].length===2,'presets included in practice-only restore');
+ marks[id]=[3500];editBookmark(3500,0);$('content').querySelector('input').value='후렴';$('content').querySelector('textarea').value='발음 확인';hit('저장');
+ ok(marks[id][0].at===3500&&marks[id][0].note==='발음 확인','legacy bookmark can be annotated');
+ editBookmark(1300);hit('저장');ok(marks[id][0].at===1300&&marks[id][1].name==='후렴','named bookmarks sort by position');
+ ok(validBackup({...sample,marks:{[id]:[15,...marks[id]]}})&&!validBackup({...sample,marks:{[id]:[{}]}}),'old and named bookmark backup formats');
+ closeSheet();loadLyrics(source,0);maskLine(0);hit('이 줄 가리기');
+ ok($('lines').children[0].classList.contains('cloze')&&!$('lines').children[0].textContent.includes('하루가')&&$('miniLine').textContent==='•••','hidden line omitted from lyrics and mini player');
+ $('lines').children[0].click();ok($('lines').children[0].textContent.includes('하루가'),'tap reveals hidden line');
+ $('lines').children[0].click();ok($('lines').children[0].classList.contains('cloze')&&doc.raw===source,'tap hides again without changing lyrics');
+ loadLyrics(source,0);ok(hiddenLine===-1,'edit clears mask');
+ const beforeQueue=queue.slice();press('shuffle');const mixed=queue.slice();putQueue(queue.slice(0,3));openQueue();hit('대기열 변경 취소');
+ ok(shuffled&&mixed.join()===queue.join(),'undo restores shuffle and queue order');
+ hit('대기열 변경 취소');ok(!shuffled&&queue.join()===beforeQueue.join(),'undo shuffle restores original queue');
+ closeSheet();loopA=-1;timerLeft=0;sleepPanel();hit('현재 곡이 끝나면 일시 정지');
+ ok(lastPractice.op==='sleepAfter'&&lastPractice.enabled,'end of track sleep command');
+ settings();hit('이어폰 분리 시 일시 정지  ·  켬');ok(lastPractice.op==='unplug'&&!lastPractice.enabled&&pref('prefs',{}).pauseUnplug===false,'headset pause preference saved');
  closeSheet();ok(!document.querySelector('script:not([src])'),'no inline scripts');log('done');
  }catch(e){log('FAIL '+e.stack)}
 }

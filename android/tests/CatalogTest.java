@@ -10,6 +10,14 @@ public final class CatalogTest {
         check(files.size()==1&&files.get("music")==null,"ambiguous file names stay blocked");
         LyricBatch.unique(files,"음악","a");LyricBatch.unique(files,java.text.Normalizer.normalize("음악",java.text.Normalizer.Form.NFD),"b");
         check(files.size()==2&&files.get("음악")==null,"normalize Korean filenames before matching");
+        Rehearsal run=new Rehearsal(3,3,2,10,75);
+        check(run.round==1&&run.delay==3000&&run.speed()==.75f,"lead-in before the first repetition");
+        check(run.advance()&&run.delay==2000&&run.speed()==.85f,"rest and increment before next repetition");
+        check(run.advance()&&!run.advance()&&run.round==3,"finite repetition stops on selected round");
+        Rehearsal infinite=new Rehearsal(0,0,0,25,150);
+        for(int n=0;n<120;n++)infinite.advance();
+        check(infinite.round==121&&infinite.speed()==2,"unlimited repetition caps playback speed");
+        check(Rehearsal.headset(4)&&Rehearsal.headset(8)&&Rehearsal.headset(26)&&!Rehearsal.headset(2),"wired and Bluetooth route classes exclude speaker");
         Pcm region=new Pcm(2);
         java.nio.ByteBuffer pcm=java.nio.ByteBuffer.allocate(16).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         for(short x:new short[]{5000,-6000,900,100,-2000,300,15000,0})pcm.putShort(x);
