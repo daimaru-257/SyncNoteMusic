@@ -243,3 +243,16 @@ body.immersive .stageBar{display:flex;gap:16px;align-items:center;justify-conten
 #lines button.cloze{padding:14px 18px;margin:9px 0;background:#ffffff14;border:1px dashed #ffffff6b;border-radius:14px;color:#fff;font-size:.87em}
 #loopText{max-width:65%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 
+#content .rating button{color:var(--muted);font-size:25px;min-width:34px;line-height:1}
+#content .rating .lit{background:var(--tint);color:var(--coral)}
+#content .rating+p{font-size:13px;text-align:center;margin-top:4px}
+.chips{display:flex;gap:7px;flex-wrap:wrap;max-height:27vh;overflow-y:auto;padding:6px 0}
+.chips button{font-size:14px;padding:7px 13px;background:var(--soft);border-radius:20px;overflow-wrap:anywhere;max-width:100%}
+.chips .chosen{background:var(--coral);color:white}
+#content .group>select{flex:1;min-width:0;font-size:14px;padding:11px 6px}
+#lines[data-align=left] button[data-index]{text-align:left}
+#lines[data-align=center] button[data-index]{text-align:center}
+#lines[data-align=right] button[data-index]{text-align:right}
+.verseSample{border-radius:18px;color:white;background:#282334;padding:22px 16px;line-height:1.42;max-height:25vh;overflow-y:auto;font-weight:700;overflow-wrap:anywhere}
+#searchbox input{flex:1;min-width:0}#searchbox button{flex-shrink:0}
+

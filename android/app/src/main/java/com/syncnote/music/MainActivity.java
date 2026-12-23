@@ -334,6 +334,14 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     try{post("statistics",new JSONObject(data.getAll()));}catch(Exception e){error("통계를 불러오지 못했습니다.");}
                 });return;
             }
+            case "lineHits":{
+                if(!library.songs.containsKey(id))return;
+                int token=j.optInt("token");
+                Catalog.WORK.execute(()->{
+                    try{post("lineHits",new JSONObject().put("token",token).put("text",library.lyrics(id)));}
+                    catch(Exception e){error("가사를 읽을 수 없습니다.");}
+                });return;
+            }
             case "lyricSearch":{
                 String q=j.optString("query").trim();if(q.isEmpty()||q.length()>120)return;
                 send("busy","가사를 검색하고 있습니다…");
