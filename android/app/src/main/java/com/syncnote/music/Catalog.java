@@ -28,12 +28,17 @@ final class Catalog {
         "시계가 두 시를 가리켜|잠들지 못한 나의 마음|창밖에 별을 세다가|한 줄의 노래로 남겨",
         "천천히 눈을 떠봐|향긋한 차 한 잔과|조금 늦어도 좋아|우리의 느린 일요일"};
     static final class Song {
-        final String id,title,artist,album,uri;
+        final String id,title,artist,album;
+        volatile String uri;
+        volatile boolean missing;
+        long size=-1,modified=-1,cover,revision;
+        String sub="";
         final long duration;
         Song(String i,String t,String a,String b,String u,long d){id=i;title=t;artist=a;album=b;uri=u;duration=d;}
         JSONObject json(boolean privateData) throws Exception {
             JSONObject j=new JSONObject().put("id",id).put("title",title).put("artist",artist).put("album",album).put("duration",duration);
-            if(privateData)j.put("uri",uri);
+            j.put("missing",missing).put("cover",cover).put("lyrics",revision>0).put("revision",revision);
+            if(privateData)j.put("uri",uri).put("size",size).put("modified",modified).put("sub",sub);
             return j;
         }
     }
@@ -54,12 +59,22 @@ final class Catalog {
         ctx=c;resolver=c.getContentResolver();
         dir=new File(c.getFilesDir(),"music");dir.mkdirs();db=new AtomicFile(new File(dir,"index.json"));
         for(int i=0;i<6;i++)songs.put("d"+i,new Song("d"+i,TITLES[i],ARTISTS[i],TITLES[i],"",82000));
+        SharedPreferences settings=c.getSharedPreferences("sources",0);
+        roots.addAll(settings.getStringSet("trees",Collections.emptySet()));
+        excluded.addAll(settings.getStringSet("excluded",Collections.emptySet()));
         try{
             JSONArray items=new JSONArray(new String(db.readFully(),StandardCharsets.UTF_8));
             for(int i=0;i<items.length();i++){
                 JSONObject x=items.getJSONObject(i);
                 Song t=new Song(x.getString("id"),x.getString("title"),x.getString("artist"),x.getString("album"),x.getString("uri"),x.optLong("duration"));
-                if(t.id.matches("[0-9a-f]{32}")){songs.put(t.id,t);order.add(t.id);identities.putIfAbsent(key(Uri.parse(t.uri)),t.id);}
+                if(t.id.matches("[0-9a-f]{32}")){
+                    t.size=x.optLong("size",-1);t.modified=x.optLong("modified",-1);t.missing=x.optBoolean("missing");
+                    t.cover=x.has("cover")?x.optLong("cover"):art(t.id).lastModified();
+                    t.revision=x.has("revision")?x.optLong("revision"):lyric(t.id).lastModified();
+                    t.sub=x.optString("sub");
+                    String tree=root(Uri.parse(t.uri));if(!tree.isEmpty())roots.add(tree);
+                    songs.put(t.id,t);order.add(t.id);identities.putIfAbsent(key(Uri.parse(t.uri)),t.id);
+                }
             }
         }catch(Exception ignored){}
     }
@@ -70,7 +85,7 @@ final class Catalog {
         JSONArray a=new JSONArray();
         for(String key:order){
             Song t=songs.get(key);
-            if(t!=null)a.put(t.json(false).put("cover",art(key).isFile()).put("lyrics",lyric(key).isFile()).put("revision",lyric(key).lastModified()));
+            if(t!=null)a.put(t.json(false).put("bytes",t.size).put("manual",t.revision>0&&manual(key).exists()));
         }
         for(int i=0;i<6;i++)a.put(songs.get("d"+i).json(false).put("demo",i).put("lyrics",true));
         return a;
@@ -82,7 +97,7 @@ final class Catalog {
     void save()throws Exception{
         JSONArray a=new JSONArray();
         for(String key:order)if(songs.containsKey(key))a.put(songs.get(key).json(true));
-        write(db,a.toString().getBytes(StandardCharsets.UTF_8));
+        write(db,a.toString().getBytes(StandardCharsets.UTF_8));remember();
     }
     static String nameKey(String name){
         int i=name.lastIndexOf('.');
@@ -94,7 +109,9 @@ final class Catalog {
             uri=DocumentsContract.buildDocumentUri(uri.getAuthority(),document);
         }catch(IllegalArgumentException ignored){} // Non-SAF providers retain their own URI.
         byte[] b=MessageDigest.getInstance("SHA-256").digest(uri.toString().getBytes(StandardCharsets.UTF_8));
-        StringBuilder s=new StringBuilder();for(int i=0;i<16;i++)s.append(String.format(Locale.ROOT,"%02x",b[i]&255));
+        final String hex="0123456789abcdef";
+        StringBuilder s=new StringBuilder(32);
+        for(int i=0;i<16;i++)s.append(hex.charAt((b[i]&255)>>>4)).append(hex.charAt(b[i]&15));
         return s.toString();
     }
     static String field(MediaMetadataRetriever m,int k,String fallback){
@@ -114,7 +131,7 @@ final class Catalog {
     }
     void importLyrics(String id,Uri uri)throws Exception{
         cacheLyrics(id,uri);
-        write(new AtomicFile(manual(id)),new byte[]{1});
+        write(new AtomicFile(manual(id)),new byte[]{1});save();
     }
     void cacheLyrics(String id,Uri uri)throws Exception{
         if(!songs.containsKey(id))throw new IOException();
@@ -127,7 +144,7 @@ final class Catalog {
             AtomicFile file=new AtomicFile(lyric(id));
             byte[] normalized=text.getBytes(StandardCharsets.UTF_8);
             if(lyric(id).isFile()&&Arrays.equals(file.readFully(),normalized))return;
-            write(file,normalized);
+            write(file,normalized);songs.get(id).revision=lyric(id).lastModified();
         }
     }
     String lyrics(String id)throws Exception{
@@ -157,43 +174,128 @@ final class Catalog {
         Bitmap b=BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);
         if(b!=null)try(FileOutputStream out=new FileOutputStream(art(id))){b.compress(Bitmap.CompressFormat.JPEG,88,out);}catch(IOException ignored){}finally{b.recycle();}
     }
+    private static final String[] COLUMNS={"document_id","_display_name","mime_type","_size","last_modified"};
+    final android.util.LruCache<String,byte[]> images=new android.util.LruCache<String,byte[]>(4*1024*1024){
+        protected int sizeOf(String k,byte[] v){return v.length;}
+    };
+    InputStream image(String id,boolean small)throws IOException{
+        String k=(small?"s":"l")+id;
+        synchronized(images){
+            byte[] bytes=images.get(k);
+            if(bytes==null){
+                File f=small?new File(dir,id+".small"):art(id);
+                if(small&&!f.exists()){
+                    BitmapFactory.Options opts=new BitmapFactory.Options();opts.inSampleSize=4;
+                    Bitmap b=BitmapFactory.decodeFile(art(id).getPath(),opts);
+                    if(b==null)throw new IOException();
+                    try(ByteArrayOutputStream out=new ByteArrayOutputStream()){
+                        b.compress(Bitmap.CompressFormat.JPEG,82,out);bytes=out.toByteArray();
+                        write(new AtomicFile(f),bytes);
+                    }finally{b.recycle();}
+                }else bytes=new AtomicFile(f).readFully();
+                images.put(k,bytes);
+            }
+            return new ByteArrayInputStream(bytes);
+        }
+    }
+    void dropImage(String id){
+        synchronized(images){
+            images.remove("s"+id);images.remove("l"+id);
+            new File(dir,id+".small").delete();art(id).delete();
+        }
+    }
+    static String root(Uri u){
+        if(!DocumentsContract.isTreeUri(u))return "";
+        return DocumentsContract.buildTreeDocumentUri(u.getAuthority(),DocumentsContract.getTreeDocumentId(u)).toString();
+    }
+    final Set<String> roots=new LinkedHashSet<>(),excluded=new HashSet<>();
+    void remember(){
+        ctx.getSharedPreferences("sources",0).edit().putStringSet("trees",new HashSet<>(roots))
+            .putStringSet("excluded",new HashSet<>(excluded)).apply();
+    }
+    static final class Stats{int read,failed,added,changed,lost,found;String first="";boolean dirty(){return added+changed+lost+found>0;}}
+    interface Progress{void update(int n);}
+    static long number(Cursor c,int i){return c.getColumnCount()>i&&!c.isNull(i)?c.getLong(i):-1;}
+    long[] stat(Uri uri)throws IOException{
+        try(Cursor c=resolver.query(uri,COLUMNS,null,null,null)){
+            if(c==null||!c.moveToFirst())throw new IOException();
+            return new long[]{number(c,3),number(c,4)};
+        }
+    }
     String add(Uri uri,String name,Uri sub)throws Exception{
+        long[] info={-1,-1};try{info=stat(uri);}catch(Exception ignored){}
+        return register(uri,name,info,sub,"",false,"",new Stats());
+    }
+    String register(Uri uri,String name,long[] info,Uri sub,String subTag,boolean auto,String target,Stats stats)throws Exception{
         if(!"content".equals(uri.getScheme()))throw new IOException();
-        String canonical=key(uri),id=identities.getOrDefault(canonical,canonical);Song t=songs.get(id);
-        if(t==null){
+        String canonical=key(uri),id=identities.get(canonical);
+        if(auto&&excluded.contains(canonical))return "";
+        if(!target.isEmpty()){
+            if(id!=null&&!id.equals(target))throw new IllegalArgumentException("duplicate");
+            id=target;
+        }
+        if(id==null)id=songs.containsKey(canonical)?UUID.randomUUID().toString().replace("-",""):canonical;
+        Song old=songs.get(id),t=old;
+        if(old==null||!target.isEmpty()||info[0]!=old.size||info[1]!=old.modified||old.missing||!auto&&info[1]<=0){
             MediaMetadataRetriever m=new MediaMetadataRetriever();
             try{
                 m.setDataSource(ctx,uri);
                 long len=Long.parseLong(field(m,MediaMetadataRetriever.METADATA_KEY_DURATION,"0"));
                 String title=name.lastIndexOf('.')>0?name.substring(0,name.lastIndexOf('.')):name;
                 t=new Song(id,field(m,MediaMetadataRetriever.METADATA_KEY_TITLE,title),field(m,MediaMetadataRetriever.METADATA_KEY_ARTIST,"알 수 없는 아티스트"),field(m,MediaMetadataRetriever.METADATA_KEY_ALBUM,"기타 앨범"),uri.toString(),len);
+                t.size=info[0];t.modified=info[1];
+                if(old!=null)dropImage(id);
                 try{thumbnail(id,m.getEmbeddedPicture());}catch(Exception ignored){}
+                t.cover=art(id).lastModified();t.revision=lyric(id).lastModified();
             }finally{m.release();}
-            songs.put(id,t);order.add(id);identities.put(canonical,id);
-        }else if(!t.uri.equals(uri.toString())){
-            // A file may have been re-granted via a different folder or picker.
-            songs.put(id,new Song(id,t.title,t.artist,t.album,uri.toString(),t.duration));
+            if(old==null){order.add(id);stats.added++;}
+            else{
+                if(old.missing)stats.found++;else stats.changed++;
+                String previous=key(Uri.parse(old.uri));
+                if(!previous.equals(canonical)){identities.remove(previous);excluded.add(previous);}
+            }
+            songs.put(id,t);identities.put(canonical,id);
+        }else if(!old.uri.equals(uri.toString())&&!auto){
+            old.uri=uri.toString();stats.changed++;
         }
-        if(sub!=null&&!manual(id).isFile())try{cacheLyrics(id,sub);}catch(Exception ignored){}
+        excluded.remove(canonical);
+        if(sub!=null&&(!auto||!subTag.equals(t.sub))&&!manual(id).isFile())try{
+            cacheLyrics(id,sub);t.sub=subTag;stats.changed++;
+        }catch(Exception e){stats.failed++;}
         return id;
+    }
+    void adopt(String id,String source)throws Exception{
+        Song t=songs.get(id),from=songs.get(source);
+        if(t==null||!t.missing||from==null||from.missing||from.uri.isEmpty()||manual(source).exists())throw new IOException();
+        Uri u=Uri.parse(from.uri);
+        String k=key(u);long[] info=stat(u);
+        identities.remove(k,source);
+        try{register(u,display(u),info,null,"",false,id,new Stats());}
+        catch(Exception e){identities.put(k,source);throw e;}
+        order.remove(source);songs.remove(source);save();
+        dropImage(source);lyric(source).delete();
+    }
+    void relink(String id,Uri u)throws Exception{
+        Song t=songs.get(id);if(t==null||t.uri.isEmpty())throw new IOException();
+        register(u,display(u),stat(u),null,"",false,id,new Stats());save();
     }
     void remove(String id)throws Exception{
         Song t=songs.get(id);if(t==null||t.uri.isEmpty())return;
-        order.remove(id);songs.remove(id);identities.remove(key(Uri.parse(t.uri)),id);save();
-        art(id).delete();lyric(id).delete();manual(id).delete();
-        try{resolver.releasePersistableUriPermission(Uri.parse(t.uri),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
+        String k=key(Uri.parse(t.uri));excluded.add(k);
+        order.remove(id);songs.remove(id);identities.remove(k,id);save();
+        dropImage(id);lyric(id).delete();manual(id).delete();
+        if(root(Uri.parse(t.uri)).isEmpty())try{resolver.releasePersistableUriPermission(Uri.parse(t.uri),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
     }
-    static final class Stats{int read,failed;String first="";}
-    interface Progress{void update(int n);}
-    void scan(Uri tree,Stats stats,Progress progress)throws Exception{
-        ArrayDeque<String> folders=new ArrayDeque<>();Set<String> seen=new HashSet<>();
-        folders.add(DocumentsContract.getTreeDocumentId(tree));
+    void scan(Uri tree,Stats stats,Progress progress)throws Exception{scan(tree,stats,progress,false);}
+    void scan(Uri tree,Stats stats,Progress progress,boolean auto)throws Exception{
+        ArrayDeque<String> folders=new ArrayDeque<>();Set<String> seen=new HashSet<>(),present=new HashSet<>();
+        folders.add(DocumentsContract.getTreeDocumentId(tree));roots.add(tree.toString());
         while(!folders.isEmpty()){
             String parent=folders.remove();if(!seen.add(parent))continue;
             Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,parent);
             Map<String,Uri> subs=new HashMap<>();Map<Uri,String> tracks=new LinkedHashMap<>();
-            String[] projection={"document_id","_display_name","mime_type"};
-            try(Cursor c=resolver.query(children,projection,null,null,null)){
+            Map<Uri,long[]> info=new HashMap<>();
+            try(Cursor c=resolver.query(children,COLUMNS,null,null,null)){
                 if(c==null)throw new IOException();
                 while(c.moveToNext()){
                     String id=c.getString(0),name=c.getString(1),mime=c.getString(2);
@@ -201,17 +303,72 @@ final class Catalog {
                     if(name==null)continue;
                     Uri uri=DocumentsContract.buildDocumentUriUsingTree(tree,id);
                     String lower=name.toLowerCase(Locale.ROOT);
+                    info.put(uri,new long[]{number(c,3),number(c,4)});
                     if(lower.endsWith(".lrc"))subs.put(nameKey(lower),uri);
                     else if(lower.matches(".*\\.(srt|vtt)$"))subs.putIfAbsent(nameKey(lower),uri);
                     else if((mime!=null&&mime.startsWith("audio/"))||lower.matches(".*\\.(mp3|wav|ogg|opus|m4a|flac|aac|webm)$"))tracks.put(uri,name);
                 }
             }catch(Exception e){stats.failed++;continue;}
             for(Map.Entry<Uri,String> item:tracks.entrySet()){
-                try{String id=add(item.getKey(),item.getValue(),subs.get(nameKey(item.getValue())));
+                try{
+                    Uri u=item.getKey(),sub=subs.get(nameKey(item.getValue()));
+                    String tag=sub==null?"":sub.toString()+Arrays.toString(info.get(sub));
+                    String id=register(u,item.getValue(),info.get(u),sub,tag,auto,"",stats);
+                    if(id.isEmpty())continue;
+                    present.add(id);
                     if(stats.first.isEmpty())stats.first=id;
-                    if(++stats.read%20==0)progress.update(stats.read);
+                    if(++stats.read%50==0)progress.update(stats.read);
                 }catch(Exception e){stats.failed++;}
             }
         }
+        for(Song t:songs.values())if(!t.uri.isEmpty()&&tree.toString().equals(root(Uri.parse(t.uri)))&&!present.contains(t.id))offline(t,stats);
+    }
+    void offline(Song t,Stats stats){if(!t.missing){t.missing=true;stats.lost++;}}
+    Stats refresh()throws Exception{
+        Stats s=new Stats();
+        Set<String> granted=new HashSet<>();
+        for(UriPermission p:resolver.getPersistedUriPermissions())if(p.isReadPermission())granted.add(p.getUri().toString());
+        for(String tree:new ArrayList<>(roots)){
+            if(granted.contains(tree))scan(Uri.parse(tree),s,n->{},true);
+            else for(Song t:songs.values())if(!t.uri.isEmpty()&&tree.equals(root(Uri.parse(t.uri))))offline(t,s);
+        }
+        for(Song t:songs.values()){
+            if(t.uri.isEmpty())continue;
+            Uri u=Uri.parse(t.uri);if(!root(u).isEmpty())continue;
+            try{
+                if(t.missing&&!granted.contains(t.uri))continue;
+                long[] info=stat(u);
+                if(t.missing||info[0]!=t.size||info[1]!=t.modified)register(u,display(u),info,null,"",true,"",s);
+            }catch(Exception e){offline(t,s);}
+        }
+        if(s.dirty())save();return s;
+    }
+    void merge(JSONArray list)throws Exception{
+        for(int i=0;i<list.length();i++){
+            JSONObject x=list.getJSONObject(i);String id=x.getString("id");Uri u=Uri.parse(x.getString("uri"));
+            String k=key(u);if(songs.containsKey(id)||identities.containsKey(k))continue;
+            Song t=new Song(id,x.getString("title"),x.getString("artist"),x.getString("album"),u.toString(),x.optLong("duration"));
+            t.missing=true;
+            songs.put(id,t);order.add(id);identities.put(k,id);excluded.remove(k);
+            String tree=root(u);if(!tree.isEmpty())roots.add(tree);
+        }
+    }
+    JSONObject duplicates()throws Exception{
+        Map<Long,List<Song>> sizes=new HashMap<>();
+        int failed=0;
+        for(Song t:songs.values())if(!t.uri.isEmpty()&&!t.missing)sizes.computeIfAbsent(t.size,k->new ArrayList<>()).add(t);
+        JSONArray groups=new JSONArray();byte[] buffer=new byte[65536];
+        for(Map.Entry<Long,List<Song>> bucket:sizes.entrySet()){
+            if(bucket.getValue().size()<2&&bucket.getKey()>0)continue;
+            Map<String,JSONArray> hashes=new HashMap<>();
+            for(Song t:bucket.getValue())try(InputStream in=resolver.openInputStream(Uri.parse(t.uri))){
+                MessageDigest hash=MessageDigest.getInstance("SHA-256");int n;long bytes=0;
+                while((n=in.read(buffer))!=-1){hash.update(buffer,0,n);bytes+=n;}
+                if(bytes==0||t.size>0&&bytes!=t.size)throw new IOException();
+                hashes.computeIfAbsent(Arrays.toString(hash.digest()),k->new JSONArray()).put(t.id);
+            }catch(Exception e){failed++;}
+            for(JSONArray group:hashes.values())if(group.length()>1)groups.put(group);
+        }
+        return new JSONObject().put("groups",groups).put("failed",failed);
     }
 }

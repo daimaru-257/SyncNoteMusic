@@ -14,7 +14,7 @@ window.Android={post:raw=>{
  const v=JSON.parse(raw);
  if(v.op==='ready'){setTimeout(test,80);return}
  if(v.op==='stamp'){window.receive('stamp',{token:v.token,id:v.id,at:data.at});return}
- if(v.op==='screen')return;
+ if(['screen','backup'].includes(v.op))return;
  if(v.op==='read'){window.receive('lyrics',{id:v.id,text:source});return}
  if(v.op==='save'){saved=v.text;return}
  if(v.op==='play'||v.op==='open')data.playing=true;
@@ -24,7 +24,7 @@ window.Android={post:raw=>{
  if(v.op==='repeat')data.repeat=v.value;
  if(v.op==='speed')data.speed=v.value;
  if(v.op==='loop'){data.a=v.a;data.b=v.b}
- if(v.queue)data.queue=[...v.queue];
+ if(v.queue){data.queue=[...v.queue];data.shuffled=!!v.shuffled;data.linear=v.linear||[]}
  window.receive('state',{...data});
 }};
 async function test(){
@@ -89,6 +89,31 @@ async function test(){
  ok($('shelf').querySelectorAll('.row').length===135,'expanded library survives like');
  lists.push({name:'mixed',ids:['aa127','d1','missing']});goTab(3);const count=$('shelf').querySelector('.row small').textContent;$('shelf').querySelector('.track').click();
  ok(count==='2곡'&&$('shelf').querySelectorAll('.row').length===2,'playlist covers both libraries');
+ closeSheet();goTab(0);
+ const many=Array.from({length:10000},(_,i)=>({id:i.toString(16).padStart(32,'0'),title:'Music '+i,artist:'Test',album:'Album '+i,duration:50000}));
+ for(let i=0;i<many.length;i+=350)window.receive('batch',many.slice(i,i+350));
+ data.queue=many.map(t=>t.id);data.id=data.queue[0];data.shuffled=true;data.linear=data.queue.slice().reverse();
+ window.receive('catalog',{state:{...data}});await sleep(80);
+ ok(displayed.length===10000&&$('shelf').querySelectorAll('.row').length<150,'10000 tracks, bounded DOM');
+ const shelf=$('shelf');shelf.scrollTop=shelf.scrollHeight;await sleep(150);
+ ok(!!shelf.querySelector('[data-id="'+many[9999].id+'"]'),'scroll to 10000th song');
+ $('query').value='music 9968';$('query').oninput();await sleep(170);
+ ok(displayed.length===1&&displayed[0].id===many[9968].id,'10000 tracks indexed search');press('clear');
+ ok(shuffled&&linear[0]===many[9999].id,'shuffle order restored');
+ press('queue');ok($('content').querySelectorAll('.row').length<120,'10000 item virtual queue');closeSheet();
+ press('shuffle');ok(!shuffled&&queue[0]===many[9999].id,'restored shuffle switches back to original order');
+ goTab(1);ok(shelf.querySelectorAll('button').length<100,'bounded 10000 album grid');goTab(0);
+ const key='a'.repeat(32);
+ state({...data,route:key,routeLabel:'Test',at:1050,speed:1});loadLyrics(source,0);
+ const before=exportLyrics(doc,delta);
+ syncDevice();$('content').querySelectorAll('.group button')[1].click();
+ ok(compensation()===100&&active===-1&&exportLyrics(doc,delta)===before,'device delay affects display only');
+ state({...data,route:'b'.repeat(32),at:1050,speed:1});
+ ok(compensation()===0&&active===0,'independent output profiles');
+ closeSheet();const sample={prefs,likes:[many[0].id],lists:[{name:'test',ids:[many[1].id]}],routes:{[key]:120},['edit.'+many[1].id]:{raw:source,delta:-120}};
+ ok(validBackup(sample)&&!validBackup({...sample,likes:[{}]})&&!validBackup({...sample,unexpected:true}),'validate backup data before replacing');
+ const old=values();replaceValues(sample);ok(values().routes[key]===120&&values().lists[0].ids[0]===many[1].id,'backup replaces playlists and offsets');replaceValues(old);
+ window.receive('duplicates',{groups:[[many[0].id,many[1].id]],failed:0});ok($('content').querySelectorAll('.action').length===2,'duplicate review');
  closeSheet();ok(!document.querySelector('script:not([src])'),'no inline scripts');log('done');
  }catch(e){log('FAIL '+e.stack)}
 }
