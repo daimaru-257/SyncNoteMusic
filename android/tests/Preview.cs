@@ -28,7 +28,7 @@ class Preview:Form{
     if(msg=="done"){Environment.ExitCode=0;Close();return;}
     if(msg.StartsWith("snap ")){
      string name=msg.Substring(5);
-     ClientSize=name=="compact"?new Size(320,568):name=="landscape"?new Size(780,360):new Size(412,860);
+     ClientSize=name=="split"?new Size(1280,746):name=="compact"?new Size(320,568):name=="landscape"?new Size(780,360):new Size(412,860);
      await Task.Delay(430);
      using(var f=File.Create(name+".png"))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
      await w.ExecuteScriptAsync("window.nextScreen()");

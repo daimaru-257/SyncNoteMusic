@@ -14,7 +14,62 @@ import java.util.*;
 public final class MainActivity extends Activity implements Playback.Listener {
     static final String ORIGIN="https://syncnote.invalid/";
     static final int AUDIO=20,FOLDER=21,SUB=22,SAVE=23;
+    static final int READ_LIST=28,WRITE_LIST=29;
     static final int RELINK=24,IMPORT=25,EXPORT=26,REPORT=27;
+    static final int ART=30,LINK_MANY=31,ZIP_LYRICS=32;
+    static final java.util.concurrent.ExecutorService WAVES=java.util.concurrent.Executors.newSingleThreadExecutor();
+    volatile int waveToken;
+    void wave(String id,JSONObject j){
+        Catalog.Song t=library.songs.get(id);if(t==null)return;
+        int token=++waveToken,request=j.optInt("request"),start=Math.max(0,j.optInt("start")),span=Math.max(250,Math.min(20000,j.optInt("span")));
+        WAVES.execute(()->{
+            if(token!=waveToken)return;
+            try{
+                Pcm pcm=Pcm.read(this,t,start,span,720,()->token!=waveToken);
+                if(token==waveToken)post("wave",new JSONObject().put("id",id).put("request",request).put("values",new JSONArray(pcm.peaks)));
+            }catch(Exception e){if(token==waveToken)post("noWave",request);}
+        });
+    }
+    void history(String id,String op,JSONObject j){
+        Catalog.WORK.execute(()->{
+            if(!library.songs.containsKey(id))return;
+            try{
+                Revisions rev=new Revisions(library,id);
+                if(op.equals("remember")){
+                    rev.save(j.getString("raw"),j.optInt("delta"));return;
+                }
+                if(op.equals("recall"))post("revision",rev.get(j.getLong("when")).put("id",id));
+                else post("history",new JSONObject().put("id",id).put("items",rev.list()));
+            }catch(Exception e){error("이력을 처리하지 못했습니다. 저장 공간을 확인하세요.");}
+        });
+    }
+    void editDisplay(String id,JSONObject fields,Uri cover){
+        Catalog.WORK.execute(()->{
+            try{
+                if(fields!=null)library.updateInfo(id,fields);
+                else library.updateArt(id,cover);
+                JSONObject meta=library.songs.get(id).json(false);
+                runOnUiThread(()->{
+                    if(isDestroyed())return;
+                    if(service!=null&&id.equals(service.id))service.publish();
+                    send("infoChanged",meta);
+                });
+            }catch(Exception e){error(fields!=null?"곡 정보를 저장하지 못했습니다.":"16MB 이하의 이미지 파일을 선택해 주세요.");}
+        });
+    }
+    void immersive(boolean value){
+        Window w=getWindow();
+        if(Build.VERSION.SDK_INT>=30){
+            WindowInsetsController c=w.getInsetsController();
+            if(c!=null){
+                if(value){
+                    c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    c.hide(WindowInsets.Type.systemBars());
+                }else c.show(WindowInsets.Type.systemBars());
+            }
+        }else w.getDecorView().setSystemUiVisibility(value?
+            View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY:View.SYSTEM_UI_FLAG_VISIBLE);
+    }
     volatile Backup backup;
     boolean refreshing,again,manualRefresh;
     final Handler main=new Handler(Looper.getMainLooper());
@@ -57,6 +112,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
         Intent intent=new Intent(name==null?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE).setType(type);
         if(name!=null)intent.putExtra(Intent.EXTRA_TITLE,name);
+        if(code==LINK_MANY)intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
         if(code==RELINK)intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(intent,code);
     }
@@ -133,7 +189,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 Uri u=r.getUrl();String p=u.getPath();
                 if("https".equals(u.getScheme())&&"syncnote.invalid".equals(u.getHost())&&p!=null)try{
-                    if(p.matches("/(art|small)/[a-f0-9]{32}"))return response("image/jpeg",library.image(u.getLastPathSegment(),p.startsWith("/small/")));
+                    if(p.matches("/(art|small)/([a-f0-9]{32}|d[0-5])"))return response("image/jpeg",library.image(u.getLastPathSegment(),p.startsWith("/small/")));
                     if(p.matches("/(index\\.html|mobile\\.css|mobile\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
                         String type=p.endsWith(".css")?"text/css":p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";
                         return response(type,getAssets().open(p.substring(1)));
@@ -168,6 +224,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
     @Override public void onPause(){visible=false;main.removeCallbacks(rescan);getContentResolver().unregisterContentObserver(observer);
         if(service!=null){service.listener=null;service.persist();service.wake();}web.onPause();super.onPause();}
     @Override public void onDestroy(){
+        waveToken++;
         unregisterReceiver(storage);main.removeCallbacksAndMessages(null);
         loaded=false;if(service!=null&&service.listener==this)service.listener=null;
         if(bound)unbindService(connection);
@@ -244,6 +301,59 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     startActivityForResult(pick,audio?AUDIO:SUB);
                 }return;
             }
+            case "linkMany":case "lyricsZip":{
+                Catalog.WORK.execute(()->{
+                    LyricBatch batch=new LyricBatch(library);
+                    try{
+                        JSONArray ids=j.getJSONArray("ids");
+                        if(op.equals("linkMany")){
+                            batch.select(ids);
+                            runOnUiThread(()->{if(!isDestroyed())picker(LINK_MANY,"*/*",null);});
+                        }else{
+                            int count=batch.export(ids,j.getJSONObject("edits"));
+                            if(count==0){batch.file("export.zip").delete();error("내보낼 가사가 없습니다.");return;}
+                            post("message",ids.length()+"곡 중 "+count+"곡의 가사를 준비했습니다.");
+                            runOnUiThread(()->{if(!isDestroyed())picker(ZIP_LYRICS,"application/zip","SyncNote-lyrics-"+count+".zip");});
+                        }
+                    }catch(Exception e){error("가사 일괄 작업에 실패했습니다. 곡 수와 저장 공간을 확인하세요.");}
+                });return;
+            }
+            case "wave":wave(id,j);return;
+            case "cancelWave":waveToken++;return;
+            case "immersive":immersive(j.optBoolean("value"));return;
+            case "history":case "recall":case "remember":history(id,op,j);return;
+            case "trackInfo":editDisplay(id,j,null);return;
+            case "artReset":editDisplay(id,null,null);return;
+            case "pickArt":
+                if(!library.songs.containsKey(id))return;
+                lyricTarget=id;picker(ART,"image/*",null);return;
+            case "statistics":{
+                service.recordTime();
+                SharedPreferences data=service.stats;
+                Catalog.WORK.execute(()->{
+                    try{post("statistics",new JSONObject(data.getAll()));}catch(Exception e){error("통계를 불러오지 못했습니다.");}
+                });return;
+            }
+            case "lyricSearch":{
+                String q=j.optString("query").trim();if(q.isEmpty()||q.length()>120)return;
+                send("busy","가사를 검색하고 있습니다…");
+                Catalog.WORK.execute(()->{
+                    try{post("lyricMatches",library.findLyrics(q));}catch(Exception e){error("가사를 검색하지 못했습니다.");}
+                    finally{post("busy","");}
+                });return;
+            }
+            case "readList":picker(READ_LIST,"*/*",null);return;
+            case "writeList":{
+                String name=j.getString("name").replaceAll("[^가-힣a-zA-Z0-9 _.-]","_");
+                String value=j.getString("text");
+                if(!value.startsWith("#EXTM3U")||value.getBytes(StandardCharsets.UTF_8).length>4*1024*1024)throw new IOException();
+                Catalog.WORK.execute(()->{
+                    try{
+                        Catalog.write(new android.util.AtomicFile(new File(getFilesDir(),"playlist.m3u8")),value.getBytes(StandardCharsets.UTF_8));
+                        runOnUiThread(()->{if(!isDestroyed())picker(WRITE_LIST,"application/octet-stream",name.substring(0,Math.min(name.length(),60))+".m3u8");});
+                    }catch(Exception e){error("재생목록을 준비하지 못했습니다.");}
+                });return;
+            }
             case "refresh":refresh(true);return;
             case "adopt":{
                 String from=j.getString("from");
@@ -281,7 +391,8 @@ public final class MainActivity extends Activity implements Playback.Listener {
             case "merge":
                 Catalog.WORK.execute(()->{
                     try{
-                        backup.merge();library.refresh();
+                        JSONObject parts=j.getJSONObject("parts");backup.merge(parts);
+                        if(parts.optBoolean("library"))library.refresh();
                         runOnUiThread(()->{if(!isDestroyed()){loaded=initialized=false;web.reload();}});
                     }catch(Exception e){Journal.record(this,"restore_error");post("restoreFailed",true);}
                 });return;
@@ -291,7 +402,8 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 String text=j.getString("text");
                 if(text.isEmpty()||text.length()>2500000)throw new IOException();
                 String filename=library.songs.get(id).title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]","_");
-                final String name=filename.substring(0,Math.min(80,filename.length()))+".lrc";
+                String type=j.optString("format","lrc");if(!type.matches("lrc|vtt|srt"))throw new IOException();
+                final String name=filename.substring(0,Math.min(80,filename.length()))+"."+type;
                 final String token=UUID.randomUUID().toString();
                 saving=token;
                 Catalog.WORK.execute(()->{
@@ -359,8 +471,45 @@ public final class MainActivity extends Activity implements Playback.Listener {
         handleResult(code,result,data);
     }
     void handleResult(int code,int result,Intent data){
+        if(code==LINK_MANY||code==ZIP_LYRICS){
+            LyricBatch batch=new LyricBatch(library);
+            if(result!=RESULT_OK||data==null){batch.file(code==LINK_MANY?"selection":"export.zip").delete();return;}
+            Catalog.WORK.execute(()->{
+                try{
+                    if(code==LINK_MANY){
+                        List<Uri> files=new ArrayList<>();ClipData cd=data.getClipData();
+                        if(cd!=null){
+                            for(int i=0;i<cd.getItemCount();i++){Uri v=cd.getItemAt(i).getUri();if(v!=null)files.add(v);}
+                        }else if(data.getData()!=null)files.add(data.getData());
+                        String summary=batch.connect(files);publishList("",false);post("message",summary);
+                    }else{
+                        try(InputStream in=new FileInputStream(batch.file("export.zip"));OutputStream out=library.resolver.openOutputStream(data.getData(),"wt")){
+                            Backup.copy(in,out);
+                        }finally{batch.file("export.zip").delete();}
+                        post("message","가사 ZIP을 저장했습니다.");
+                    }
+                }catch(Exception e){error("가사 파일 권한이나 저장 공간을 확인하세요.");}
+            });return;
+        }
         if(result!=RESULT_OK||data==null||(code==SAVE&&data.getData()==null)){if(code==SAVE)discardExport();return;}
         Uri u=data.getData();
+        if(u!=null&&(code==READ_LIST||code==WRITE_LIST)){
+            Catalog.WORK.execute(()->{
+                try{
+                    if(code==READ_LIST){
+                        try(InputStream in=library.resolver.openInputStream(u)){
+                            String text=Catalog.decode(Backup.read(in,4*1024*1024));
+                            if(text.indexOf(0)>=0)throw new IOException();
+                            post("playlistFile",new JSONObject().put("text",text).put("name",library.display(u)));
+                        }
+                    }else{
+                        File file=new File(getFilesDir(),"playlist.m3u8");
+                        try(InputStream in=new FileInputStream(file);OutputStream out=library.resolver.openOutputStream(u,"wt")){Backup.copy(in,out);}
+                        file.delete();post("message","M3U8 재생목록을 저장했습니다.");
+                    }
+                }catch(Exception e){error("목록 파일을 처리하지 못했습니다. 4MB 이하의 M3U 또는 M3U8을 사용하세요.");}
+            });return;
+        }
         if(u!=null&&code==RELINK){
             String id=lyricTarget;persist(u);
             Catalog.WORK.execute(()->{
@@ -380,6 +529,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
             for(Uri v:files)persist(v);
             importTracks(files,null,false);
         }else if(u!=null&&code==FOLDER){persist(u);importTracks(null,u,false);}
+        else if(u!=null&&code==ART){editDisplay(lyricTarget,null,u);}
         else if(u!=null&&code==SUB){
             String id=lyricTarget;
             Catalog.WORK.execute(()->{
@@ -399,7 +549,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     }
                 }catch(Exception e){error("저장하지 못했습니다. 다른 위치를 선택하세요.");return;}
                 finally{pending.delete();}
-                post("message","LRC 파일을 저장했습니다.");
+                post("message","가사 파일을 저장했습니다.");
             });
         }
     }

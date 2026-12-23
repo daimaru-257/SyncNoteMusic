@@ -23,6 +23,66 @@ public final class Playback extends Service {
     AudioFocusRequest focus;
     MediaSession session;
     NotificationManager notices;
+    static volatile boolean active;
+    Sound sound;
+    Sound.Channel currentChannel,nextChannel;
+    float duck=1,blend=0;
+    int sleepFade=30000;
+    float sleepGain(){
+        if(sleepEnd==0||sleepFade==0)return 1;
+        return Math.max(0,Math.min(1,(sleepEnd-SystemClock.elapsedRealtime())/(float)sleepFade));
+    }
+    boolean fading,nextReady,counted;
+    long since;
+    SharedPreferences stats;
+    void recordTime(){
+        if(since==0)return;
+        long now=SystemClock.elapsedRealtime();
+        String key="ms."+id;
+        stats.edit().putLong(key,stats.getLong(key,0)+Math.max(0,now-since)).apply();
+        since=now;
+    }
+    void countPlay(){
+        if(since==0)since=SystemClock.elapsedRealtime();
+        SharedPreferences.Editor editor=stats.edit().putLong("last."+id,System.currentTimeMillis());
+        if(!counted){editor.putLong("count."+id,stats.getLong("count."+id,0)+1);counted=true;}
+        editor.apply();
+    }
+    void volumes(){
+        if(ready&&player!=null)try{
+            float g=sleepGain()*duck*(currentChannel==null?1:currentChannel.gain)*(float)Math.cos(blend*Math.PI/2);
+            player.setVolume(g,g);
+            if(nextReady&&nextPlayer!=null){
+                float n=sleepGain()*duck*(nextChannel==null?1:nextChannel.gain)*(fading?(float)Math.sin(blend*Math.PI/2):1);
+                nextPlayer.setVolume(n,n);
+            }
+        }catch(Exception ignored){}
+    }
+    final Runnable fadeStep=new Runnable(){
+        public void run(){
+            if(!ready||!want||!nextReady||nextPlayer==null||sound.seconds==0||linked||a>=0||repeat==2||speed!=1)return;
+            try{
+                int span=Math.min(sound.seconds*1000,Math.min(duration(),nextPlayer.getDuration())/2);
+                int remain=duration()-position();
+                if(span<150)return;
+                if(remain>span){h.postDelayed(this,Math.max(10,remain-span));return;}
+                if(!fading){
+                    fading=true;blend=0;volumes();nextPlayer.start();
+                }
+                blend=Math.max(0,Math.min(1,1f-(float)remain/span));volumes();
+                if(remain>0)h.postDelayed(this,40);
+            }catch(Exception e){clearNext();}
+        }
+    };
+    void handoff(MediaPlayer previous){
+        recordTime();since=0;counted=false;
+        h.removeCallbacks(fadeStep);
+        if(currentChannel!=null)currentChannel.close();
+        currentChannel=nextChannel;nextChannel=null;
+        MediaPlayer next=nextPlayer;nextPlayer=null;linked=fading=nextReady=false;blend=0;
+        player=next;id=nextId;nextId="";initial=0;a=b=-1;previous.release();
+        watch(next);begin();
+    }
     MediaPlayer player,nextPlayer;
     String nextId="",route="",routeLabel="재생 시 출력 기기를 확인합니다";
     boolean linked,shuffled,queueDirty=true;
@@ -40,7 +100,7 @@ public final class Playback extends Service {
     @Override public IBinder onBind(Intent i){return connection;}
     @Override public void onCreate(){
         super.onCreate();library=Catalog.get(this);prefs=getSharedPreferences("transport",0);
-        audio=getSystemService(AudioManager.class);notices=getSystemService(NotificationManager.class);
+        stats=getSharedPreferences("listening",0);sound=new Sound(this);audio=getSystemService(AudioManager.class);notices=getSystemService(NotificationManager.class);
         notices.createNotificationChannel(new NotificationChannel(CHANNEL,"음악 재생",NotificationManager.IMPORTANCE_LOW));
         id=prefs.getString("song","");if(!library.songs.containsKey(id))id="";
         initial=prefs.getInt("position",0);repeat=prefs.getInt("repeat",0);speed=prefs.getFloat("speed",1);
@@ -55,9 +115,9 @@ public final class Playback extends Service {
         a=prefs.getInt("a",-1);b=prefs.getInt("b",-1);
         focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(attrs)
             .setOnAudioFocusChangeListener(change->{
-                if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK){if(player!=null&&ready)player.setVolume(.24f,.24f);}
+                if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK){duck=.24f;volumes();}
                 else if(change==AudioManager.AUDIOFOCUS_GAIN){
-                    if(player!=null&&ready)player.setVolume(1,1);
+                    duck=1;volumes();
                     if(interrupted){interrupted=false;play();}
                 }else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT){if(want){pauseInternal(false);interrupted=true;}}
                 else if(change==AudioManager.AUDIOFOCUS_LOSS)pause();
@@ -77,6 +137,18 @@ public final class Playback extends Service {
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         String cmd=intent==null?"":intent.getAction();
+        if(cmd!=null&&cmd.startsWith("widget")){
+            if(want&&cmd.equals("widgetToggle"))pause();
+            else{
+                if(id.isEmpty()){id="d0";if(!queue.contains(id))queue.add(id);queueDirty=true;}
+                if(cmd.equals("widgetToggle"))play();
+                else{
+                    String k=candidate(cmd.equals("widgetPrev")?-1:1,false);
+                    if(!k.isEmpty())load(k,true,0);
+                }
+            }
+            return START_NOT_STICKY;
+        }
         if("stop".equals(cmd)){stopPlayback();return START_NOT_STICKY;}
         if("pause".equals(cmd))pause();
         else if("next".equals(cmd))skip(1,false);
@@ -95,6 +167,7 @@ public final class Playback extends Service {
         return t==null?0:(int)t.duration;
     }
     void persist(){
+        recordTime();
         SharedPreferences.Editor edit=prefs.edit().putString("song",id).putInt("position",position())
             .putInt("repeat",repeat).putFloat("speed",speed).putInt("a",a).putInt("b",b);
         if(queueDirty){
@@ -106,9 +179,9 @@ public final class Playback extends Service {
     JSONObject snapshot(boolean full)throws Exception{
         JSONObject s=new JSONObject().put("id",id).put("at",position()).put("duration",duration())
             .put("playing",want).put("ready",ready).put("repeat",repeat).put("speed",(double)speed)
-            .put("a",a).put("b",b).put("timer",Math.max(0,sleepEnd-SystemClock.elapsedRealtime()));
+            .put("a",a).put("b",b).put("timer",Math.max(0,sleepEnd-SystemClock.elapsedRealtime())).put("fadeSeconds",sleepFade/1000);
         s.put("route",route).put("routeLabel",routeLabel);
-        if(full)s.put("queue",new JSONArray(queue)).put("shuffled",shuffled).put("linear",new JSONArray(linear));
+        if(full)s.put("sound",sound.json()).put("queue",new JSONArray(queue)).put("shuffled",shuffled).put("linear",new JSONArray(linear));
         return s;
     }
     // Use the playback clock independently of UI refresh and background updates.
@@ -128,7 +201,8 @@ public final class Playback extends Service {
     final Runnable tick=new Runnable(){
         @Override public void run(){
             long now=SystemClock.elapsedRealtime();
-            if(sleepEnd>0&&now>=sleepEnd){sleepEnd=0;pause();}
+            if(sleepEnd>0&&now>=sleepEnd){volumes();pause();sleepEnd=0;volumes();if(listener!=null)listener.changed(false);return;}
+            if(want&&sleepEnd>0&&sleepEnd-now<=sleepFade)volumes();
             if(want&&ready){
 
                 if(now-storedAt>5000){persist();storedAt=now;}
@@ -136,7 +210,11 @@ public final class Playback extends Service {
             if(listener!=null&&(want||sleepEnd>0))listener.changed(false);
             if(want||sleepEnd>0){
                 long delay=listener==null?5000:want?110:1000;
-                if(sleepEnd>0)delay=Math.min(delay,Math.max(1,sleepEnd-now));
+                if(sleepEnd>0){
+                    long left=sleepEnd-now;
+                    if(want&&sleepFade>0)delay=Math.min(delay,left>sleepFade?left-sleepFade:100);
+                    delay=Math.min(delay,Math.max(1,left));
+                }
                 h.postDelayed(this,delay);
             }
         }
@@ -170,6 +248,7 @@ public final class Playback extends Service {
     }
     void publish(){
         Catalog.Song t=library.songs.get(id);if(t==null)return;
+        active=want;MusicWidget.render(this,t,want);
         session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,t.title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST,t.artist).putString(MediaMetadata.METADATA_KEY_ALBUM,t.album)
             .putLong(MediaMetadata.METADATA_KEY_DURATION,duration()).build());
@@ -185,6 +264,8 @@ public final class Playback extends Service {
     }
     void error(String msg){if(listener!=null)listener.error(msg);}
     void release(){
+        recordTime();since=0;counted=false;
+        if(currentChannel!=null){currentChannel.close();currentChannel=null;}
         clearNext();h.removeCallbacks(loopBoundary);MediaPlayer old=player;player=null;ready=false;
         if(old!=null){old.setOnCompletionListener(null);old.setOnPreparedListener(null);old.release();}
     }
@@ -219,16 +300,13 @@ public final class Playback extends Service {
     void watch(MediaPlayer p){
         p.addOnRoutingChangedListener((AudioRouting.OnRoutingChangedListener)router->{if(router==player)updateRoute();},h);
         p.setOnErrorListener((mp,w,x)->{if(mp==player)fail();return true;});
-        p.setOnSeekCompleteListener(mp->{if(mp==player&&ready){scheduleLoop();state();persist();if(listener!=null)listener.changed(false);}});
+        p.setOnSeekCompleteListener(mp->{if(mp==player&&ready){scheduleLoop();if(sound.seconds>0&&want&&nextPlayer==null)reprime();state();persist();if(listener!=null)listener.changed(false);}});
         p.setOnCompletionListener(mp->{
             if(mp!=player||!want)return;
             if(a>=0&&b>a){seek(a);begin();}
-            else if(repeat==2){seek(0);begin();}
-            else if(linked&&nextPlayer!=null&&nextId.equals(candidate(1,true))){
-                MediaPlayer next=nextPlayer;nextPlayer=null;linked=false;
-                player=next;id=nextId;nextId="";initial=0;a=b=-1;mp.release();
-                watch(next);begin();
-            }else skip(1,true);
+            else if(repeat==2){counted=false;seek(0);begin();}
+            else if((linked||fading)&&nextPlayer!=null&&nextId.equals(candidate(1,true)))handoff(mp);
+            else skip(1,true);
         });
     }
     String candidate(int step,boolean ended){
@@ -243,7 +321,9 @@ public final class Playback extends Service {
         return "";
     }
     void clearNext(){
-        h.removeCallbacks(prime);
+        h.removeCallbacks(prime);h.removeCallbacks(fadeStep);
+        if(nextChannel!=null){nextChannel.close();nextChannel=null;}
+        boolean restore=fading;fading=nextReady=false;blend=0;if(restore)volumes();
         if(nextPlayer!=null){
             if(linked&&player!=null)try{player.setNextMediaPlayer(null);}catch(Exception ignored){}
             nextPlayer.setOnPreparedListener(null);nextPlayer.release();nextPlayer=null;
@@ -259,7 +339,10 @@ public final class Playback extends Service {
             p.setOnErrorListener((mp,w,x)->{if(mp==nextPlayer)clearNext();return true;});
             p.setOnPreparedListener(mp->{
                 if(mp!=nextPlayer)return;
-                try{player.setNextMediaPlayer(mp);linked=true;}catch(Exception e){clearNext();}
+                nextReady=true;nextChannel=sound.new Channel(mp,library.songs.get(nextId));
+                nextChannel.configure();volumes();
+                if(sound.seconds>0)h.post(fadeStep);
+                else try{player.setNextMediaPlayer(mp);linked=true;}catch(Exception e){clearNext();}
             });
             p.prepareAsync();
         }catch(Exception e){clearNext();}
@@ -288,7 +371,7 @@ public final class Playback extends Service {
             source(p,key);watch(p);
             p.setOnPreparedListener(mp->{
                 if(mp!=player)return;
-                ready=true;
+                ready=true;currentChannel=sound.new Channel(mp,t);currentChannel.configure();
                 if(initial>0&&initial<duration())mp.seekTo(initial,MediaPlayer.SEEK_CLOSEST);
                 if(want)begin();else{publish();signal();}
             });
@@ -298,7 +381,7 @@ public final class Playback extends Service {
     void begin(){
         if(!ready||player==null||!want)return;
         try{
-            player.start();player.setVolume(1,1);
+            volumes();player.start();countPlay();
             try{player.setPlaybackParams(player.getPlaybackParams().setSpeed(speed));}catch(Exception e){speed=1;}
             scheduleLoop();updateRoute();reprime();
             publish();signal();
@@ -312,7 +395,7 @@ public final class Playback extends Service {
     }
     void pauseInternal(boolean abandon){
         h.removeCallbacks(loopBoundary);
-        clearNext();want=false;
+        recordTime();since=0;clearNext();want=false;if(abandon)duck=1;
         if(ready&&player!=null)try{if(player.isPlaying())player.pause();}catch(Exception ignored){}
         if(abandon)audio.abandonAudioFocusRequest(focus);
         if(foreground){stopForeground(STOP_FOREGROUND_DETACH);foreground=false;}
@@ -331,7 +414,10 @@ public final class Playback extends Service {
     void seek(int ms){
         int len=duration();initial=Math.max(0,len>0?Math.min(ms,len):ms);
         h.removeCallbacks(loopBoundary);
-        if(ready&&player!=null)player.seekTo(initial,MediaPlayer.SEEK_CLOSEST);
+        if(ready&&player!=null){
+            if(sound.seconds>0)clearNext();
+            player.seekTo(initial,MediaPlayer.SEEK_CLOSEST);
+        }
         prefs.edit().putInt("position",initial).apply();
         state();if(listener!=null)listener.changed(false);
     }
@@ -365,8 +451,29 @@ public final class Playback extends Service {
             case "stop":stopPlayback();return;
             case "prev":case "next":skip(op.equals("prev")?-1:1,false);return;
             case "seek":seek(value);return;
+            case "sound":{
+                int old=sound.seconds;sound.set(j);
+                if(currentChannel!=null)currentChannel.configure();
+                if(nextChannel!=null)nextChannel.configure();
+                volumes();if(old!=sound.seconds)reprime();
+                if(listener!=null)listener.changed(true);return;
+            }
+            case "practice":{
+                if(!id.equals(key))return;
+                int start=j.optInt("a",-1),end=j.optInt("b",-1);
+                if(start>=0&&(end-start<300||end>duration())){error("저장된 구간이 곡 길이를 벗어납니다.");return;}
+                speed=Math.max(.5f,Math.min(2f,(float)j.optDouble("speed",1)));
+                repeat=Math.max(0,Math.min(2,j.optInt("repeat")));
+                a=start;b=start<0?-1:end;
+                if(ready&&want)begin();
+                if(a>=0)seek(a);else scheduleLoop();
+                break;
+            }
             case "repeat":repeat=Math.max(0,Math.min(2,value));break;
-            case "timer":sleepEnd=value>0?SystemClock.elapsedRealtime()+Math.min(180,value)*60000L:0;break;
+            case "timer":
+                sleepFade=Math.max(0,Math.min(60,j.optInt("fade",30)))*1000;
+                sleepEnd=value>0?SystemClock.elapsedRealtime()+Math.min(180,value)*60000L:0;
+                volumes();break;
             case "loop":
                 a=j.optInt("a",-1);b=j.optInt("b",-1);
                 if(a<0||b-a<300||(duration()>0&&b>duration())){a=b=-1;scheduleLoop();}
@@ -383,7 +490,7 @@ public final class Playback extends Service {
         super.onTaskRemoved(root);
     }
     @Override public void onDestroy(){
-        h.removeCallbacksAndMessages(null);unregisterReceiver(noisy);persist();release();
+        h.removeCallbacksAndMessages(null);unregisterReceiver(noisy);persist();release();active=false;MusicWidget.render(this,library.songs.get(id),false);
         audio.abandonAudioFocusRequest(focus);session.release();notices.cancel(NOTICE);super.onDestroy();
     }
 }

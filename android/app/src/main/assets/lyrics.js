@@ -88,7 +88,7 @@ function diagnose(doc,delta,length){
     }
     if(t<0)report('0초보다 앞섭니다.');
     if(length && t>=length)report('음원 길이를 벗어납니다.');
-    if(p && p.start===r.start&&!(typeof duet33==='function'&&duet33(p,r))){bad.add(i-1);report('시작 시간이 중복됩니다.')}
+    if(p && p.start===r.start&&!duet33(p,r)){bad.add(i-1);report('시작 시간이 중복됩니다.')}
     if(p && p.end!==null && p.end>r.start)report('이전 자막과 겹칩니다.');
   });
   return {messages,bad};
@@ -166,3 +166,69 @@ function activeIndex(rows,ms){
   while(lo<hi){const mid=(lo+hi)>>1;if(rows[mid].start<=ms)lo=mid+1;else hi=mid}
   return lo-1;
 }
+const duetTag=/^\s*(AB|A|B)\s*[:：]\s*/i;
+const partOf=s=>(s.match(duetTag)?.[1]||'').toUpperCase();
+function duet33(left,right){
+ const a=partOf(left.text),b=partOf(right.text);
+ return left.start===right.start&&(a==='A'&&b==='B'||a==='B'&&b==='A');
+}
+function followingRow(d,i){
+ let n=i+1;
+ while(n<d.rows.length&&d.rows[n].start===d.rows[i].start)n++;
+ return d.rows[n];
+}
+function lyricInterval(d,first,last,delta,length){
+ const a=d.rows[first],b=d.rows[last];if(!a||!b||first>last)throw Error('시작 줄과 끝 줄을 확인하세요.');
+ const shift=d.adjust+delta;
+ const start=Math.max(0,a.start+shift);
+ const after=followingRow(d,last);
+ const end=Math.min(length||Infinity,b.end!==null?b.end+shift:after?after.start+shift:length||b.start+shift+4000);
+ if(end-start<300)throw Error('0.3초 이상인 구간을 선택하세요.');
+ return {a:start,b:end};
+}
+function subtitles(d,delta,length,format){
+ const vtt=format==='vtt',sep=vtt?'.':',',shift=d.adjust+delta;
+ const cues=[];
+ for(let i=0;i<d.rows.length;i++){
+  const r=d.rows[i],start=Math.max(0,r.start+shift);
+  let text=plain(r.text).split('||').map(s=>s.trim()).filter(Boolean).join('\n');
+  if(!text)continue;
+  let next=i+1;
+  while(next<d.rows.length&&d.rows[next].start===r.start)next++;
+  const end=Math.min(length||Infinity,r.end!==null?r.end+shift:d.rows[next]?d.rows[next].start+shift:start+4000);
+  if(end<=start)continue;
+  if(vtt)text=text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  cues.push((vtt?'':(cues.length+1)+'\n')+cueTime(start,sep)+' --> '+cueTime(end,sep)+'\n'+text);
+ }
+ if(!cues.length)throw Error('내보낼 수 있는 자막이 없습니다.');
+ return ((vtt?'WEBVTT\n\n':'')+cues.join('\n\n')+'\n\n').replace(/\n/g,'\r\n');
+}
+function wordUnits(r){
+ const text=plain(r.text.replace(duetTag,'').split('||')[0]).trim(),parts=text.match(/\S+\s*/gu)||[];
+ return parts.length===1?Array.from(text):parts;
+}
+function tagWords(d,index,stamps,delta,length){
+ const r=d.rows[index],parts=wordUnits(r),shift=d.adjust+delta;
+ if(d.sub)throw Error('단어 시간은 LRC 가사에서 지원합니다.');
+ if(!parts.length||stamps.length!==parts.length)throw Error('각 단어의 시간을 찍어 주세요.');
+ const limit=Math.min(length||Infinity,(followingRow(d,index)?.start??Infinity)+shift);
+ const tagged=parts.map((text,i)=>{
+  const t=stamps[i];
+  if(!Number.isInteger(t)||t<r.start+shift||t>=limit||i&&t<=stamps[i-1])throw Error('줄 범위 안에서 단어를 순서대로 찍어 주세요.');
+  return '<'+clock(t-shift,true)+'>'+text;
+ }).join('');
+ const suffix=r.text.includes('||')?r.text.slice(r.text.indexOf('||')):'';
+ return editRow(d,index,r.start,(r.text.match(duetTag)?.[0]||'')+tagged+suffix).raw;
+}
+function dragLimits(d,i,delta,length){
+ const r=d.rows[i],prev=d.rows[i-1],next=d.rows[i+1],shift=d.adjust+delta;
+ let lo=Math.max(0,shift,(prev?(prev.end??prev.start+1)+shift:0));
+ let hi=Math.min((length||Infinity)-1,(r.end??next?.start??Infinity)+shift-1);
+ if(!d.sub){
+  const lastWord=(text)=>Math.max(-1,...Array.from(text.matchAll(wordPattern),m=>parseTime(m[1])).filter(Number.isFinite));
+  if(prev)lo=Math.max(lo,lastWord(prev.text)+shift+1);
+  hi-=Math.max(0,lastWord(r.text)-r.start);
+ }
+ return [lo,hi];
+}
+

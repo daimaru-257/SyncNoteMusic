@@ -49,6 +49,23 @@ final class Backup {
                 if(data.length>32*MB)throw new IOException();
                 entry(zip,"library.json",data);
                 long total=0;
+                for(Catalog.Song t:catalog.songs.values()){
+                    if(t.edited){
+                        byte[] info=new JSONObject().put("title",t.title).put("artist",t.artist).put("album",t.album).toString().getBytes(StandardCharsets.UTF_8);
+                        entry(zip,t.id+".info",info);total+=info.length;
+                    }
+                    if(catalog.custom(t.id).isFile()){
+                        byte[] jpg=new AtomicFile(catalog.custom(t.id)).readFully();
+                        if(jpg.length>4*MB)throw new IOException();
+                        entry(zip,t.id+".jpg",jpg);total+=jpg.length;
+                    }
+                    Revisions history=new Revisions(catalog,t.id);
+                    if(history.folder.isDirectory())for(File f:history.files()){
+                        byte[] revision=history.get(f).toString().getBytes(StandardCharsets.UTF_8);
+                        entry(zip,t.id+"-"+history.date(f)+".rev",revision);total+=revision.length;
+                    }
+                    if(total>128L*MB)throw new IOException();
+                }
                 for(Catalog.Song t:catalog.songs.values())if(t.revision>0||t.uri.isEmpty()&&catalog.lyric(t.id).isFile()){
                     byte[] lyric=new AtomicFile(catalog.lyric(t.id)).readFully();
                     total+=lyric.length;if(total>128L*MB||lyric.length>4*MB)throw new IOException();
@@ -76,12 +93,37 @@ final class Backup {
                 obj.getString("title");obj.getString("artist");obj.getString("album");Catalog.root(u);
             }
             long total=0;
+            Set<String> names=new HashSet<>();
+            Map<String,Integer> counts=new HashMap<>();
             Enumeration<? extends ZipEntry> all=zip.entries();
             while(all.hasMoreElements()){
                 ZipEntry e=all.nextElement();String n=e.getName();
+                if(!names.add(n))throw new IOException();
                 if(n.equals("syncnote-1.json")||n.equals("library.json"))continue;
-                if(!n.matches("([a-f0-9]{32}|d[0-5])\\.(manual|lrc)"))throw new IOException();
-                total+=bytes(zip,e,4*MB).length;if(total>128L*MB)throw new IOException();
+                if(!n.matches("([a-f0-9]{32}|d[0-5])(\\.(manual|lrc|jpg|info)|-[0-9]{13}\\.rev)"))throw new IOException();
+                String key=n.split("[-.]")[0];
+                if(key.length()>2&&!seen.contains(key))throw new IOException();
+                boolean revision=n.endsWith(".rev");
+                byte[] data=bytes(zip,e,revision?24*MB:n.endsWith(".info")?8192:4*MB);
+                total+=data.length;if(total>128L*MB)throw new IOException();
+                if(revision){
+                    int count=counts.getOrDefault(key,0)+1;counts.put(key,count);
+                    JSONObject v=new JSONObject(new String(data,StandardCharsets.UTF_8));
+                    long date=v.getLong("when");
+                    if(count>12||!n.equals(key+"-"+date+".rev")||date>9999999999900L||v.getString("raw").length()>3000000)throw new IOException();
+                    v.getInt("delta");
+                }else if(n.endsWith(".info")){
+                    JSONObject obj=new JSONObject(new String(data,StandardCharsets.UTF_8));
+                    if(obj.has("reset"))throw new IOException();
+                    for(String k:new String[]{"title","artist","album"}){
+                        String value=obj.getString(k).trim();
+                        if(value.isEmpty()||value.length()>250)throw new IOException();
+                    }
+                }else if(n.endsWith(".jpg")){
+                    android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;
+                    android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,o);
+                    if(!"image/jpeg".equals(o.outMimeType)||o.outWidth<1||o.outHeight<1||Math.max(o.outWidth,o.outHeight)>1202)throw new IOException();
+                }
             }
             return new JSONObject().put("values",values).put("songs",songs.length());
         }
@@ -97,11 +139,24 @@ final class Backup {
     static String string(ZipFile zip,String name,int max)throws Exception{
         return new String(bytes(zip,zip.getEntry(name),max),StandardCharsets.UTF_8);
     }
-    void merge()throws Exception{
+    void merge(JSONObject parts)throws Exception{
         try(ZipFile zip=new ZipFile(pending())){
             JSONArray list=new JSONArray(string(zip,"library.json",32*MB));
-            catalog.merge(list);
+            if(parts.optBoolean("library"))catalog.merge(list);
+            if(parts.optBoolean("history")){
+                Enumeration<? extends ZipEntry> all=zip.entries();
+                while(all.hasMoreElements()){
+                    String n=all.nextElement().getName();if(!n.endsWith(".rev"))continue;
+                    String id=n.substring(0,n.indexOf('-'));
+                    if(catalog.songs.containsKey(id))new Revisions(catalog,id).install(new JSONObject(string(zip,n,24*MB)));
+                }
+            }
             for(Catalog.Song t:catalog.songs.values()){
+                if(parts.optBoolean("info")&&zip.getEntry(t.id+".info")!=null)
+                    catalog.updateInfo(t.id,new JSONObject(string(zip,t.id+".info",8192)));
+                ZipEntry jpg=zip.getEntry(t.id+".jpg");
+                if(parts.optBoolean("art")&&jpg!=null)catalog.installArt(t.id,bytes(zip,jpg,4*MB));
+                if(!parts.optBoolean("lyrics"))continue;
                 ZipEntry entry=zip.getEntry(t.id+".manual");
                 boolean manual=entry!=null;
                 if(!manual)entry=zip.getEntry(t.id+".lrc");
