@@ -1,0 +1,7 @@
+build/
+*.jks
+*.keystore
+*.p12
+*.pass
+*.apk
+*.idsig
