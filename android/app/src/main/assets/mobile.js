@@ -1477,7 +1477,7 @@ function trackMenuForAudit(t){
  action(box,'비슷한 파일명 찾기','search',()=>send('lyricCandidate',{id:t.id}));
 }
 
-let releaseState={current:'1.9.0',busy:'',daily:true,wifi:true};
+let releaseState={current:'1.9.1',busy:'',daily:true,wifi:true};
 const updater=(action,value)=>send('updates',{action,value});
 function updateBanner(data){
  releaseState=data;
@@ -1543,7 +1543,7 @@ function updatePanel(refresh=false){
  toggleRow('Wi-Fi에서만 다운로드','wifi');
  if(u.supported)toggleRow('앱 종료 후 자동 설치','auto');
  box.append(node('p','','새 버전을 확인할 때는 공개 GitHub 릴리스 정보만 조회합니다. 음악, 가사, 보관함은 전송하지 않습니다. 다운로드를 눌러야 설치 파일을 받습니다.'));
- if(u.supported)box.append(node('p','',u.auto?'앱을 나가고 음악이 멈춘 뒤 직접 받은 파일만 설치합니다. 기기에 따라 추가 승인이 필요합니다.':'자동 설치는 기본으로 꺼져 있습니다. Android에서 ‘이 출처 허용’을 요청할 수 있습니다.'));
+ if(u.supported)box.append(node('p','',u.auto?'앱을 나가고 재생이 멈춘 상태가 5초간 유지되면 직접 받은 파일의 설치를 시도합니다. 기기에 따라 지연되거나 승인이 필요할 수 있습니다.':'자동 설치는 기본으로 꺼져 있습니다. Android에서 ‘이 출처 허용’을 요청할 수 있습니다.'));
  action(box,'GitHub 릴리스 보기','right',()=>updater('page')).disabled=active;
  box.scrollTop=top;
  if(previous)Array.from(box.querySelectorAll('[data-update]')).find(b=>b.dataset.update===previous)?.focus({preventScroll:true});
@@ -1573,7 +1573,7 @@ function settings(){
  if(tracks.some(t=>!isDemo(t)))action(box,showDemos?'내 보관함 열기':'데모 보관함 열기','note',()=>switchLibrary(!showDemos));
  action(box,'음악 추가','add',addMenu);
  action(box,'재생 종료 및 알림 닫기','close',()=>{send('stop');closeSheet()});
- box.append(node('p','','SyncNote Music  ·  Android 1.9.0\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
+ box.append(node('p','','SyncNote Music  ·  Android 1.9.1\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
 }
 function applyPrefs(){
  applySongStyle();

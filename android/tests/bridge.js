@@ -456,7 +456,7 @@ async function test(){
   lyricAudit([record]);await sleep(100);ok($('content').textContent.includes('가사 없음 1'),'library audit missing file');closeSheet();
  }
  {
-  const fixture={current:'1.9.0',latest:'1.9.1',version:'1.9.1',bytes:500000,size:1000000,daily:true,wifi:true,supported:true,busy:'',last:Date.now()};
+  const fixture={current:'1.9.1',latest:'1.9.2',version:'1.9.2',bytes:500000,size:1000000,daily:true,wifi:true,supported:true,busy:'',last:Date.now()};
   chooseView('library');window.receive('updates',fixture);
   ok(!$('updateBanner').hidden&&$('updateDetail').textContent.includes('50%'),'library update banner');
   press('showUpdate');ok($('content').textContent.includes('이어받기')&&lastUpdate.action==='status','resume button for partial download');
@@ -472,6 +472,10 @@ async function test(){
   ok(!!$('content').querySelector('[data-update=install]'),'verified update installation control');
   window.receive('updates',{...fixture,version:'',latest:'1.7.3',bytes:0,last:Date.now()});
   ok($('content').textContent.includes('공개 버전 1.7.3')&&!$('content').querySelector('[data-update=install]'),'newer installed build cannot be downgraded');
+  window.receive('updates',{...fixture,auto:true,supported:true,permission:true});
+  ok($('content').textContent.includes('5초간')&&$('content').querySelector('[data-update=auto]').getAttribute('aria-pressed')==='true','auto installation grace period and opt-in');
+  window.receive('updates',{...fixture,supported:false});
+  ok(!$('content').querySelector('[data-update=auto]'),'older Android has no automatic installation option');
   closeSheet();window.receive('updates',{...fixture,hidden:true});ok($('updateBanner').hidden,'dismiss this version');
  }
  ok(!document.querySelector('script:not([src])'),'no inline scripts');log('done');

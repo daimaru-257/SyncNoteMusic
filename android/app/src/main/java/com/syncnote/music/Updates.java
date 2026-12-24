@@ -69,8 +69,7 @@ public final class Updates extends JobService {
     }
     static void resume(MainActivity a){
         screen=a;shown=true;
-        JobScheduler scheduler=a.getSystemService(JobScheduler.class);
-        scheduler.cancel(APPLY);scheduleDaily(a);
+        cancelApply(a);scheduleDaily(a);
         if(awaitingPermission){
             awaitingPermission=false;
             if(allowed(a)){start(a,"install");return;}
@@ -102,21 +101,61 @@ public final class Updates extends JobService {
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(ReleaseFeed.DAY).build());
         }catch(RuntimeException ignored){}
     }
+    // Activity, playback and job callbacks run on the main looper. The worker
+    // rechecks this generation after verification and before committing.
+    private static final long GRACE_MS=5000L, FALLBACK_MS=15000L;
+    private static volatile long applyEpoch;
+    private static volatile boolean playbackBusy;
+    private static Runnable pendingApply;
     private static boolean eligible(Context c){
-        return automatic(c)&&!shown&&!prefs(c).getBoolean("defer",false)&&full(c,cached(c))&&allowed(c)&&!session(c);
+        return !shown&&!playbackBusy&&automatic(c)&&!prefs(c).getBoolean("defer",false)
+            &&full(c,cached(c))&&allowed(c)&&!session(c);
     }
-    private static void scheduleApply(Context c){
+    private static void clearTimer(){
+        if(pendingApply!=null)main.removeCallbacks(pendingApply);
+        pendingApply=null;
+    }
+    private static void cancelApply(Context c){
+        ++applyEpoch;
+        clearTimer();
+        try{c.getSystemService(JobScheduler.class).cancel(APPLY);}catch(RuntimeException ignored){}
+    }
+    static void playbackChanged(Context c,boolean occupied){
+        if(playbackBusy==occupied)return;
+        playbackBusy=occupied;
+        if(occupied)cancelApply(c);
+        else if(!shown)scheduleApply(c);
+    }
+    private static void scheduleApply(Context context){
+        final Context c=context.getApplicationContext();
+        if(pendingApply!=null||!eligible(c))return;
+        final long epoch=applyEpoch;
+        pendingApply=new Runnable(){
+            @Override public void run(){
+                if(pendingApply!=this||epoch!=applyEpoch)return;
+                if(!eligible(c)){clearTimer();return;}
+                if(!busy.isEmpty()){main.postDelayed(this,1000);return;}
+                clearTimer();
+                start(c,"apply");
+            }
+        };
+        main.postDelayed(pendingApply,GRACE_MS);
+        // A cached process can be frozen or killed. Give the system job a
+        // deadline as well, without an exact alarm or a foreground service.
         try{
-            if(!eligible(c))return;
             JobScheduler s=c.getSystemService(JobScheduler.class);
-            if(s.getPendingJob(APPLY)==null)s.schedule(new JobInfo.Builder(APPLY,new ComponentName(c,Updates.class))
-                .setMinimumLatency(60000).setBackoffCriteria(120000,JobInfo.BACKOFF_POLICY_EXPONENTIAL).build());
+            s.schedule(new JobInfo.Builder(APPLY,new ComponentName(c,Updates.class))
+                .setMinimumLatency(GRACE_MS).setOverrideDeadline(FALLBACK_MS)
+                .setBackoffCriteria(30000,JobInfo.BACKOFF_POLICY_EXPONENTIAL).build());
         }catch(RuntimeException ignored){}
     }
     @Override public boolean onStartJob(JobParameters params){
         boolean apply=params.getJobId()==APPLY;
         if(apply?!eligible(this):!due(this))return false;
-        if(!busy.isEmpty()||apply&&Playback.active){main.post(()->jobFinished(params,true));return true;}
+        if(!busy.isEmpty()){
+            main.post(()->jobFinished(params,true));return true;
+        }
+        if(apply)clearTimer();
         run(this,apply?"apply":"daily",()->jobFinished(params,false));return true;
     }
     @Override public boolean onStopJob(JobParameters p){return true;}
@@ -141,7 +180,7 @@ public final class Updates extends JobService {
                     if(!allowed(a)){permission(a,false);return;}
                     if(!automatic(a)){
                         new AlertDialog.Builder(a).setTitle("종료 후 자동 설치")
-                            .setMessage("직접 내려받은 업데이트만 앱을 나가고 음악이 멈춘 뒤 설치합니다. 기기에 따라 설치 승인이 필요합니다.")
+                            .setMessage("앱을 나가고 재생이 멈춘 상태가 5초간 유지되면 직접 받은 업데이트 설치를 시도합니다. 그 전에 돌아오거나 재생하면 예약이 취소됩니다. 기기에 따라 승인이 필요합니다.")
                             .setPositiveButton("켜기",(d,k)->{p.edit().putBoolean("auto",true).putBoolean("defer",false).apply();update();})
                             .setNegativeButton("취소",null).show();return;
                     }
@@ -153,7 +192,7 @@ public final class Updates extends JobService {
                 catch(Exception e){a.error("릴리스 페이지를 열 수 없습니다.");}return;
             case "install":
                 if(!verified||!full(a,cached(a))){verified=false;render(a);return;}
-                if(Playback.active){notice="음악을 일시 정지한 뒤 설치해 주세요.";render(a);return;}
+                if(playbackBusy){notice="음악을 일시 정지한 뒤 설치해 주세요.";render(a);return;}
                 if(!allowed(a)){permission(a,true);return;}
                 start(a,"install");return;
             case "check":case "download":case "clear":start(a,action);return;
@@ -172,6 +211,7 @@ public final class Updates extends JobService {
     private static void start(Context c,String action){run(c,action,null);}
     private static void run(Context context,String action,Runnable finish){
         Context c=context.getApplicationContext();
+        final long epoch=applyEpoch;
         busy=action;notice="";cancel=false;update();
         work.execute(()->{
             SharedPreferences p=prefs(c);
@@ -211,7 +251,7 @@ public final class Updates extends JobService {
                         verified=false;file(c).delete();notice="파일 무결성, 앱 서명 또는 버전이 맞지 않아 설치를 차단했습니다.";return;
                     }
                     verified=true;notice="검증이 끝났습니다. 설치할 수 있습니다.";
-                    if(action.equals("install")||action.equals("apply"))install(c,r,action.equals("apply"));
+                    if(action.equals("install")||action.equals("apply"))install(c,r,action.equals("apply"),epoch);
                 }
             }catch(Exception e){
                 if(cancel)notice="다운로드를 멈췄습니다. 나중에 이어받을 수 있습니다.";
@@ -223,7 +263,8 @@ public final class Updates extends JobService {
                 main.post(()->{
                     busy="";update();if(finish!=null)finish.run();
                     if(action.equals("cleanup")||action.equals("verify")){if(due(c)&&shown)start(c,"daily");}
-                    if(!shown&&action.equals("download"))scheduleApply(c);
+                    if(action.equals("apply")&&epoch==applyEpoch&&finish==null&&prefs(c).contains("session"))cancelApply(c);
+                    if(!shown&&(action.equals("download")||action.equals("verify")))scheduleApply(c);
                 });
             }
         });
@@ -288,8 +329,8 @@ public final class Updates extends JobService {
         }
         if(a==null||a.length==0||!Arrays.equals(a,b))throw new IOException();
     }
-    private static void install(Context c,ReleaseFeed r,boolean auto)throws Exception{
-        if(Playback.active||!allowed(c)||(auto?!eligible(c):screen==null)){
+    private static void install(Context c,ReleaseFeed r,boolean auto,long epoch)throws Exception{
+        if(playbackBusy||!allowed(c)||(auto?(epoch!=applyEpoch||!eligible(c)):screen==null)){
             notice="재생을 멈추고 설치 권한을 확인해 주세요.";return;
         }
         PackageInstaller installer=c.getPackageManager().getPackageInstaller();
@@ -303,14 +344,20 @@ public final class Updates extends JobService {
                 while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
                 s.fsync(out);
             }
-            if(Playback.active||(auto?!eligible(c):screen==null))return;
+            if(playbackBusy||(auto?(epoch!=applyEpoch||!eligible(c)):screen==null))return;
             Intent result=new Intent(c,Result.class).setAction(c.getPackageName()+".UPDATE_RESULT");
             int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
             PendingIntent pending=PendingIntent.getBroadcast(c,id,result,flags);
             if(!prefs(c).edit().putInt("session",id).putLong("since",System.currentTimeMillis()).putBoolean("scheduled",auto).commit())throw new IOException();
             notice="Android 설치 확인을 기다리고 있습니다.";
             s.commit(pending.getIntentSender());committed=true;
-        }finally{if(!committed)abandon(c,id);}
+        }finally{
+            if(!committed){
+                // A return to the player is a cancellation, not a failed install.
+                try{installer.abandonSession(id);}catch(Exception ignored){}
+                if(prefs(c).getInt("session",-1)==id)prefs(c).edit().remove("session").apply();
+            }
+        }
     }
     public static final class Result extends BroadcastReceiver{
         @Override public void onReceive(Context c,Intent i){

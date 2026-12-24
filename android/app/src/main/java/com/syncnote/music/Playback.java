@@ -179,7 +179,7 @@ public final class Playback extends Service {
                 else if(change==AudioManager.AUDIOFOCUS_GAIN){
                     duck=1;volumes();
                     if(interrupted){interrupted=false;play();}
-                }else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT){if(want){pauseInternal(false);interrupted=true;}}
+                }else if(change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT){if(want){interrupted=true;pauseInternal(false);}}
                 else if(change==AudioManager.AUDIOFOCUS_LOSS)pause();
             },h).build();
         session=new MediaSession(this,"SyncNote");
@@ -311,6 +311,7 @@ public final class Playback extends Service {
         session.setPlaybackState(new PlaybackState.Builder().setActions(actions).setState(status,position(),want&&ready&&waitingUntil==0?speed:0).build());
     }
     void publish(){
+        Updates.playbackChanged(this,want||interrupted);
         Catalog.Song t=library.songs.get(id);if(t==null)return;
         active=want;MusicWidget.render(this,t,want);
         session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,t.title)
@@ -320,7 +321,7 @@ public final class Playback extends Service {
     }
     boolean promote(){
         try{
-            session.setActive(true);want=true;
+            session.setActive(true);want=true;Updates.playbackChanged(this,true);
             startForeground(NOTICE,notification());foreground=true;
             if(audio.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return true;
         }catch(Exception ignored){}
@@ -598,7 +599,7 @@ public final class Playback extends Service {
         super.onTaskRemoved(root);
     }
     @Override public void onDestroy(){
-        cancelWait();h.removeCallbacksAndMessages(null);unregisterReceiver(noisy);persist();release();active=false;MusicWidget.render(this,library.songs.get(id),false);
+        cancelWait();h.removeCallbacksAndMessages(null);unregisterReceiver(noisy);persist();release();active=false;Updates.playbackChanged(this,false);MusicWidget.render(this,library.songs.get(id),false);
         audio.abandonAudioFocusRequest(focus);session.release();notices.cancel(NOTICE);super.onDestroy();
     }
 }
