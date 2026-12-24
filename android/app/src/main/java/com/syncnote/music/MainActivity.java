@@ -213,7 +213,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 Uri u=r.getUrl();String p=u.getPath();
                 if("https".equals(u.getScheme())&&"syncnote.invalid".equals(u.getHost())&&p!=null)try{
                     if(p.matches("/(art|small)/([a-f0-9]{32}|d[0-5])"))return response("image/jpeg",library.image(u.getLastPathSegment(),p.startsWith("/small/")));
-                    if(p.matches("/(index\\.html|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
+                    if(p.matches("/(index\\.html|stage\\.css|stage\\.js|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
                         String type=p.endsWith(".css")?"text/css":p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";
                         return response(type,getAssets().open(p.substring(1)));
                     }
@@ -240,12 +240,13 @@ public final class MainActivity extends Activity implements Playback.Listener {
         if(incoming==null)return;
         Uri uri=incoming;incoming=null;persist(uri);importTracks(Collections.singletonList(uri),null,true);
     }
-    @Override public void onResume(){super.onResume();visible=true;web.onResume();publishEnvironment();
+    @Override public void onResume(){super.onResume();visible=true;web.onResume();publishEnvironment();Updates.resume(this);
         try{getContentResolver().registerContentObserver(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,true,observer);}catch(Exception ignored){}
         schedule(800);
         if(service!=null){service.listener=this;service.wake();changed(true);}}
-    @Override public void onPause(){visible=false;publishEnvironment();main.removeCallbacks(rescan);getContentResolver().unregisterContentObserver(observer);
+    @Override public void onPause(){Updates.pause(this);visible=false;publishEnvironment();main.removeCallbacks(rescan);getContentResolver().unregisterContentObserver(observer);
         if(service!=null){service.listener=null;service.persist();service.wake();}web.onPause();super.onPause();}
+    @Override protected void onStop(){Updates.stop(this);super.onStop();}
     @Override public void onDestroy(){
         waveToken++;
         unregisterReceiver(powerChanges);unregisterReceiver(storage);main.removeCallbacksAndMessages(null);
@@ -304,7 +305,8 @@ public final class MainActivity extends Activity implements Playback.Listener {
     }
     void dispatch(JSONObject j)throws Exception{
         String op=j.optString("op"),id=j.optString("id");
-        if("ready".equals(op)){loaded=true;initialized=false;publishEnvironment();publishInsets();initialize();return;}
+        if("ready".equals(op)){loaded=true;initialized=false;publishEnvironment();publishInsets();Updates.render(this);initialize();return;}
+        if("updates".equals(op)){if(visible)Updates.command(this,j.optString("action"),j.optBoolean("value"));return;}
         if("stamp".equals(op)){
             send("stamp",new JSONObject().put("id",service==null?"":service.id)
                 .put("at",service==null?0:service.position()).put("token",j.optInt("token")));

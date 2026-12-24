@@ -1,0 +1,72 @@
+name: Publish SyncNote Music Android 1.9.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-1.9.0.yml']
+permissions:
+  contents: write
+concurrency:
+  group: syncnote-android-1-9-0-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v1.9.0' && github.run_attempt == 1 && github.event.before == '376a796b3eeea66e1c1f733b3b4ad618f255f44f'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v1.9.0
+    steps:
+      - name: Retrieve the signed APK and matching source archive without rebuilding
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=SyncNoteMusic-Android-1.9.0
+          mkdir assets
+          for blob in 91fbbaf89f12d8a181e6d97bb598a2bd355d4be4 ac6312fc28cc77eb8cd7786e5cb9fd918197487f 1040c4fb5107a3effe3058c7447515cbf9f5ba9e 3a0f68eff26f140adf927fc8e6173464f23b5a55 2e03ab7d670bc7bfd4e1c085b9db11ad3b98f63c e8f589768882a8b383d256e68ce9278c017a7000 ad1fdbb037e19a0c6c399a3dfdf35390f4e5023e; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H "Accept: application/vnd.github.raw+json" > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/$base.apk"
+          done
+          gh api "repos/$GH_REPO/git/blobs/f5c06ba1a19ecfdf87aa6092a68d38421a53cec7" -H "Accept: application/vnd.github.raw+json" > "assets/$base-source.zip"
+          cd assets
+          unzip -p "$base-source.zip" README.md > "$base-guide.md"
+          gh api "repos/$GH_REPO/git/blobs/233949f1ae3e6ab0aca9c48abe337705d843a276" -H "Accept: application/vnd.github.raw+json" > "$base-SHA256.txt"
+          sha256sum --check <<'HASHES'
+          71d5cd8ec35053bc5e92a327e1799354802a8515deaf1a6e23146599c59d9ad4  SyncNoteMusic-Android-1.9.0.apk
+          23933fd4b40b4988d549070d1f23a8bafee0c16ced060431a9ed418faa79e571  SyncNoteMusic-Android-1.9.0-source.zip
+          c3024ce8760997ac670a6a52736aa6f1a616a2e89a33dcc81a7af6c913f53c54  SyncNoteMusic-Android-1.9.0-guide.md
+          2d08f298739d6ff9b09524350502558bd0f284a86996cd0f09579a977fda4f2c  SyncNoteMusic-Android-1.9.0-SHA256.txt
+          HASHES
+          tr -d '\r' < "$base-SHA256.txt" | sha256sum --check -
+      - name: Verify release assets before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          **Android 8.0 이상용 로컬 음악 플레이어와 싱크 가사 편집기입니다.**
+
+          [서명된 APK 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/android-v1.9.0/SyncNoteMusic-Android-1.9.0.apk) · [사용 설명서와 소스](https://github.com/daimaru-257/SyncNoteMusic/tree/android-v1.9.0/android)
+
+          기존 Android 버전은 삭제하지 않고 APK를 열어 업데이트하세요. 음악 폴더를 열면 같은 이름의 LRC, SRT, VTT를 찾습니다.
+
+          ### Android 1.7.3 이후 변경 사항
+
+          - 단어별 시간 정보가 있는 가사는 글자를 왼쪽부터 채우며 원문과 발음의 진행을 표시합니다. 줄 단위 LRC도 계속 사용할 수 있습니다.
+          - 가사를 재생하는 동안 약 4.5초간 조작하지 않으면 하단 버튼이 숨겨집니다. 빈 곳을 누르면 다시 표시됩니다.
+          - 표지, 가사, 대기열 사이에서 재생 버튼의 위치를 유지하고 화면에 따라 앨범 배경색을 조절합니다. 대기열에서 손잡이를 끌어 순서를 바꿀 수 있습니다.
+          - 미니 플레이어 전환과 더보기 메뉴를 개선했습니다. 곡 제목에서 로컬 앨범과 아티스트로 이동할 수 있습니다.
+          - 설정 → 앱 업데이트에서 Android 정식 버전을 확인할 수 있습니다. 기본은 하루 한 번 자동 확인과 Wi-Fi 다운로드입니다. 다운로드는 직접 선택하며 음악과 가사는 기기에 남습니다.
+
+          Android 15 휴대폰과 태블릿 에뮬레이터에서 설치와 실행을 확인했습니다. 첨부한 체크섬 파일에는 APK, 소스 ZIP, 설명서의 SHA-256 값이 들어 있습니다.
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android 1.9.0" --notes-file notes.md --draft
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -f make_latest=false --jq .html_url
+          gh release view "$TAG" --json url,isDraft,assets

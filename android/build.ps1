@@ -8,7 +8,7 @@ try{
  $java="$env:JAVA_HOME\bin"
  $src='app\src\main'
  $build='build'
- $dest='build\SyncNoteMusic-Android-1.7.3.apk'
+ $dest='build\SyncNoteMusic-Android-1.9.0.apk'
  function Invoke-BuildTool([string]$Tool){
   & $Tool @args
   if($LASTEXITCODE -ne 0){throw "Failed: $Tool (exit $LASTEXITCODE)"}

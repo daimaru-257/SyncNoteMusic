@@ -1,0 +1,334 @@
+package com.syncnote.music;
+
+import android.app.*;
+import android.app.job.*;
+import android.content.*;
+import android.content.pm.*;
+import android.net.*;
+import android.os.*;
+import android.provider.Settings;
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.*;
+import javax.net.ssl.HttpsURLConnection;
+import org.json.*;
+
+public final class Updates extends JobService {
+    private static final int DAILY=18011, APPLY=18012;
+    private static final ExecutorService work=Executors.newSingleThreadExecutor();
+    private static final Handler main=new Handler(Looper.getMainLooper());
+    private static volatile MainActivity screen;
+    private static volatile boolean shown,cancel,verified;
+    private static volatile String busy="",notice="";
+    private static volatile HttpsURLConnection downloading;
+    private static boolean awaitingPermission;
+    private static SharedPreferences prefs(Context c){return c.getSharedPreferences("updates",MODE_PRIVATE);}
+    private static File file(Context c){return new File(c.getNoBackupFilesDir(),"pending-update.apk");}
+    static String installed(Context c){
+        try{return c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;}
+        catch(Exception e){return "0.0.0";}
+    }
+    static ReleaseFeed cached(Context c){
+        SharedPreferences p=prefs(c);
+        try{
+            String v=p.getString("version","");
+            return ReleaseFeed.newer(v,installed(c))?new ReleaseFeed(v,p.getString("digest",""),p.getLong("size",0)):null;
+        }catch(Exception ignored){return null;}
+    }
+    private static boolean allowed(Context c){return c.getPackageManager().canRequestPackageInstalls();}
+    private static boolean automatic(Context c){return Build.VERSION.SDK_INT>=31&&prefs(c).getBoolean("auto",false);}
+    private static boolean full(Context c,ReleaseFeed r){return r!=null&&file(c).length()==r.size;}
+    private static boolean session(Context c){
+        SharedPreferences p=prefs(c);int id=p.getInt("session",-1);
+        if(id<0)return false;
+        try{
+            if(System.currentTimeMillis()-p.getLong("since",0)<600000&&c.getPackageManager().getPackageInstaller().getSessionInfo(id)!=null)return true;
+        }catch(RuntimeException ignored){}
+        abandon(c,id);return false;
+    }
+    private static void abandon(Context c,int id){
+        try{c.getPackageManager().getPackageInstaller().abandonSession(id);}catch(Exception ignored){}
+        prefs(c).edit().remove("session").putBoolean("defer",true).apply();
+    }
+    private static void update(){
+        main.post(()->{MainActivity a=screen;if(a!=null&&a.visible)render(a);});
+    }
+    static void render(MainActivity a){
+        SharedPreferences p=prefs(a);ReleaseFeed r=cached(a);
+        try{
+            boolean pending=session(a);
+            a.send("updates",new JSONObject().put("current",installed(a)).put("version",r==null?"":r.version)
+                .put("latest",p.getString("latest","")).put("size",r==null?0:r.size)
+                .put("bytes",r==null?0:file(a).length()).put("ready",verified&&full(a,r))
+                .put("busy",pending?"install":busy).put("notice",notice).put("last",p.getLong("last",0))
+                .put("daily",p.getBoolean("daily",true)).put("wifi",p.getBoolean("wifi",true))
+                .put("auto",automatic(a)).put("supported",Build.VERSION.SDK_INT>=31)
+                .put("permission",allowed(a)).put("defer",p.getBoolean("defer",false))
+                .put("hidden",r!=null&&r.version.equals(p.getString("hidden",""))));
+        }catch(Exception ignored){}
+    }
+    static void resume(MainActivity a){
+        screen=a;shown=true;
+        JobScheduler scheduler=a.getSystemService(JobScheduler.class);
+        scheduler.cancel(APPLY);scheduleDaily(a);
+        if(awaitingPermission){
+            awaitingPermission=false;
+            if(allowed(a)){start(a,"install");return;}
+            notice="설치 권한이 필요합니다. 받은 파일은 보관합니다.";
+        }
+        render(a);
+        if(busy.isEmpty()&&!session(a)){
+            ReleaseFeed r=cached(a);
+            if(!verified&&full(a,r))start(a,"verify");
+            else if(r==null&&prefs(a).contains("version"))start(a,"cleanup");
+            else if(due(a))start(a,"daily");
+        }
+    }
+    static void pause(MainActivity a){if(screen==a)screen=null;}
+    static void stop(MainActivity a){
+        if(screen!=null&&screen!=a)return;
+        shown=false;scheduleApply(a);
+    }
+    private static boolean due(Context c){
+        SharedPreferences p=prefs(c);long now=System.currentTimeMillis(),lastTry=p.getLong("attempt",0);
+        return p.getBoolean("daily",true)&&ReleaseFeed.due(p.getLong("last",0),now)
+            &&(now<lastTry||now-lastTry>=900000);
+    }
+    private static void scheduleDaily(Context c){
+        try{
+            JobScheduler s=c.getSystemService(JobScheduler.class);
+            if(!prefs(c).getBoolean("daily",true)){s.cancel(DAILY);return;}
+            if(s.getPendingJob(DAILY)==null)s.schedule(new JobInfo.Builder(DAILY,new ComponentName(c,Updates.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).setPeriodic(ReleaseFeed.DAY).build());
+        }catch(RuntimeException ignored){}
+    }
+    private static boolean eligible(Context c){
+        return automatic(c)&&!shown&&!prefs(c).getBoolean("defer",false)&&full(c,cached(c))&&allowed(c)&&!session(c);
+    }
+    private static void scheduleApply(Context c){
+        try{
+            if(!eligible(c))return;
+            JobScheduler s=c.getSystemService(JobScheduler.class);
+            if(s.getPendingJob(APPLY)==null)s.schedule(new JobInfo.Builder(APPLY,new ComponentName(c,Updates.class))
+                .setMinimumLatency(60000).setBackoffCriteria(120000,JobInfo.BACKOFF_POLICY_EXPONENTIAL).build());
+        }catch(RuntimeException ignored){}
+    }
+    @Override public boolean onStartJob(JobParameters params){
+        boolean apply=params.getJobId()==APPLY;
+        if(apply?!eligible(this):!due(this))return false;
+        if(!busy.isEmpty()||apply&&Playback.active){main.post(()->jobFinished(params,true));return true;}
+        run(this,apply?"apply":"daily",()->jobFinished(params,false));return true;
+    }
+    @Override public boolean onStopJob(JobParameters p){return true;}
+    static void command(MainActivity a,String action,boolean value){
+        SharedPreferences p=prefs(a);
+        if(action.equals("status")){render(a);return;}
+        if(action.equals("cancel")){
+            if(busy.equals("download")){
+                cancel=true;HttpsURLConnection c=downloading;
+                if(c!=null)new Thread(c::disconnect).start();
+            }
+            return;
+        }
+        if(action.equals("hide")){
+            p.edit().putString("hidden",p.getString("version","")).apply();render(a);return;
+        }
+        if(!busy.isEmpty()||session(a)){render(a);return;}
+        switch(action){
+            case "daily":case "wifi":case "auto":
+                if(action.equals("auto")&&value){
+                    if(Build.VERSION.SDK_INT<31)return;
+                    if(!allowed(a)){permission(a,false);return;}
+                    if(!automatic(a)){
+                        new AlertDialog.Builder(a).setTitle("종료 후 자동 설치")
+                            .setMessage("직접 내려받은 업데이트만 앱을 나가고 음악이 멈춘 뒤 설치합니다. 기기에 따라 설치 승인이 필요합니다.")
+                            .setPositiveButton("켜기",(d,k)->{p.edit().putBoolean("auto",true).putBoolean("defer",false).apply();update();})
+                            .setNegativeButton("취소",null).show();return;
+                    }
+                }
+                p.edit().putBoolean(action,value).apply();scheduleDaily(a);render(a);return;
+            case "page":
+                ReleaseFeed r=cached(a);
+                try{a.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(r==null?ReleaseFeed.ROOT:r.page())));}
+                catch(Exception e){a.error("릴리스 페이지를 열 수 없습니다.");}return;
+            case "install":
+                if(!verified||!full(a,cached(a))){verified=false;render(a);return;}
+                if(Playback.active){notice="음악을 일시 정지한 뒤 설치해 주세요.";render(a);return;}
+                if(!allowed(a)){permission(a,true);return;}
+                start(a,"install");return;
+            case "check":case "download":case "clear":start(a,action);return;
+        }
+    }
+    private static void permission(MainActivity a,boolean install){
+        new AlertDialog.Builder(a).setTitle("앱 업데이트 허용")
+            .setMessage(install?"Android 설정에서 이 앱의 설치를 허용한 뒤 돌아오면 설치 확인 화면이 열립니다.":"Android 설정에서 설치를 허용한 뒤 돌아와 자동 설치를 다시 선택하세요.")
+            .setNegativeButton("취소",null).setPositiveButton("설정 열기",(d,k)->{
+                try{
+                    awaitingPermission=install;
+                    a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())));
+                }catch(Exception e){awaitingPermission=false;a.error("기기 설정에서 이 앱의 설치를 허용해 주세요.");}
+            }).show();
+    }
+    private static void start(Context c,String action){run(c,action,null);}
+    private static void run(Context context,String action,Runnable finish){
+        Context c=context.getApplicationContext();
+        busy=action;notice="";cancel=false;update();
+        work.execute(()->{
+            SharedPreferences p=prefs(c);
+            try{
+                ReleaseFeed r=cached(c);
+                if(action.equals("cleanup")){
+                    file(c).delete();verified=false;
+                    p.edit().remove("version").remove("session").remove("last").remove("attempt").apply();
+                }else if(action.equals("check")||action.equals("daily")){
+                    p.edit().putLong("attempt",System.currentTimeMillis()).apply();
+                    ReleaseFeed next=ReleaseFeed.latest();
+                    boolean newer=ReleaseFeed.newer(next.version,installed(c));
+                    if(newer){
+                        if(r==null||!r.digest.equals(next.digest)||!r.version.equals(next.version)||next.size!=r.size){
+                            if(file(c).exists()&&!file(c).delete())throw new IOException();
+                            verified=false;
+                            p.edit().putString("version",next.version).putString("digest",next.digest).putLong("size",next.size)
+                                .remove("hidden").remove("defer").apply();
+                        }
+                    }else if(r!=null){file(c).delete();verified=false;p.edit().remove("version").apply();}
+                    p.edit().putLong("last",System.currentTimeMillis()).putString("latest",next.version).apply();
+                    notice=newer?"새 버전을 사용할 수 있습니다.":"새로 설치할 정식 버전이 없습니다.";
+                }else if(action.equals("clear")){
+                    if(file(c).exists()&&!file(c).delete())throw new IOException();
+                    verified=false;notice="받은 파일을 삭제했습니다.";
+                }else if(r!=null){
+                    if(action.equals("download")){
+                        if(p.getBoolean("wifi",true)&&!wifi(c)){
+                            notice="Wi-Fi 연결 후 다시 시도하거나 Wi-Fi 전용 설정을 꺼 주세요.";return;
+                        }
+                        p.edit().remove("defer").remove("hidden").apply();
+                        download(c,r);
+                    }
+                    if(cancel)throw new InterruptedIOException();
+                    busy="verify";update();
+                    try{verify(c,r);}catch(Exception e){
+                        verified=false;file(c).delete();notice="파일 무결성, 앱 서명 또는 버전이 맞지 않아 설치를 차단했습니다.";return;
+                    }
+                    verified=true;notice="검증이 끝났습니다. 설치할 수 있습니다.";
+                    if(action.equals("install")||action.equals("apply"))install(c,r,action.equals("apply"));
+                }
+            }catch(Exception e){
+                if(cancel)notice="다운로드를 멈췄습니다. 나중에 이어받을 수 있습니다.";
+                else if(action.equals("check")||action.equals("daily"))notice="GitHub에 연결하거나 배포 정보를 확인할 수 없습니다. 잠시 후 다시 확인하세요.";
+                else if(action.equals("download"))notice="다운로드가 중단됐습니다. 연결 상태와 저장 공간을 확인하세요.";
+                else notice="업데이트를 완료하지 못했습니다. 다시 시도해 주세요.";
+            }finally{
+                downloading=null;
+                main.post(()->{
+                    busy="";update();if(finish!=null)finish.run();
+                    if(action.equals("cleanup")||action.equals("verify")){if(due(c)&&shown)start(c,"daily");}
+                    if(!shown&&action.equals("download"))scheduleApply(c);
+                });
+            }
+        });
+    }
+    private static boolean wifi(Context c){
+        ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
+        NetworkCapabilities caps=cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return caps!=null&&caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+    }
+    private static void download(Context c,ReleaseFeed r)throws Exception{
+        File apk=file(c);verified=false;
+        if(apk.length()>r.size&&!apk.delete())throw new IOException();
+        long offset=apk.length();if(offset==r.size)return;
+        boolean onlyWifi=prefs(c).getBoolean("wifi",true);
+        if(apk.getParentFile().getUsableSpace()<r.size-offset+1048576)throw new IOException();
+        HttpsURLConnection conn=ReleaseFeed.open(r.url(),offset);
+        try{
+            downloading=conn;int status=conn.getResponseCode();
+            if(status==416&&offset>0){
+                conn.disconnect();conn=ReleaseFeed.open(r.url(),0);downloading=conn;status=conn.getResponseCode();
+                offset=0;
+            }
+            if(status==200)offset=0;
+            else if(status!=206||!ReleaseFeed.validRange(offset,r.size,conn.getHeaderField("Content-Range")))throw new IOException();
+            if(conn.getContentLengthLong()>=0&&conn.getContentLengthLong()!=r.size-offset)throw new IOException();
+            if(cancel)throw new InterruptedIOException();
+            try(InputStream in=conn.getInputStream();FileOutputStream out=new FileOutputStream(apk,offset>0)){
+                int n;long last=0;
+                byte[] bytes=new byte[65536];
+                while((n=in.read(bytes))!=-1){
+                    if(cancel||offset+n>r.size)throw new IOException();
+                    long now=SystemClock.elapsedRealtime();
+                    if(now-last>260){
+                        if(onlyWifi&&!wifi(c))throw new IOException();
+                        last=now;update();
+                    }
+                    out.write(bytes,0,n);offset+=n;
+                }
+                out.getFD().sync();
+                if(offset!=r.size)throw new EOFException();
+            }
+        }finally{conn.disconnect();downloading=null;}
+    }
+    @SuppressWarnings("deprecation")
+    static void verify(Context c,ReleaseFeed r)throws Exception{
+        File f=file(c);
+        if(!full(c,r)||!r.digest.equals(ReleaseFeed.hash(f)))throw new IOException();
+        PackageManager pm=c.getPackageManager();
+        int flags=Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;
+        PackageInfo here=pm.getPackageInfo(c.getPackageName(),flags),next=pm.getPackageArchiveInfo(f.getAbsolutePath(),flags);
+        if(next==null||!here.packageName.equals(next.packageName)||!r.version.equals(next.versionName)
+            ||!ReleaseFeed.newer(next.versionName,here.versionName)||next.applicationInfo==null
+            ||next.applicationInfo.minSdkVersion>Build.VERSION.SDK_INT||(next.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0)
+            throw new IOException();
+        Signature[] a,b;
+        if(Build.VERSION.SDK_INT>=28){
+            if(next.getLongVersionCode()<=here.getLongVersionCode())throw new IOException();
+            a=here.signingInfo.getApkContentsSigners();b=next.signingInfo.getApkContentsSigners();
+        }else{
+            if(next.versionCode<=here.versionCode)throw new IOException();
+            a=here.signatures;b=next.signatures;
+        }
+        if(a==null||a.length==0||!Arrays.equals(a,b))throw new IOException();
+    }
+    private static void install(Context c,ReleaseFeed r,boolean auto)throws Exception{
+        if(Playback.active||!allowed(c)||(auto?!eligible(c):screen==null)){
+            notice="재생을 멈추고 설치 권한을 확인해 주세요.";return;
+        }
+        PackageInstaller installer=c.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(c.getPackageName());params.setSize(r.size);
+        if(Build.VERSION.SDK_INT>=31)params.setRequireUserAction(auto?PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED:PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+        int id=installer.createSession(params);boolean committed=false;
+        try(PackageInstaller.Session s=installer.openSession(id)){
+            try(InputStream in=new FileInputStream(file(c));OutputStream out=s.openWrite("base.apk",0,r.size)){
+                byte[] bytes=new byte[65536];int n;
+                while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
+                s.fsync(out);
+            }
+            if(Playback.active||(auto?!eligible(c):screen==null))return;
+            Intent result=new Intent(c,Result.class).setAction(c.getPackageName()+".UPDATE_RESULT");
+            int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
+            PendingIntent pending=PendingIntent.getBroadcast(c,id,result,flags);
+            if(!prefs(c).edit().putInt("session",id).putLong("since",System.currentTimeMillis()).putBoolean("scheduled",auto).commit())throw new IOException();
+            notice="Android 설치 확인을 기다리고 있습니다.";
+            s.commit(pending.getIntentSender());committed=true;
+        }finally{if(!committed)abandon(c,id);}
+    }
+    public static final class Result extends BroadcastReceiver{
+        @Override public void onReceive(Context c,Intent i){
+            SharedPreferences p=prefs(c);int id=p.getInt("session",-1);
+            if(id<0||id!=i.getIntExtra(PackageInstaller.EXTRA_SESSION_ID,-2))return;
+            int status=i.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
+            if(status==PackageInstaller.STATUS_PENDING_USER_ACTION){
+                Intent confirm=i.getParcelableExtra(Intent.EXTRA_INTENT);
+                MainActivity a=screen;
+                if(!p.getBoolean("scheduled",false)&&a!=null&&a.visible&&confirm!=null){
+                    try{a.startActivity(confirm);return;}catch(RuntimeException ignored){}
+                }
+                abandon(c,id);notice="기기 승인이 필요합니다. 지금 설치를 선택하세요.";
+            }else{
+                p.edit().remove("session").putBoolean("defer",true).apply();
+                notice=status==PackageInstaller.STATUS_SUCCESS?"설치가 완료되었습니다.":"설치가 취소되었거나 완료되지 않았습니다. 다시 시도할 수 있습니다.";
+            }
+            update();
+        }
+    }
+}

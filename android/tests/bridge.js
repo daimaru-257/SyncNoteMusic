@@ -22,6 +22,7 @@ window.Android={post:raw=>{
  if(v.op==='statistics'){window.receive('statistics',{'count.d0':3,'ms.d0':34000,'last.d0':1200,'count.d1':1,'last.d1':1300});return}
  if(v.op==='ready'){setTimeout(test,80);return}
  if(v.op==='stamp'){window.receive('stamp',{token:v.token,id:v.id,at:data.at});return}
+ if(v.op==='updates'){window.lastUpdate=v;return}
  if(['screen','backup'].includes(v.op))return;
  if(v.op==='read'){window.receive('lyrics',{id:v.id,text:source});return}
  if(v.op==='save'){saved=v.text;return}
@@ -115,25 +116,55 @@ async function test(){
  const fits=()=>['info','translate','seek','play','lyricMode','output','queue'].every(key=>{
   const box=$(key).getBoundingClientRect();return box.width>0&&box.height>0&&box.left>=0&&box.top>=0&&box.right<=innerWidth+1&&box.bottom<=innerHeight+1
  });
- ok(fits()&&$('lines').querySelector('.active').getBoundingClientRect().top<innerHeight*.32,'portrait lyric layout');
+ const anchor=$('lines').querySelector('.active').getBoundingClientRect().top/innerHeight;
+ ok(fits()&&anchor>.31&&anchor<.5,'portrait lyric anchor with controls');
+ const activeWord=$('lines').querySelector('.active>span:nth-child(2)');
+ fillWords(18450);
+ ok(Math.abs(parseFloat(activeWord.style.getPropertyValue('--fill'))-45)<1,'interpolate between word timestamps');
+ ok($('lines').querySelector('.active small span:nth-child(2)').style.getPropertyValue('--fill')==='45.00%','secondary timed line fill');
+ resetControls();await sleep(4900);
+ ok(focusLyrics(),'lyric controls automatically hide while playing');
+ await snap('reading');
+ ok(!$('transport').offsetHeight&&$('info').offsetHeight&&$('lines').querySelector('.active').getBoundingClientRect().top<innerHeight*.32,'hide controls and lift lyrics');
+ $('lines').dispatchEvent(new PointerEvent('pointerup',{bubbles:true}));
+ await sleep(310);ok(fits(),'show transport after input');
+ ok($('transport').getAttribute('aria-hidden')==='false','revealed controls accessible');
+ data.playing=false;window.receive('state',{...data});
+ ok(!canRead(),'no auto hide when paused');
+ data.playing=true;window.receive('state',{...data});
  await snap('shortLyrics');ok(fits(),'compact lyric controls');
  await snap('wideLyrics');ok(fits(),'landscape lyric controls');
  await snap('normal');
  press('translate');$('content').querySelectorAll('.action')[1].click();ok(!$('lines').querySelector('small'),'hide translation');
  press('translate');$('content').querySelector('.action').click();ok($('lines').querySelector('small'),'show translation');
  press('output');ok($('content').querySelectorAll('.action').length===2,'device menu');press('close');
- press('more');ok($('content').querySelectorAll('.group button').length===3,'playback shortcuts');press('close');
+ press('more');ok($('content').querySelectorAll('.group button').length===3,'playback shortcuts');
+ ok($('content').querySelector('.songBadge').textContent.includes(song.artist),'more menu shows metadata');await snap('more');
+ const closeRect=$('close').getBoundingClientRect();ok(document.elementFromPoint(closeRect.x+21,closeRect.y+21).closest('button')===$('close'),'menu close remains tappable');press('close');
+ press('nowInfo');ok(sheetType==='jump','track shortcuts');$('content').querySelectorAll('.jumpRow')[0].click();
+ ok(inside?.detail==='artist'&&$('shelf').querySelector('.albumRail')&&view==='library','artist with albums');
+ await snap('artist');$('shelf').querySelector('.albumRail button').click();
+ ok(inside.detail==='album'&&displayed.length===1&&$('shelf').querySelector('.artistLink'),'album track list');await snap('album');
+ window.goBack();ok(inside.detail==='artist','return from album to artist');goTab(0);press('miniOpen');await sleep(450);
  loadLyrics(source,0);
  press('edit');await snap('studio');ok($('editRows').children.length===20,'lyric timestamps');
  nudge(100);exportFile();ok(saved.includes('[00:17.10]<00:17.10>우리의 <00:18.10>여름이'),'adjust words and lines by +100 ms');
  openEditor();restoreEdit();exportFile();ok(saved.includes('[00:17.00]'),'undo and export');
  press('heart');ok($('heart').classList.contains('on'),'like');
  press('shuffle');ok(data.queue.length===6&&data.queue[0]==='d0','shuffle preserves current');press('repeat');ok(data.repeat===1,'repeat all');
- press('queue');ok($('content').querySelectorAll('.row').length===6,'queue visible');await snap('queue');press('close');
- press('coverMode');await snap('compact');ok($('transport').getBoundingClientRect().bottom<=innerHeight+1,'compact playback controls');
+ const seekTop=$('seek').getBoundingClientRect().top;
+ press('queue');ok(mode==='queue'&&$('stageQueue').offsetHeight&&$('nextTracks').children.length===5,'next tracks in player');
+ ok($('seek').getBoundingClientRect().top===seekTop&&$('backdrop').dataset.scene==='queue','queue preserves transport');
+ await snap('queue');ok(!$('translate').offsetWidth&&$('queueManage').offsetHeight,'lyrics tools hidden in queue');press('queueManage');ok($('content').querySelectorAll('.row').length===6,'queue management');press('close');
+ press('queue');ok(mode==='lyric'&&$('backdrop').dataset.scene==='lyric','return to lyrics');
+ press('coverMode');await sleep(430);
+ ok($('seek').getBoundingClientRect().top===seekTop&&$('backdrop').dataset.scene==='cover','cover preserves transport');
+ press('back');await sleep(410);press('miniOpen');ok(mode==='cover'&&view==='player','return to last cover from mini player');await sleep(420);
+ await snap('compact');ok($('transport').getBoundingClientRect().bottom<=innerHeight+1,'compact playback controls');
  await snap('landscape');ok($('play').getBoundingClientRect().bottom<=innerHeight,'landscape controls');
  await snap('normal');window.receive('lyrics',{id:'d0',text:'1\n00:00:01,000 --> 00:00:02,000\nhello',replace:true});
  ok(doc.rows[0].end===2000,'timed subtitles');
+ ok(!$('lines').querySelector('[data-start]'),'line-only lyrics do not fabricate timing');
  window.receive('lyrics',{id:'d1',text:'[00:01.00]other'});ok(doc.rows[0].text==='hello','stale lyric response ignored');
  loadLyrics(source,0);press('play');
  press('back');press('add');await snap('add');press('close');
@@ -166,7 +197,7 @@ async function test(){
  const set=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw Error('quota exceeded')};
  try{$('content').querySelector('.group .accent').click()}finally{Storage.prototype.setItem=set}
  ok(sheetType==='raw'&&pref('draft.'+id,null)===pending.value&&doc.raw===source,'failed commit retains source, draft and editor');
- closeSheet();press('queue');data.id='d1';window.receive('state',{...data});
+ closeSheet();openQueue();data.id='d1';window.receive('state',{...data});
  ok($('content').querySelector('.current').textContent.includes('잔향')&&!$('content').querySelector('.current [aria-label="대기열에서 빼기"]'),'queue follows track change');
  closeSheet();chooseView('library');
  goTab(4);ok($('shelf').textContent.includes('4회'),'explore play count');
@@ -244,7 +275,7 @@ async function test(){
  $('query').value='music 9968';$('query').oninput();await sleep(170);
  ok(displayed.length===1&&displayed[0].id===many[9968].id,'10000 tracks indexed search');press('clear');
  ok(shuffled&&linear[0]===many[9999].id,'shuffle order restored');
- press('queue');ok($('content').querySelectorAll('.row').length<120,'10000 item virtual queue');closeSheet();
+ openQueue();ok($('content').querySelectorAll('.row').length<120,'10000 item virtual queue');closeSheet();
  press('shuffle');ok(!shuffled&&queue[0]===many[9999].id,'restored shuffle switches back to original order');
  goTab(1);ok(shelf.querySelectorAll('button').length<100,'bounded 10000 album grid');goTab(0);
  const key='a'.repeat(32);
@@ -423,6 +454,25 @@ async function test(){
   ok(parseLyrics('[00:02:15]a\n[00:03.005]b\n[00:04,1]c').rows.map(r=>r.start).join()==='2150,3005,4100','timestamp variants');
   const record={id:'b'.repeat(32),title:'local test',lyrics:false,duration:8000};
   lyricAudit([record]);await sleep(100);ok($('content').textContent.includes('가사 없음 1'),'library audit missing file');closeSheet();
+ }
+ {
+  const fixture={current:'1.9.0',latest:'1.9.1',version:'1.9.1',bytes:500000,size:1000000,daily:true,wifi:true,supported:true,busy:'',last:Date.now()};
+  chooseView('library');window.receive('updates',fixture);
+  ok(!$('updateBanner').hidden&&$('updateDetail').textContent.includes('50%'),'library update banner');
+  press('showUpdate');ok($('content').textContent.includes('이어받기')&&lastUpdate.action==='status','resume button for partial download');
+  await snap('updates');
+  $('content').querySelector('[data-update=download]').click();ok(lastUpdate.action==='download','download requires explicit click');
+  window.receive('updates',{...fixture,busy:'download'});
+  const pauseUpdate=$('content').querySelector('[data-update=cancel]');
+  window.receive('updates',{...fixture,busy:'download',bytes:fixture.size*0.75});
+  ok(pauseUpdate.isConnected&&$('content').textContent.includes('75%'),'preserve pause button during progress');
+  pauseUpdate.click();
+  ok(lastUpdate.action==='cancel'&&$('content').querySelector('[data-update=check]').disabled,'pause download and block conflicting actions');
+  window.receive('updates',{...fixture,ready:true,bytes:fixture.size});
+  ok(!!$('content').querySelector('[data-update=install]'),'verified update installation control');
+  window.receive('updates',{...fixture,version:'',latest:'1.7.3',bytes:0,last:Date.now()});
+  ok($('content').textContent.includes('공개 버전 1.7.3')&&!$('content').querySelector('[data-update=install]'),'newer installed build cannot be downgraded');
+  closeSheet();window.receive('updates',{...fixture,hidden:true});ok($('updateBanner').hidden,'dismiss this version');
  }
  ok(!document.querySelector('script:not([src])'),'no inline scripts');log('done');
  }catch(e){log('FAIL '+e.stack)}

@@ -1,9 +1,14 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.syncnote.music" android:versionCode="13" android:versionName="1.7.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.syncnote.music" android:versionCode="15" android:versionName="1.9.0">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+ <uses-permission android:name="android.permission.INTERNET"/>
+ <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+ <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+ <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+ <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
  <application android:theme="@style/AppTheme" android:label="SyncNote Music" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
   <activity android:name=".MainActivity" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|uiMode" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
@@ -13,6 +18,8 @@
    <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
    <meta-data android:name="android.appwidget.provider" android:resource="@xml/player_widget"/>
   </receiver>
+  <service android:name=".Updates" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+  <receiver android:name=".Updates$Result" android:exported="false"/>
   <service android:name=".Playback" android:exported="false" android:foregroundServiceType="mediaPlayback" android:stopWithTask="false"/>
  </application>
 </manifest>

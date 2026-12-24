@@ -8,6 +8,7 @@ function albumBackdrop(canvas){
  let sprite=null;
  let texture=null,key='',generation=0,from=null,fadeStart=0,phase=0;
  let visible=false,foreground=true,battery=false,mode='auto',playing=false;
+ let scene='cover';
  let timer=0,raf=0,previous=0;
  const clip=(v,max)=>Math.min(max,Math.max(0,v));
  function fallback(hue){
@@ -59,6 +60,7 @@ function albumBackdrop(canvas){
   if(!texture)return;
   const f=from?clip((now-fadeStart)/850,1):1,blend=f*f*(3-2*f);
   const dst=out.data,t=phase;
+  const vivid=scene==='lyric',sat=vivid?1.57:scene==='queue' ? .86 : .97;
   const s=Math.sin(t),c=Math.cos(t),s2=Math.sin(-1.43*t+.9),c2=Math.cos(-1.43*t+.9);
   for(let y=0;y<h;y++){
    const v=y/(h-1)-.5,drift=.095*Math.sin(6*v+t*1.6);
@@ -77,7 +79,7 @@ function albumBackdrop(canvas){
     const shade=7+6*light;
     const p=(y*w+x)*4;
     for(let k=0;k<3;k++){
-     const color=clip(shade+1.5*k+gain*(l+1.35*(rgb[k]-l)),204);
+     const color=clip(shade+1.5*k+gain*(l+sat*(rgb[k]-l))*(vivid?1.06:scene==='queue' ? .74 : .91),204);
      dst[p+k]=from?from[p+k]*(1-blend)+color*blend:color
     }
     dst[p+3]=255;
@@ -140,6 +142,12 @@ function albumBackdrop(canvas){
  if(reduced.addEventListener)reduced.addEventListener('change',refresh);else reduced.addListener(refresh);
  return {
   artwork,
+  scene(value){
+   if(value===scene)return;
+   scene=value;canvas.dataset.scene=value;
+   from=texture&&enabled()&&onScreen()?out.data.slice():null;
+   fadeStart=performance.now();refresh();
+  },
   display(show,preference){
    const next=preference||'auto';canvas.hidden=!show;
    if(visible===show&&mode===next)return;

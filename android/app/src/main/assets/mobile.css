@@ -86,7 +86,7 @@ body.split #backdrop{left:max(400px,40%);width:calc(100% - max(400px,40%))}
 #busy,#toast{position:fixed;z-index:50;left:50%;transform:translateX(-50%);padding:11px 18px;border-radius:24px;color:white;background:#23232df2;font-size:13px;top:calc(74px + var(--safe-top));height:fit-content;width:max-content;max-width:92vw;text-align:center;pointer-events:none;box-shadow:0 8px 28px #0002}
 #busy{top:calc(12px + var(--safe-top));bottom:auto}
 @media(max-height:690px){#player header{height:51px}#controls{padding:5px 0}#controls #play{width:55px;height:55px}#caption{margin:2px 0;font-size:14px}#visual{padding:6px 0 15px}#info b{font-size:20px}#transport{padding-bottom:4px}}
-@media(orientation:landscape) and (max-height:620px){#player header{height:47px}#player:not(.lyric) #visual{position:absolute;top:0;margin:0;left:4%;width:37%;height:calc(100vh - var(--safe-top) - var(--safe-bottom) - 60px);padding:10px 0 20px}#player:not(.lyric) #cover{width:100%;height:auto;max-width:calc(100vh - var(--safe-top) - var(--safe-bottom) - 94px)}#player:not(.lyric) #scene,#player:not(.lyric) #transport{padding:0 6% 0 46%}#player:not(.lyric) #scene{justify-content:center}#player.lyric #transport{position:absolute;bottom:8%;right:0;width:42%;padding:0 4%}#player.lyric #scene{width:57%}#controls #play{width:48px;height:48px}}
+@media(orientation:landscape) and (max-height:620px){#player header{height:47px}#player:not(.lyric) #visual{position:absolute;top:0;margin:0;left:4%;width:37%;height:calc(100vh - var(--safe-top) - var(--safe-bottom) - 60px);padding:10px 0 20px}#player:not(.lyric) #cover{width:100%;height:auto;max-width:calc(100vh - var(--safe-top) - var(--safe-bottom) - 94px)}#player:not(.lyric) #scene,#player:not(.lyric) #transport{padding:0 6% 0 46%}#player:not(.lyric) #scene{justify-content:center}#player:is(.lyric,.sleeve) #transport{position:absolute;bottom:8%;right:0;width:42%;padding:0 4%}#player.lyric #scene{width:57%}#controls #play{width:48px;height:48px}}
 @media(min-width:720px) and (min-height:630px){#tabs{gap:20px}#shelf:not(.grid){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;column-gap:24px}.promo,.empty{grid-column:1/-1}#transport,#scene{padding-inline:14%}#lines{padding-inline:14%}#player header{padding-inline:5%}}
 /* Keep the artwork behind the whole player on wide windows. */
 #player{max-width:none}
@@ -105,7 +105,7 @@ body.split #backdrop{left:max(400px,40%);width:calc(100% - max(400px,40%))}
  #player.lyric #info{margin:14px 5% 4px}
  #player.lyric #info b{font-size:22px}
  #player.lyric #lines{padding:10vh 5% 35vh}
- #player.lyric #transport{position:absolute;left:6%;bottom:4vh;width:41%;padding:0 2%;margin:0}
+ #player:is(.lyric,.sleeve) #transport{position:absolute;left:6%;bottom:4vh;width:41%;padding:0 2%;margin:0}
 }
 @media(max-height:490px){
  #sheet{max-height:97%;width:min(100%,780px)}
@@ -273,7 +273,7 @@ body.immersive .stageBar{display:flex;gap:16px;align-items:center;justify-conten
 #player #heart.on svg{color:#3e374e;fill:currentColor}
 #player #heart svg{width:17px;height:17px;stroke-width:2.5}
 #player #more svg{width:17px;height:17px;stroke-width:4}
-#player #coverMode,#player #translate,#player.lyric header,#player.lyric .extras,#player.lyric #repeat,#player.lyric #shuffle,body.immersive #player #more,body.immersive #player #heart{display:none}
+#player #coverMode,#player #translate,#player.lyric header,#player.lyric .extras,#player:is(.lyric,.sleeve) #repeat,#player:is(.lyric,.sleeve) #shuffle,body.immersive #player #more,body.immersive #player #heart{display:none}
 #player .extras{position:absolute;top:9px;right:6%;display:flex;align-items:center;gap:8px}
 #player .extras button{background:#ffffff15;font-size:13px;padding:0 14px;border-radius:24px}
 #player .extras svg{width:16px}
@@ -295,7 +295,7 @@ body.immersive .stageBar{display:flex;gap:16px;align-items:center;justify-conten
 #player #lines button.active .sung{color:#fff}
 #player #lines button.active .timed span:not(.sung),#player #lines button.active.timed>span:not(.sung){color:#ffffff50}
 #player #lines [data-start]{transition:color .19s ease-out}
-#player.lyric .times #loopText{color:#fffe}
+#player:is(.lyric,.sleeve) .times #loopText{color:#fffe}
 
 @media(prefers-reduced-motion:reduce){#player #lines [data-start]{transition:none}}
 body:not(.immersive) #player.lyric #scene{width:100%;padding:0;justify-content:flex-start}
@@ -319,33 +319,48 @@ body:not(.immersive) #player.lyric #translate[aria-pressed=true]{color:#37304d}
 #player.lyric #translate:before{width:36px;height:36px;border-radius:9px;background:#ffffff24}
 #player.lyric #translate[aria-pressed=true]:before{background:#e6dfffc7}
 #player #translate svg{width:26px;height:26px;stroke-width:1.6}
-body:not(.immersive) #player.lyric #transport{position:relative;inset:auto;width:100%;height:33vh;height:33cqh;margin:0;padding:0 7.8%;display:flex;flex-direction:column}
-#player.lyric #seek{height:36px;flex:none;touch-action:none}
-#player.lyric #seek::-webkit-slider-runnable-track{height:7px;border-radius:20px;background:linear-gradient(#ffffff80,#ffffff80) left center/var(--pct,0%) 100% no-repeat,#ffffff47;background-clip:padding-box}
-#player.lyric #seek::-webkit-slider-thumb{width:0;height:0}
-#player.lyric #seek:active::-webkit-slider-thumb,#player.lyric #seek:focus-visible::-webkit-slider-thumb{width:15px;height:15px;margin-top:-4px;background:white}
-#player.lyric .times{margin-top:-7px;font-size:11px;font-weight:550;color:#ffffff94}
-body:not(.immersive) #player.lyric #controls,body:not(.immersive) #player.lyric .tools{margin:0;position:absolute;left:11%;right:11%;padding:0;justify-content:space-between;transform:translateY(-50%);top:49%}
-body:not(.immersive) #player.lyric .tools{top:87%;left:17.5%;right:17.5%;color:#ffffffbd}
-#player.lyric #controls :is(#play,#prev,#next){padding:0;background:none;color:white;width:64px;height:64px;width:clamp(48px,18cqw,90px);height:clamp(48px,8cqh,84px)}
-#player.lyric #controls svg{width:48px;height:48px;width:clamp(38px,min(12cqw,5.8cqh),62px);height:clamp(38px,min(12cqw,5.8cqh),62px)}
-#player.lyric .tools button{width:15cqw;height:48px}
-#player.lyric .tools svg{width:clamp(22px,5.8cqw,31px);height:clamp(22px,5.8cqw,31px)}
-#player.lyric .tools .on svg{width:20px;height:20px}
+body:not(.immersive) #player:is(.lyric,.sleeve) #transport{position:relative;inset:auto;width:100%;height:33vh;height:33cqh;margin:0;padding:0 7.8%;display:flex;flex-direction:column}
+#player:is(.lyric,.sleeve) #seek{height:36px;flex:none;touch-action:none}
+#player:is(.lyric,.sleeve) #seek::-webkit-slider-runnable-track{height:7px;border-radius:20px;background:linear-gradient(#ffffff80,#ffffff80) left center/var(--pct,0%) 100% no-repeat,#ffffff47;background-clip:padding-box}
+#player:is(.lyric,.sleeve) #seek::-webkit-slider-thumb{width:0;height:0}
+#player:is(.lyric,.sleeve) #seek:active::-webkit-slider-thumb,#player:is(.lyric,.sleeve) #seek:focus-visible::-webkit-slider-thumb{width:15px;height:15px;margin-top:-4px;background:white}
+#player:is(.lyric,.sleeve) .times{margin-top:-7px;font-size:11px;font-weight:550;color:#ffffff94}
+body:not(.immersive) #player:is(.lyric,.sleeve) #controls,body:not(.immersive) #player:is(.lyric,.sleeve) .tools{margin:0;position:absolute;left:11%;right:11%;padding:0;justify-content:space-between;transform:translateY(-50%);top:49%}
+body:not(.immersive) #player:is(.lyric,.sleeve) .tools{top:87%;left:17.5%;right:17.5%;color:#ffffffbd}
+#player:is(.lyric,.sleeve) #controls :is(#play,#prev,#next){padding:0;background:none;color:white;width:64px;height:64px;width:clamp(48px,18cqw,90px);height:clamp(48px,8cqh,84px)}
+#player:is(.lyric,.sleeve) #controls svg{width:48px;height:48px;width:clamp(38px,min(12cqw,5.8cqh),62px);height:clamp(38px,min(12cqw,5.8cqh),62px)}
+#player:is(.lyric,.sleeve) .tools button{width:15cqw;height:48px}
+#player:is(.lyric,.sleeve) .tools svg{width:clamp(22px,5.8cqw,31px);height:clamp(22px,5.8cqw,31px)}
+#player:is(.lyric,.sleeve) .tools .on svg{width:20px;height:20px}
 @media(max-height:620px) and (orientation:landscape){
  body:not(.immersive) #player.lyric #scene{width:56%}
- body:not(.immersive) #player.lyric #transport{position:absolute;left:56%;top:22%;width:44%;height:66%;padding-inline:4%}
+ body:not(.immersive) #player:is(.lyric,.sleeve) #transport{position:absolute;left:56%;top:22%;width:44%;height:66%;padding-inline:4%}
  body:not(.immersive) #player.lyric #info{gap:6px;margin-top:12px}
  body:not(.immersive) #player.lyric #info b{font-size:15px}
  body:not(.immersive) #player.lyric #info small{font-size:13px}
  body:not(.immersive) #player.lyric #lines{padding-bottom:54vh}
- #player.lyric .tools button{width:48px}
- #player.lyric #controls :is(#play,#prev,#next){width:48px}
+ #player:is(.lyric,.sleeve) .tools button{width:48px}
+ #player:is(.lyric,.sleeve) #controls :is(#play,#prev,#next){width:48px}
  #player .extras{top:2px}
 }
 @media(max-height:620px){
  #player .extras button{min-height:36px}
- #player.lyric #seek{height:28px}
- body:not(.immersive) #player.lyric #controls{top:51%}
- body:not(.immersive) #player.lyric .tools{top:85%}
+ #player:is(.lyric,.sleeve) #seek{height:28px}
+ body:not(.immersive) #player:is(.lyric,.sleeve) #controls{top:51%}
+ body:not(.immersive) #player:is(.lyric,.sleeve) .tools{top:85%}
 }
+
+#updateBanner{margin:0 16px 8px;padding:4px 3px;display:flex;align-items:center;background:var(--tint);border-radius:16px;flex:none}
+#showUpdate{flex:1;min-width:0;gap:12px}
+#showUpdate i{display:flex;border-radius:10px;padding:6px;background:var(--coral);color:var(--bg)}
+#showUpdate small{color:var(--ink);opacity:.76;font-size:12px}
+#hideUpdate{color:var(--muted)}
+.releaseCard{padding:18px;background:var(--soft);border-radius:18px}
+.releaseCard strong{font-size:19px;letter-spacing:-.6px}
+.releaseCard small{display:block;line-height:1.5;margin:5px 0}
+.releaseCard progress{display:block;margin-top:17px;width:100%;height:7px;border:none;border-radius:9px;overflow:hidden;accent-color:var(--coral)}
+.releaseCard progress::-webkit-progress-bar{background:var(--line)}
+.releaseCard progress::-webkit-progress-value{background:var(--coral)}
+.releaseCard .group{margin:16px 0 0}.releaseCard .group button{background:var(--card)}
+.releaseCard .group .primary{background:var(--coral);color:var(--bg)}
+#content .releaseCard p{color:var(--ink);margin:9px 0;font-weight:500}

@@ -47,6 +47,16 @@ public final class CatalogTest {
         out.writeBytes("fLaC");out.writeInt(0x84000000+12+comment.length);
         out.writeInt(0);out.writeInt(Integer.reverseBytes(1));out.writeInt(Integer.reverseBytes(comment.length));out.write(comment);
         check(LyricInput.read(new java.io.ByteArrayInputStream(tag.toByteArray())).equals(timed),"FLAC LYRICS field");
+        check(ReleaseFeed.newer("1.10.0","1.9.9")&&ReleaseFeed.newer("2.0.0","1.99.99"),"numeric release ordering");
+        check(!ReleaseFeed.newer("1.8.0","1.8.0")&&!ReleaseFeed.newer("1.7.3","1.8.0"),"equal and older versions skipped");
+        check(!ReleaseFeed.TAG.matcher("v4.0.0").matches()&&!ReleaseFeed.TAG.matcher("android-v1.9.0-beta.1").matches(),"ignore Windows and beta tags");
+        check(ReleaseFeed.due(1,86400001L)&&!ReleaseFeed.due(1,86400000L)&&ReleaseFeed.due(100,20),"daily interval and time rollback");
+        check(ReleaseFeed.permitted(new java.net.URL(ReleaseFeed.API))&&ReleaseFeed.permitted(new java.net.URL("https://release-assets.githubusercontent.com/test")),"public GitHub host allowlist");
+        check(!ReleaseFeed.permitted(new java.net.URL("http://github.com/"))&&!ReleaseFeed.permitted(new java.net.URL("https://github.com.example.org/"))&&!ReleaseFeed.permitted(new java.net.URL("https://a@github.com/")),"reject insecure and unrelated redirects");
+        check(ReleaseFeed.validRange(100,200,"bytes 100-199/200")&&!ReleaseFeed.validRange(100,200,"bytes 0-199/200"),"resume requires exact byte range");
+        boolean invalid=false;
+        try{new ReleaseFeed("1.8.1","sha256:bad",3000);}catch(IllegalArgumentException ex){invalid=true;}
+        check(invalid,"missing digest rejected");
         check(Catalog.stamp(65).equals("01:05.00"),"minute rollover");
         check(Catalog.TITLES.length==6&&Catalog.ARTISTS.length==6&&Catalog.VERSES.length==6,"demo data complete");
     }

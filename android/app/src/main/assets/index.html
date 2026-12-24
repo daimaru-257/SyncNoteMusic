@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>SyncNote Music</title>
 <link rel="stylesheet" href="mobile.css">
+<link rel="stylesheet" href="stage.css">
 </head>
 <body>
 <canvas id="backdrop" width="52" height="82" aria-hidden="true" hidden></canvas>
@@ -14,6 +15,7 @@
 <div id="searchbox" hidden><input type="search" autocomplete="off" id="query" placeholder="곡, 아티스트, 앨범 검색" aria-label="음악 검색"><button id="clear">취소</button></div>
 <nav id="tabs"><button>전체 곡</button><button>앨범</button><button>좋아요</button><button>목록</button><button>탐색</button></nav>
 <div id="bar"><button id="up" aria-label="목록으로" data-i="left" hidden></button><strong id="heading">보관함</strong><button id="sort" data-i="sort" aria-label="정렬"></button><button id="mix" data-i="shuffle">셔플</button><button id="all" data-i="play">재생</button></div>
+<div id="updateBanner" hidden><button id="showUpdate"><i data-i="down"></i><span class="desc"><b id="updateName"></b><small id="updateDetail"></small></span></button><button id="hideUpdate" data-i="close" aria-label="이번 버전 알림 숨기기"></button></div>
 <section id="shelf"></section>
 <footer id="mini" hidden>
  <button id="miniOpen"><i id="miniArt" class="art"></i><span class="desc"><b id="miniName"></b><small id="miniLine"></small></span></button>
@@ -25,9 +27,15 @@
 <header><button data-i="down" id="back" aria-label="보관함으로"></button></header>
 <div id="scene">
  <div id="visual"><button id="cover" class="art" aria-label="가사 크게 보기"></button></div>
- <div id="info"><button id="coverMode" aria-label="앨범 표지 보기"><i id="thumb" class="art"></i></button><div class="desc"><b id="title"></b><small id="artist"></small></div><button data-i="star" id="heart" aria-label="좋아요"></button><button id="more" data-i="dots" aria-label="더 보기"></button></div>
+ <div id="info"><button id="coverMode" aria-label="앨범 표지 보기"><i id="thumb" class="art"></i></button><button id="nowInfo" class="desc" aria-label="아티스트 또는 앨범으로 이동"><b id="title"></b><small id="artist"></small></button><button data-i="star" id="heart" aria-label="좋아요"></button><button id="more" data-i="dots" aria-label="더 보기"></button></div>
  <button id="caption" aria-label="가사 전체 보기"></button>
  <section id="lines" hidden></section>
+ <section id="stageQueue" hidden>
+  <div class="queueActions"><button id="queueMix" data-i="shuffle" aria-label="셔플"></button><button id="queueRepeat" data-i="repeat" aria-label="반복"></button><button id="queueManage" data-i="search">관리</button></div>
+  <div id="upScroll"><div class="historyLabel">재생 기록<button id="queueClear">지우기</button></div><div id="pastTracks"></div>
+   <h3 id="nextTitle">다음 곡</h3><div id="nextTracks"></div>
+  </div>
+ </section>
  <button id="translate" aria-label="번역과 발음 표시" data-i="translate"></button>
  <button id="follow" hidden data-i="locate">현재 가사</button>
 </div>
@@ -41,5 +49,5 @@
 </main>
 <div id="shade" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><strong id="sheetTitle"></strong><button id="close" data-i="close" aria-label="닫기"></button></header><div id="content"></div></section></div>
 <div id="busy" role="status" hidden></div><div id="toast" role="status" hidden></div>
-<script src="lyrics.js"></script><script src="icons.js"></script><script src="tools.js"></script><script src="backdrop.js"></script><script src="mobile.js"></script>
+<script src="lyrics.js"></script><script src="icons.js"></script><script src="tools.js"></script><script src="backdrop.js"></script><script src="stage.js"></script><script src="mobile.js"></script>
 </body></html>
