@@ -12,6 +12,19 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public final class MainActivity extends Activity implements Playback.Listener {
+    private int topInset,bottomInset;
+    private void publishInsets(){
+        send("insets",new JSONArray().put(topInset).put(bottomInset));
+    }
+    private void publishEnvironment(){
+        PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
+        boolean saver=pm.isPowerSaveMode()||!android.animation.ValueAnimator.areAnimatorsEnabled();
+        try{send("environment",new JSONObject().put("visible",visible).put("saver",saver));}
+        catch(JSONException ignored){}
+    }
+    private final BroadcastReceiver powerChanges=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){publishEnvironment();}
+    };
     static final String ORIGIN="https://syncnote.invalid/";
     static final int AUDIO=20,FOLDER=21,SUB=22,SAVE=23;
     static final int READ_LIST=28,WRITE_LIST=29;
@@ -171,12 +184,22 @@ public final class MainActivity extends Activity implements Playback.Listener {
         for(String a:new String[]{Intent.ACTION_MEDIA_MOUNTED,Intent.ACTION_MEDIA_UNMOUNTED,Intent.ACTION_MEDIA_EJECT,Intent.ACTION_MEDIA_REMOVED,Intent.ACTION_MEDIA_BAD_REMOVAL})filter.addAction(a);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(storage,filter,RECEIVER_NOT_EXPORTED);else registerReceiver(storage,filter);
         web=new WebView(this);web.setBackgroundColor(0xff11121a);
+        IntentFilter power=new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        if(Build.VERSION.SDK_INT>=33)registerReceiver(powerChanges,power,RECEIVER_NOT_EXPORTED);
+        else registerReceiver(powerChanges,power);
         FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(0xff11121a);frame.addView(web);
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(0);
+            getWindow().setNavigationBarColor(0);
             frame.setOnApplyWindowInsetsListener((v,insets)->{
                 android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-                v.setPadding(i.left,i.top,i.right,i.bottom);return WindowInsets.CONSUMED;
+                // The WebView draws artwork under the status/navigation bars. Keep the keyboard
+                // outside the viewport so that text editors still resize when it appears.
+                boolean keyboard=insets.isVisible(WindowInsets.Type.ime());
+                v.setPadding(i.left,0,i.right,keyboard?i.bottom:0);
+                topInset=i.top;bottomInset=keyboard?0:i.bottom;
+                publishInsets();return WindowInsets.CONSUMED;
             });
         }
         setContentView(frame);
@@ -190,7 +213,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 Uri u=r.getUrl();String p=u.getPath();
                 if("https".equals(u.getScheme())&&"syncnote.invalid".equals(u.getHost())&&p!=null)try{
                     if(p.matches("/(art|small)/([a-f0-9]{32}|d[0-5])"))return response("image/jpeg",library.image(u.getLastPathSegment(),p.startsWith("/small/")));
-                    if(p.matches("/(index\\.html|mobile\\.css|mobile\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
+                    if(p.matches("/(index\\.html|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
                         String type=p.endsWith(".css")?"text/css":p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";
                         return response(type,getAssets().open(p.substring(1)));
                     }
@@ -217,15 +240,15 @@ public final class MainActivity extends Activity implements Playback.Listener {
         if(incoming==null)return;
         Uri uri=incoming;incoming=null;persist(uri);importTracks(Collections.singletonList(uri),null,true);
     }
-    @Override public void onResume(){super.onResume();visible=true;web.onResume();
+    @Override public void onResume(){super.onResume();visible=true;web.onResume();publishEnvironment();
         try{getContentResolver().registerContentObserver(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,true,observer);}catch(Exception ignored){}
         schedule(800);
         if(service!=null){service.listener=this;service.wake();changed(true);}}
-    @Override public void onPause(){visible=false;main.removeCallbacks(rescan);getContentResolver().unregisterContentObserver(observer);
+    @Override public void onPause(){visible=false;publishEnvironment();main.removeCallbacks(rescan);getContentResolver().unregisterContentObserver(observer);
         if(service!=null){service.listener=null;service.persist();service.wake();}web.onPause();super.onPause();}
     @Override public void onDestroy(){
         waveToken++;
-        unregisterReceiver(storage);main.removeCallbacksAndMessages(null);
+        unregisterReceiver(powerChanges);unregisterReceiver(storage);main.removeCallbacksAndMessages(null);
         loaded=false;if(service!=null&&service.listener==this)service.listener=null;
         if(bound)unbindService(connection);
         web.removeJavascriptInterface("Android");((ViewGroup)web.getParent()).removeView(web);web.destroy();super.onDestroy();
@@ -281,7 +304,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
     }
     void dispatch(JSONObject j)throws Exception{
         String op=j.optString("op"),id=j.optString("id");
-        if("ready".equals(op)){loaded=true;initialized=false;initialize();return;}
+        if("ready".equals(op)){loaded=true;initialized=false;publishEnvironment();publishInsets();initialize();return;}
         if("stamp".equals(op)){
             send("stamp",new JSONObject().put("id",service==null?"":service.id)
                 .put("at",service==null?0:service.position()).put("token",j.optInt("token")));
@@ -320,6 +343,14 @@ public final class MainActivity extends Activity implements Playback.Listener {
             }
             case "wave":wave(id,j);return;
             case "cancelWave":waveToken++;return;
+            case "output":
+                if(Build.VERSION.SDK_INT>=34){
+                    try{if(android.media.MediaRouter2.getInstance(this).showSystemOutputSwitcher())return;}
+                    catch(RuntimeException ignored){}
+                }
+                try{startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS));}
+                catch(RuntimeException e){error("기기 설정에서 오디오 출력을 선택하세요.");}
+                return;
             case "immersive":immersive(j.optBoolean("value"));return;
             case "history":case "recall":case "remember":history(id,op,j);return;
             case "trackInfo":editDisplay(id,j,null);return;
@@ -405,6 +436,30 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     }catch(Exception e){Journal.record(this,"restore_error");post("restoreFailed",true);}
                 });return;
             case "read":read(id,false);return;
+            case "lyricAudit":{
+                int token=j.optInt("token");
+                Catalog.WORK.execute(()->{
+                    try{
+                        JSONObject reply=new JSONObject().put("id",id).put("token",token);
+                        try{reply.put("text",library.lyrics(id));}catch(Exception ex){reply.put("failed",true);}
+                        post("lyricAudit",reply);
+                    }catch(Exception e){error("가사 검사 실패");}
+                });return;
+            }
+            case "lyricCandidate":case "acceptCandidate":{
+                Catalog.WORK.execute(()->{
+                    try{
+                        Uri u=library.lyricCandidates.get(id);
+                        if(u==null||!library.songs.containsKey(id)){post("message","비슷한 이름의 가사 후보가 없습니다. 폴더를 갱신해 보세요.");return;}
+                        if("lyricCandidate".equals(op)){
+                            post("lyricCandidate",new JSONObject().put("id",id).put("name",library.display(u)).put("key",u.toString()));
+                        }else{
+                            if(!u.toString().equals(j.optString("key"))){error("후보가 바뀌었습니다. 다시 확인하세요.");return;}
+                            library.importLyrics(id,u);library.lyricCandidates.remove(id);read(id,true);
+                        }
+                    }catch(Exception e){error("가사 후보를 읽지 못했습니다.");}
+                });return;
+            }
             case "save":{
                 if(!library.songs.containsKey(id)||!saving.isEmpty())return;
                 String text=j.getString("text");

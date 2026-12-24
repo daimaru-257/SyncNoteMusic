@@ -1,0 +1,69 @@
+name: Publish SyncNote Music Android 1.7.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-1.7.3.yml']
+permissions:
+  contents: write
+concurrency:
+  group: syncnote-android-1-7-3-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v1.7.3' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v1.7.3
+    steps:
+      - name: Retrieve the signed APK and matching source archive without rebuilding
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=SyncNoteMusic-Android-1.7.3
+          mkdir assets
+          for blob in 2379a4d55bd576ee4323b62f551ea70fab8ce2ba 1ee9304a01fcfd6caa3cd0f4f8fae6ccd5da1e26 55b5bc9207427a4602fcc6697bb726d8a5f9f479 bc45eae8dfd1946b47ed862411b69e12fdab74ed 15b13a782febcb9f0b02244b6d741ad6de02d95b 6f52a1ae60cde8eff411deb80a8c7f75f3befbd7 9db0a1f6c2ae9f0f1e9e626146bc8988cda637e5; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H "Accept: application/vnd.github.raw+json" > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/$base.apk"
+          done
+          gh api "repos/$GH_REPO/git/blobs/e213a3c3fbc0b96c835b8f40d4dbf42a8900e8d3" -H "Accept: application/vnd.github.raw+json" > "assets/$base-source.zip"
+          cd assets
+          unzip -p "$base-source.zip" README.md > "$base-guide.md"
+          cat > SHA256SUMS.txt <<'HASHES'
+          9972d293bb2293eb219f2941427251ce4ca53e5351437a632c93ac115fcd8ae9  SyncNoteMusic-Android-1.7.3-guide.md
+          e5e8d111dc57765e4f692e26c34b27083819b7fbb6048c4539d252074a4f950d  SyncNoteMusic-Android-1.7.3-source.zip
+          16ce0be9d0c62448882cbf86776bc8655ccd156c765efe8a5f57fdb958d8b552  SyncNoteMusic-Android-1.7.3.apk
+          HASHES
+          sha256sum --check SHA256SUMS.txt
+      - name: Verify release assets before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          **Android 8.0 이상용 로컬 음악 플레이어와 싱크 가사 편집기입니다.**
+
+          [서명된 APK 다운로드](https://github.com/daimaru-257/SyncNoteMusic/releases/download/android-v1.7.3/SyncNoteMusic-Android-1.7.3.apk) · [사용 설명서와 소스](https://github.com/daimaru-257/SyncNoteMusic/tree/android-v1.7.3/android)
+
+          기존 Android 버전은 삭제하지 않고 APK를 열어 업데이트하세요. 음악 폴더를 열면 같은 이름의 LRC, SRT, VTT를 찾습니다.
+
+          ### Android 1.6.0 이후 변경 사항
+
+          - 같은 시각의 원문과 번역을 함께 보여 줍니다. 여러 곡의 가사 누락과 시간 오류를 한 번에 검사할 수 있습니다.
+          - FLAC·MP3의 지원되는 내장 가사와 Shift_JIS·GB18030 등 일부 기존 문자 인코딩을 읽습니다.
+          - 앨범 표지에 맞춰 재생 배경이 바뀝니다. 화면과 가사 설정에서 움직임을 줄이거나 끌 수 있습니다.
+          - 태그·별점 일괄 관리, 목록과 대기열 검색, 곡별 음량 보정, 재생 속도 미세 조절, 가사 찾기·바꾸기와 전후 비교를 추가했습니다.
+
+          Android 15 휴대폰과 태블릿 에뮬레이터에서 설치 및 실행을 확인했습니다. Android 전용 소스와 사용 설명서를 첨부했습니다. SHA256SUMS.txt에는 첨부 파일 3개의 SHA-256 값이 들어 있습니다.
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android 1.7.3" --notes-file notes.md --draft
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -f make_latest=false --jq .html_url
+          gh release view "$TAG" --json url,isDraft,assets

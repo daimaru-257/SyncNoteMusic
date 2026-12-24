@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="mobile.css">
 </head>
 <body>
+<canvas id="backdrop" width="52" height="82" aria-hidden="true" hidden></canvas>
 <main id="library">
 <header><h1><i data-i="logo"></i>SyncNote</h1><button data-i="search" id="find" aria-label="검색"></button><button id="settings" data-i="settings" aria-label="설정"></button><button id="add" class="accent" data-i="add" aria-label="음악 추가"></button></header>
 <div id="searchbox" hidden><input type="search" autocomplete="off" id="query" placeholder="곡, 아티스트, 앨범 검색" aria-label="음악 검색"><button id="clear">취소</button></div>
@@ -21,23 +22,24 @@
 </footer>
 </main>
 <main id="player" hidden>
-<div id="blur" class="art"></div>
-<header><button data-i="down" id="back" aria-label="보관함으로"></button><div id="segments"><button id="coverMode">재생</button><button id="lyricMode">가사</button></div><button id="more" data-i="more" aria-label="더 보기"></button></header>
+<header><button data-i="down" id="back" aria-label="보관함으로"></button></header>
 <div id="scene">
  <div id="visual"><button id="cover" class="art" aria-label="가사 크게 보기"></button></div>
- <div id="info"><div class="desc"><b id="title"></b><small id="artist"></small></div><button data-i="heart" id="heart" aria-label="좋아요"></button></div>
+ <div id="info"><button id="coverMode" aria-label="앨범 표지 보기"><i id="thumb" class="art"></i></button><div class="desc"><b id="title"></b><small id="artist"></small></div><button data-i="star" id="heart" aria-label="좋아요"></button><button id="more" data-i="dots" aria-label="더 보기"></button></div>
  <button id="caption" aria-label="가사 전체 보기"></button>
  <section id="lines" hidden></section>
+ <button id="translate" aria-label="번역과 발음 표시" data-i="translate"></button>
  <button id="follow" hidden data-i="locate">현재 가사</button>
 </div>
 <div id="transport">
  <input id="seek" type="range" min="0" max="10000" value="0" aria-label="재생 위치">
- <div class="times"><time id="elapsed">0:00</time><span id="loopText"></span><time id="duration">0:00</time></div>
+ <div class="times"><time id="elapsed">0:00</time><span id="loopText"></span><button id="quality" data-i="wave" aria-label="무손실 · 사운드 설정" hidden>무손실</button><time id="duration">0:00</time></div>
  <div id="controls"><button data-i="shuffle" id="shuffle" aria-label="셔플"></button><button data-i="prev" id="prev" aria-label="이전 곡"></button><button data-i="play" id="play" aria-label="재생"></button><button data-i="next" id="next" aria-label="다음 곡"></button><button data-i="repeat" id="repeat" aria-label="반복"></button></div>
- <div class="tools"><button id="speed">1×</button><button id="edit" data-i="pen">싱크 편집</button><button id="queue" data-i="list" aria-label="대기열"></button></div>
+ <div class="tools"><button id="lyricMode" data-i="bubble" aria-label="가사 보기"></button><button id="output" data-i="output" aria-label="오디오 출력 기기"></button><button id="queue" data-i="playlist" aria-label="대기열"></button></div>
+ <div class="extras"><button id="speed">1×</button><button id="edit" data-i="pen">싱크 편집</button></div>
 </div>
 </main>
 <div id="shade" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><strong id="sheetTitle"></strong><button id="close" data-i="close" aria-label="닫기"></button></header><div id="content"></div></section></div>
 <div id="busy" role="status" hidden></div><div id="toast" role="status" hidden></div>
-<script src="lyrics.js"></script><script src="icons.js"></script><script src="mobile.js"></script>
+<script src="lyrics.js"></script><script src="icons.js"></script><script src="tools.js"></script><script src="backdrop.js"></script><script src="mobile.js"></script>
 </body></html>

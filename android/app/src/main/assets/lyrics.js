@@ -15,6 +15,47 @@ function parseTime(s){
 const wordPattern=/<(\d{1,5}:\d{1,2}(?:[.,:]\d{1,3})?)>/g;
 const plain=s=>s.replace(wordPattern,(m,t)=>isFinite(parseTime(t))?'':m);
 const shiftWords=(s,ms)=>s.replace(wordPattern,(m,t)=>isFinite(parseTime(t))?'<'+clock(Math.max(0,parseTime(t)+ms),true)+'>':m);
+// Keep the original file available for history and raw editing. Logical rows use
+// one source line per group, with blank placeholders to retain source indices.
+function pairedText(rows){
+ if(rows.length<2||rows.length>3)return false;
+ const values=rows.map(r=>plain(r.text).trim());
+ if(values.some(t=>!t||t.includes('||')||partOf(t))||new Set(values).size!==rows.length)return false;
+ const scripts=values.map(t=>/[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(t)?'ko':/[\u3040-\u30ff\u3400-\u9fff]/.test(t)?'cjk':/[a-zA-Z]/.test(t)?'latin':'');
+ return scripts.every(Boolean)&&new Set(scripts).size>1
+}
+function foldLanguages(rows,lines){
+ const grouped=[];let count=0,edit=null;
+ for(let i=0;i<rows.length;){
+  let end=i+1;
+  while(end<rows.length&&rows[end].start===rows[i].start)end++;
+  const row=rows[i],n=end-i;
+  if(n>=2&&n<=3){
+   const group=rows.slice(i,end);
+   if(group.every((r,j)=>r.src===row.src+j&&!/^\s*\[[^\]]+\]\s*\[\d+:/.test(lines[r.src]))&&pairedText(group)){
+    row.parts=group.map(r=>r.text);row.text=row.parts.join('||');
+    if(!edit)edit=lines.slice();
+    edit[row.src]='['+clock(row.start,true)+']'+row.text;
+    for(let j=1;j<n;j++)edit[row.src+j]='';
+    grouped.push(row);count++;i=end;continue;
+   }
+  }
+  for(;i<end;i++)grouped.push(rows[i]);
+ }
+ return {rows:grouped,groups:count,editable:edit?edit.join('\n'):null};
+}
+function repairLrc(raw){
+ // Only repair unambiguous punctuation in timestamp prefixes. No time is invented.
+ let count=0;
+ const value=raw.split('\n').map(line=>{
+  const match=/^\s*[［\[]\s*(\d{1,5})\s*[:：]\s*([0-5]\d)(?:\s*[.．,，:：]\s*(\d{1,3}))?\s*[］\]]/.exec(line);
+  if(!match)return line;
+  if(!/[［］]/.test(match[0])&&Number.isFinite(parseTime(match[0].trim().slice(1,-1))))return line;
+  count++;
+  return '['+match[1]+':'+match[2]+(match[3]?'.'+match[3]:'')+']'+line.slice(match[0].length);
+ }).join('\n');
+ return {raw:value,count}
+}
 function parseLyrics(source){
   const raw=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   const rows=[],notes=[],meta=[],lines=raw.split('\n');
@@ -68,7 +109,8 @@ function parseLyrics(source){
     });
   }
   rows.sort((a,b)=>a.start-b.start);
-  return {raw,rows,meta,notes,sub,adjust,title,artist};
+  const view=sub?{rows,groups:0,editable:null}:foldLanguages(rows,lines);
+  return {raw,...view,meta,notes,sub,adjust,title,artist};
 }
 function diagnose(doc,delta,length){
   const messages=doc.notes.slice(), bad=new Set();
@@ -97,7 +139,7 @@ function exportLyrics(doc,delta){
   const shift=doc.adjust+delta;
   const result=doc.meta.slice();
   doc.rows.forEach((r,i)=>{
-    result.push('['+clock(Math.max(0,r.start+shift),true)+']'+shiftWords(r.text,shift));
+    for(const text of r.parts||[r.text])result.push('['+clock(Math.max(0,r.start+shift),true)+']'+shiftWords(text,shift));
     if(r.end!==null && (!doc.rows[i+1]||doc.rows[i+1].start>r.end)){
       result.push('['+clock(Math.max(0,r.end+shift),true)+']');
     }
@@ -107,7 +149,7 @@ function exportLyrics(doc,delta){
 function timingLines(parsed){
   if(parsed.sub)return parsed.rows.map(r=>plain(r.text));
   const lines=[];
-  for(const raw of parsed.raw.split('\n')){
+  for(const raw of (parsed.editable??parsed.raw).split('\n')){
     let line=raw.trim();
     if(!line||/^\[[a-zA-Z][\w-]*\s*:.*\]$/.test(line))continue;
     let count=0;
@@ -137,7 +179,7 @@ function applyTaps(parsed,lines,stamps){
 }
 function editRow(doc,index,newStart,text){
   const row=doc.rows[index],diff=newStart-row.start;
-  const lines=doc.raw.split('\n');
+  const lines=(doc.editable??doc.raw).split('\n');
   if(doc.sub){
     if(newStart>=row.end||newStart<0)throw Error('시작 시각은 자막 종료 시각보다 앞서야 합니다.');
     if(index&&doc.rows[index-1].end>newStart&&newStart!==row.start)throw Error('이전 자막의 종료 시각을 확인해 주세요.');

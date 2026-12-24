@@ -50,10 +50,10 @@ public final class Playback extends Service {
     }
     void volumes(){
         if(ready&&player!=null)try{
-            float g=sleepGain()*duck*(currentChannel==null?1:currentChannel.gain)*(float)Math.cos(blend*Math.PI/2);
+            float g=sleepGain()*duck*(currentChannel==null?1:currentChannel.adjustedGain())*(float)Math.cos(blend*Math.PI/2);
             player.setVolume(g,g);
             if(nextReady&&nextPlayer!=null){
-                float n=sleepGain()*duck*(nextChannel==null?1:nextChannel.gain)*(fading?(float)Math.sin(blend*Math.PI/2):1);
+                float n=sleepGain()*duck*(nextChannel==null?1:nextChannel.adjustedGain())*(fading?(float)Math.sin(blend*Math.PI/2):1);
                 nextPlayer.setVolume(n,n);
             }
         }catch(Exception ignored){}
@@ -527,6 +527,13 @@ public final class Playback extends Service {
             case "stop":stopPlayback();return;
             case "prev":case "next":skip(op.equals("prev")?-1:1,false);return;
             case "seek":seek(value);return;
+            case "trims":{
+                JSONObject settings=j.optJSONObject("values");if(settings==null)return;
+                sound.setTrims(settings);
+                if(currentChannel!=null)currentChannel.adjust();
+                if(nextChannel!=null)nextChannel.adjust();
+                volumes();return;
+            }
             case "sound":{
                 int old=sound.seconds;sound.set(j);
                 if(currentChannel!=null)currentChannel.configure();

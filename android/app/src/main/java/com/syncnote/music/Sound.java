@@ -14,10 +14,21 @@ final class Sound {
     static final int[] HZ={60,230,910,3600,14000};
     final Playback service;
     final SharedPreferences cache;
+    final SharedPreferences trims;
+    void setTrims(JSONObject values){
+        SharedPreferences.Editor editor=trims.edit().clear();
+        java.util.Iterator<String> keys=values.keys();
+        while(keys.hasNext()){
+            String k=keys.next();int db=values.optInt(k);
+            if(db!=0&&db>=-18&&db<=6&&k.matches("d[0-5]|[a-f0-9]{32}"))editor.putInt(k,db);
+        }
+        editor.apply();
+    }
     final int[] bands=new int[5];
     boolean normalize,enabled;
     int seconds;
     Sound(Playback s){
+        trims=s.getSharedPreferences("song-trims",0);
         service=s;cache=s.getSharedPreferences("sound",0);
         normalize=cache.getBoolean("level",false);enabled=cache.getBoolean("eq",false);
         seconds=cache.getInt("fade",0);
@@ -41,6 +52,23 @@ final class Sound {
         final Catalog.Song song;
         final String key;
         Equalizer eq;
+        LoudnessEnhancer boost;
+        float attenuation=1;
+        void adjust(){
+            if(boost!=null){boost.release();boost=null;}
+            int db=trims.getInt(song.id,0);
+            attenuation=(float)Math.pow(10.0,Math.min(0,db)/20.0);
+            if(db<=0)return;
+            try{
+                boost=new LoudnessEnhancer(player.getAudioSessionId());
+                boost.setTargetGain(db*100);
+                if(boost.setEnabled(true)!=AudioEffect.SUCCESS)throw new IllegalStateException();
+            }catch(Exception e){
+                if(boost!=null){boost.release();boost=null;}
+                if(player==service.player)service.error("이 기기는 양수 음량 보정을 지원하지 않아 기본 음량으로 재생합니다.");
+            }
+        }
+        float adjustedGain(){return gain*attenuation;}
         volatile boolean closed;
         boolean analyzing;
         float gain=1;
@@ -48,6 +76,7 @@ final class Sound {
             player=media;song=track;key="rms."+song.id+"."+song.modified+"."+song.size;
         }
         void configure(){
+            adjust();
             if(eq!=null){eq.release();eq=null;}
             if(enabled)try{
                 eq=new Equalizer(0,player.getAudioSessionId());
@@ -82,7 +111,7 @@ final class Sound {
                 });
             }
         }
-        void close(){closed=true;if(eq!=null)eq.release();}
+        void close(){closed=true;if(eq!=null)eq.release();if(boost!=null)boost.release();}
         // Decode an excerpt away from typical silent intros. Never boost above the source volume.
         float analyze()throws Exception{
             Pcm region=Pcm.read(service,song,Math.max(0,song.duration)*35/100,6000,0,()->closed);

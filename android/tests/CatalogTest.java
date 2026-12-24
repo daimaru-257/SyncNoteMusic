@@ -33,6 +33,20 @@ public final class CatalogTest {
         check(Catalog.decode(lrc.getBytes(StandardCharsets.UTF_8)).equals(lrc),"UTF-8 Korean lyric");
         check(Catalog.decode(lrc.getBytes(StandardCharsets.UTF_16)).equals(lrc),"UTF-16 lyric with BOM");
         check(Catalog.decode(lrc.getBytes(Charset.forName("EUC-KR"))).equals(lrc),"legacy Korean lyric");
+        for(String[] test:new String[][]{{"Shift_JIS","[00:03]こんにちは世界"},{"GB18030","[00:03]简体中文测试"},{"UTF-8","[00:03]日本語||한국어"}})
+            check(Catalog.decode(test[1].getBytes(test[0])).equals(test[1]),"text "+test[0]);
+        check(LyricInput.key("01 - My Song").equals(LyricInput.key("My_Song.ko")),"candidate normalization");
+        String timed="[00:01.10]테스트";
+        byte[] frame=("\003eng\0"+timed).getBytes(StandardCharsets.UTF_8);
+        java.io.ByteArrayOutputStream tag=new java.io.ByteArrayOutputStream();
+        java.io.DataOutputStream out=new java.io.DataOutputStream(tag);
+        out.writeBytes("ID3");out.write(new byte[]{3,0,0});out.writeInt(frame.length+10);
+        out.writeBytes("USLT");out.writeInt(frame.length);out.writeShort(0);out.write(frame);
+        check(LyricInput.read(new java.io.ByteArrayInputStream(tag.toByteArray())).equals(timed),"MP3 timed USLT");
+        tag.reset();byte[] comment=("LYRICS="+timed).getBytes(StandardCharsets.UTF_8);
+        out.writeBytes("fLaC");out.writeInt(0x84000000+12+comment.length);
+        out.writeInt(0);out.writeInt(Integer.reverseBytes(1));out.writeInt(Integer.reverseBytes(comment.length));out.write(comment);
+        check(LyricInput.read(new java.io.ByteArrayInputStream(tag.toByteArray())).equals(timed),"FLAC LYRICS field");
         check(Catalog.stamp(65).equals("01:05.00"),"minute rollover");
         check(Catalog.TITLES.length==6&&Catalog.ARTISTS.length==6&&Catalog.VERSES.length==6,"demo data complete");
     }

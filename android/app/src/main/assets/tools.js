@@ -1,0 +1,249 @@
+'use strict';
+// The maps in mobile.js are shared with backup, label filters and the catalog renderer.
+function updateCatalogLabels(next,changedRules=null){
+ const prior=localStorage.getItem('labels');
+ try{
+  localStorage.setItem('labels',JSON.stringify(next));
+  if(changedRules)localStorage.setItem('rules',JSON.stringify(changedRules));
+ }catch{
+  if(prior===null)localStorage.removeItem('labels');else localStorage.setItem('labels',prior);
+  toast('저장 공간이 부족해 변경하지 못했습니다.');return false;
+ }
+ for(const k of Object.keys(labels))delete labels[k];
+ Object.assign(labels,next);
+ if(changedRules){
+  const index=rules.indexOf(inside?.rule);
+  rules.splice(0,rules.length,...changedRules);
+  if(index>=0)inside.rule=rules[index];
+ }
+ scheduleBackup();renderLibrary(true);return true;
+}
+function batchLabels(keys){
+ const box=sheet(keys.length+'곡 · 별점과 태그','batchLabels');
+ const rate=node('select'),add=node('input'),remove=node('input');
+ rate.setAttribute('aria-label','일괄 별점');rate.append(new Option('기존 별점 유지',-1),new Option('별점 지우기',0));
+ for(let n=1;n<=5;n++)rate.append(new Option('★'.repeat(n)+'  '+n+'점',n));
+ add.placeholder='추가할 태그 · 쉼표로 구분';remove.placeholder='제거할 태그 · 쉼표로 구분';
+ box.append(node('h3','','별점'),rate,node('h3','','태그 추가'),add,node('h3','','태그 제거'),remove);
+ const chips=node('div','chips');box.append(chips);
+ pageActions(chips,tagChoices(keys.map(lookup).filter(Boolean)),name=>{
+  const b=btn('#'+name,()=>{
+   const values=splitTags(remove.value),idx=values.findIndex(t=>normalizeTerm(t)===normalizeTerm(name));
+   if(idx<0)values.push(name);else values.splice(idx,1);remove.value=values.join(', ');remove.oninput();
+  });b.dataset.tag=normalizeTerm(name);chips.append(b);
+ });
+ remove.oninput=()=>{
+  const drop=new Set(splitTags(remove.value).map(normalizeTerm));
+  for(const chip of chips.querySelectorAll('[data-tag]'))markPick(chip,drop.has(chip.dataset.tag));
+ };
+ group(box).append(btn('취소',closeSheet),btn('변경 확인',()=>{
+  const plus=splitTags(add.value),drop=new Set(splitTags(remove.value).map(normalizeTerm));
+  if(plus.some(s=>drop.has(normalizeTerm(s))))return toast('같은 태그를 추가하고 제거할 수 없습니다.');
+  const next={...labels};let count=0;
+  for(const k of keys){
+   const prev=labels[k]||{rating:0,tags:[]};
+   const tags=splitTags([...prev.tags,...plus].join(',')).filter(s=>!drop.has(normalizeTerm(s)));
+   const rating=+rate.value<0?prev.rating:+rate.value;
+   if(!validLabel({tags,rating}))return toast('곡당 24개, 태그당 30자를 넘는 항목이 있습니다.');
+   if(prev.rating===rating&&tags.join()===prev.tags.join())continue;
+   if(tags.length||rating)next[k]={rating,tags};else delete next[k];
+   count++;
+  }
+  if(!count)return toast('변경되는 곡이 없습니다.');
+  confirmSheet(count+'곡에 다음 변경을 적용할까요?\n'+[+rate.value<0?'':+rate.value?rate.value+'점':'별점 삭제',plus.length?'추가  '+plus.join(', '):'',drop.size?'제거  '+remove.value:''].filter(Boolean).join('\n'),()=>{
+   if(updateCatalogLabels(next))toast(count+'곡을 수정했습니다.');
+  });
+ },'check','accent'));
+}
+function manageTags(){
+ const box=sheet('태그 관리','tags'),names=splitTags([...tagChoices(tracks),...rules.flatMap(r=>r.tags)].join(',')).sort(collator.compare);
+ box.append(node('p','',names.length?'이름을 변경할 태그를 선택하세요. 기존 태그 이름을 입력하면 하나로 합칩니다. 스마트 목록의 태그 조건도 바뀝니다.':'곡 옆 더 보기에서 태그를 먼저 추가하세요.'));
+ pageActions(box,names,t=>action(box,'#'+t,'pen',()=>renameTag(t,names)));
+}
+function renameTag(from,names){
+ const old=normalizeTerm(from),box=sheet('#'+from+' 변경','renameTag'),field=node('input');
+ field.value=from;field.maxLength=30;field.setAttribute('aria-label','새 태그 이름');box.append(field);
+ group(box).append(btn('목록',manageTags),btn('변경 확인',()=>{
+  const input=splitTags(field.value);
+  if(input.length!==1||input[0].length>30)return toast('새 태그 하나를 입력하세요.');
+  const existing=names.find(x=>normalizeTerm(x)===normalizeTerm(input[0])&&normalizeTerm(x)!==old);
+  const name=existing||input[0],retag=tags=>splitTags(tags.map(x=>normalizeTerm(x)===old?name:x).join(','));
+  if(from===name)return toast('이름을 변경해 주세요.');
+  const next={...labels};let count=0,affected=0;
+  for(const [k,v] of Object.entries(labels))if(v.tags.some(t=>normalizeTerm(t)===old)){
+   next[k]={...v,tags:retag(v.tags)};count++;
+  }
+  const revised=rules.map(r=>{
+   if(!r.tags.some(t=>normalizeTerm(t)===old))return r;
+   affected++;return {...r,tags:retag(r.tags)};
+  });
+  confirmSheet(count+'곡과 스마트 목록 '+affected+'개의 #'+from+' 태그를 #'+name+(existing?' 태그로 병합할까요?':' 태그로 변경할까요?'),()=>{
+   if(updateCatalogLabels(next,revised))manageTags();
+  });
+ },'check','accent'));
+ box.append(node('h3','','기존 태그로 병합'));
+ const chips=node('div','chips');box.append(chips);
+ pageActions(chips,names.filter(t=>normalizeTerm(t)!==old),t=>chips.append(btn('#'+t,()=>{field.value=t})));
+}
+function freezeRule(rule,items){
+ const box=sheet('일반 목록으로 저장'),name=node('input'),keys=[...new Set(items.map(t=>t.id))];
+ name.value=(rule.name+' 복사본').slice(0,55);name.maxLength=55;
+ box.append(name,node('p','',keys.length+'곡을 현재 순서로 복사합니다. 원래 스마트 목록은 유지되고 복사본은 자동으로 갱신되지 않습니다.'));
+ action(box,'일반 목록 저장','save',()=>saveList(null,name.value,keys));
+}
+function positionMatches(keys,term){
+ const q=normalizeTerm(term),out=[];
+ keys.forEach((k,i)=>{
+  const t=lookup(k);if(!q||t&&(trackMatches(t,q)||normalizeTerm(t.file||'').includes(q)))out.push({k,i});
+ });
+ return out;
+}
+function queueSheet(query='',offset=null){
+ const box=sheet('재생 대기열 · '+queue.length+'곡','queue'),search=node('input'),rows=node('div','manyRows'),hint=node('small','resultCount');
+ search.id='queueSearch';search.value=query;search.type='search';search.placeholder='대기열에서 검색';
+ const actions=group(box);
+ actions.append(btn('현재 곡 찾기',()=>{search.value='';draw(true)},'locate'));
+ if(queueHistory.length)actions.append(btn('대기열 변경 취소',undoQueue,'undo'));
+ if(queue.length)action(box,'대기열을 새 목록으로 저장','save',()=>createList(null,queue.slice()));
+ box.append(search,hint,rows);
+ function draw(locate=false,top=0){
+  const entries=positionMatches(queue,search.value);
+  hint.textContent=entries.length+'곡'+(search.value?'  ·  검색을 지우면 순서를 변경할 수 있습니다.':'');
+  windowRows(rows,entries,({k,i})=>{
+   const t=lookup(k);if(!t)return;
+   const r=node('div','row'+(k===id?' current':''));
+   const b=btn('',()=>{closeSheet();if(t.missing)reconnect(t);else send('open',{id:k})},null,'track');
+   b.append(desc((i+1)+'. '+t.title,t.artist));r.append(b);
+   if(!search.value)for(const step of [-1,1]){
+    const move=iconBtn(step===1?'down':'up',step===1?'아래로':'위로',()=>{
+     const next=queue.slice();next.splice(i,1);next.splice(i+step,0,k);putQueue(next);refresh();
+    });move.disabled=i+step<0||i+step>=queue.length;r.append(move);
+   }
+   if(k!==id)r.append(iconBtn('close','대기열에서 빼기',()=>{putQueue(queue.filter(x=>x!==k));refresh()}));
+   return r;
+  },locate?Math.max(0,queue.indexOf(id)-2)*56:top);
+  if(locate)rows.querySelector('.current')?.scrollIntoView({block:'nearest'});
+ }
+ function refresh(){
+  queueSheet(search.value,rows.scrollTop);
+ }
+ search.oninput=()=>draw();draw(offset===null,offset||0);
+}
+function adjustNumber(box,low,high,initial,step,label,format,presets,save){
+ const field=node('input'),readout=node('output','numberValue');field.type='range';field.min=low;field.max=high;field.step=1;
+ field.setAttribute('aria-label',label);
+ const change=n=>{field.value=clamp(n,low,high);readout.textContent=format(+field.value)};
+ field.oninput=()=>change(+field.value);change(initial);box.append(readout,field);
+ const bar=group(box);for(const n of [-step,-1,1,step])bar.append(btn((n>0?'+':'−')+Math.abs(n),()=>change(+field.value+n)));
+ const chips=node('div','chips');box.append(chips);
+ for(const n of presets)chips.append(btn(format(n),()=>change(n)));
+ group(box).append(btn('취소',closeSheet),btn('적용',()=>save(+field.value),'check','accent'));
+}
+function volumePanel(t){
+ const box=sheet('곡별 음량 보정','trim');
+ box.append(node('h3','',titleOf(t)),node('p','','이 곡에만 적용합니다. 양수 보정은 기기 지원이 필요하며, 큰 소리에서는 왜곡될 수 있습니다.'));
+ adjustNumber(box,-18,6,trims[t.id]||0,3,'음량 보정',n=>(n>0?'+':'')+n+' dB',[-12,-6,-3,0,3,6],n=>{
+  if(setEntry(trims,'trims',t.id,n||null)){send('trims',{values:trims});closeSheet()}
+ });
+}
+function speedPanel(){
+ const box=sheet('재생 속도','speed');
+ box.append(node('p','','1칸은 0.01×입니다. 크로스페이드는 1×에서 동작합니다.'+(round?' 연습 중에는 다음 회차부터 프리셋 속도로 돌아옵니다.':'')));
+ adjustNumber(box,50,200,Math.round(speed*100),5,'재생 속도',n=>(n/100).toFixed(2)+'×',[50,75,90,100,110,125,150,200],n=>{
+  send('speed',{value:n/100});closeSheet();
+ });
+}
+
+// Change only visible text in timed rows. Keep original cue boundaries, spacing and tags.
+function replaceText(parsed,find,replacement,scope='both',single=false){
+ if(!find)throw Error('찾을 문구를 입력하세요.');
+ if(/[<>\[\]\r\n|]/.test(replacement))throw Error('시간·서식 태그와 번역 구분자는 원문에서 편집하세요.');
+ let count=0,total=parsed.raw.length;
+ const replace=body=>{
+  let translated=false;
+  return body.split(/(<[^>\n]*>|\|\||\{\\[^\n}]*\})/g).map((part,i)=>{
+   if(i%2){if(part==='||')translated=true;return part}
+   if(scope==='main'&&translated||scope==='translation'&&!translated||single&&count)return part;
+   let start=0,at,output='';
+   while((at=part.indexOf(find,start))!==-1){
+    total+=replacement.length-find.length;
+    if(total>3000000)throw Error('변경 결과가 너무 큽니다.');
+    output+=part.slice(start,at)+replacement;start=at+find.length;count++;
+    if(single)break;
+   }
+   return output+part.slice(start);
+  }).join('');
+ };
+ const chunks=parsed.sub?parsed.raw.split(/(\n[ \t]*\n+)/): (parsed.editable??parsed.raw).split('\n');
+ for(const src of new Set(parsed.rows.map(r=>r.src))){
+  const raw=chunks[src];
+  if(parsed.sub){
+   const lines=raw.split('\n'),head=lines.findIndex(l=>l.includes('-->'))+1;
+   const text=replace(lines.slice(head).join('\n'));
+   if(!text.trim()||/\n\s*\n/.test(text))throw Error('자막에 빈 줄이 생깁니다. 바꿀 문구를 확인하세요.');
+   chunks[src]=lines.slice(0,head).join('\n')+'\n'+text;
+  }else{
+   const prefix=raw.match(/^\s*(?:\[[^\]]+\]\s*)+(?:(?:AB|A|B)\s*[:：]\s*)?/i)?.[0]||'';
+   chunks[src]=prefix+replace(raw.slice(prefix.length));
+  }
+ }
+ const raw=chunks.join(parsed.sub?'':'\n'),after=parseLyrics(raw);
+ if(parsed.rows.length!==after.rows.length||after.rows.some((r,i)=>r.start!==parsed.rows[i].start||r.end!==parsed.rows[i].end))
+  throw Error('가사 시각이 변경될 수 있어 중단했습니다.');
+ return {raw,count};
+}
+function changedLines(before,after){
+ const a=before.split('\n'),b=after.split('\n'),changes=[];
+ let i=0,j=0;
+ while(i<a.length||j<b.length){
+  if(i<a.length&&a[i]===b[j]){i++;j++;continue}
+  // Resynchronize nearby unchanged lines without allocating a quadratic diff matrix.
+  let del=0,add=0;
+  for(let d=1;d<=16&&!del&&!add;d++){
+   if(i+d<a.length&&a[i+d]===b[j])del=d;
+   else if(j+d<b.length&&b[j+d]===a[i])add=d;
+   else if(i+d<a.length&&a[i+d]===b[j+d])break;
+  }
+  if(!del&&!add){del=Number(i<a.length);add=Number(j<b.length)}
+  for(let n=0;n<Math.max(del,add);n++)changes.push({a:n<del?a[i+n]:null,b:n<add?b[j+n]:null,from:i+n+1,to:j+n+1});
+  i+=del;j+=add;
+ }
+ return changes;
+}
+function comparison(before,after,back,accept=null){
+ const box=sheet('편집 전후 비교','compare'),diff=changedLines(before.raw,after.raw);
+ box.append(node('p','',diff.length+'개 변경  ·  전체 보정 '+signed(before.delta)+' → '+signed(after.delta)));
+ const g=group(box);g.append(btn('돌아가기',back));
+ if(accept)g.append(btn('변경 적용',accept,'check','accent'));
+ if(!diff.length)box.append(node('p','',before.delta===after.delta?'변경된 내용이 없습니다.':'가사 원문은 같고 전체 보정값이 바뀌었습니다.'));
+ pageActions(box,diff,item=>{
+  const row=node('div','diffBlock');
+  if(item.a!==null)row.append(node('div','oldLine','− '+item.from+'  '+item.a));
+  if(item.b!==null)row.append(node('div','newLine','+ '+item.to+'  '+item.b));
+  box.append(row);
+ });
+}
+function compareRecent(){
+ if(!undo.length)return revisions();
+ comparison(undo[undo.length-1],{raw:doc.raw,delta},openEditor);
+}
+function replacePanel(options={}){
+ const box=sheet('가사 찾기 · 바꾸기','replace'),find=node('input'),value=node('input'),scope=node('select');
+ find.placeholder='찾을 문구';value.placeholder='바꿀 문구 · 비우면 삭제';
+ find.maxLength=value.maxLength=300;find.value=options.find||'';value.value=options.value||'';
+ scope.append(new Option('원문과 번역','both'),new Option('원문만','main'),new Option('번역만','translation'));scope.value=options.scope||'both';
+ box.append(find,value,scope,node('p','','대소문자를 구분합니다. 시간과 단어 태그는 유지하며 태그를 가로지르는 문구는 바꾸지 않습니다.'));
+ const preview=single=>{
+  try{
+   const args={find:find.value,value:value.value,scope:scope.value};
+   const result=replaceText(doc,args.find,args.value,args.scope,single);
+   if(!result.count||result.raw===doc.raw)return toast('변경할 문구가 없습니다.');
+   const before={raw:doc.raw,delta},after={raw:result.raw,delta};
+   comparison(before,after,()=>replacePanel(args),()=>{
+    if(doc.raw!==before.raw||delta!==before.delta)return toast('가사가 바뀌었습니다. 다시 검색하세요.');
+    if(setEdit(after.raw,after.delta)){openEditor();toast(result.count+'곳을 바꿨습니다.')}
+   });
+  }catch(e){toast(e.message)}
+ };
+ group(box).append(btn('첫 항목 미리보기',()=>preview(true)),btn('전체 미리보기',()=>preview(false),null,'accent'));
+}

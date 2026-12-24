@@ -13,6 +13,7 @@ let saved='',m3u='',soundSent=null,recorded=null,timerSent=null;
 window.Android={post:raw=>{
  const v=JSON.parse(raw);
  if(['train','sleepAfter','unplug','endPractice'].includes(v.op)){window.lastPractice=v;return}
+ if(v.op==='trims'){window.testTrims=v.values;return}
  if(v.op==='remember'){recorded=v;return}
  if(v.op==='timer'){timerSent=v;return}
  if(['wave','cancelWave','immersive','history','recall'].includes(v.op))return;
@@ -43,8 +44,86 @@ async function test(){
  await snap('library');
  $('tabs').children[1].click();ok($('shelf').querySelectorAll('button').length===6,'album grouping');await snap('albums');
  $('tabs').children[0].click();press('find');$('query').value='파동';$('query').oninput();ok($('shelf').querySelectorAll('.row').length===1,'query');press('clear');
- press('miniOpen');press('play');ok(data.playing,'play command');await snap('player');
+ press('miniOpen');ok(mode==='lyric','mini opens synced lyrics');press('lyricMode');ok(mode==='cover','lyrics button toggles artwork');press('play');ok(data.playing,'play command');await snap('player');
  press('lyricMode');await sleep(120);ok($('lines').querySelectorAll('button.active .sung').length===2,'per word timing');await snap('lyrics');
+ ok($('duration').textContent==='−1:03'&&!$('quality').hidden,'remaining time and format badge');
+ {
+ const field=$('backdrop'),pixels=()=>field.getContext('2d').getImageData(0,0,field.width,field.height).data;
+ const differs=(a,b)=>a.some((v,i)=>v!==b[i]);
+ const averages=a=>{
+  const sum=[0,0,0];for(let i=0;i<a.length;i+=4)for(let k=0;k<3;k++)sum[k]+=a[i+k];
+  return sum.map(x=>Math.round(x*4/a.length))
+ };
+ const warm=pixels(),red=averages(warm);
+ ok(field.dataset.source==='art'&&red[0]>red[2]+18,'warm artwork colors '+red);
+ await sleep(330);ok(differs(warm,pixels()),'animated pixels while playing');
+ press('play');const paused=pixels();await sleep(300);
+ ok(!differs(paused,pixels())&&field.dataset.moving==='false','freeze immediately on pause');
+ press('play');
+ window.receive('environment',{saver:true,visible:true});
+ ok(field.dataset.moving==='false','device power saver stops rendering');
+ window.receive('environment',{saver:false,visible:false});
+ ok(field.dataset.moving==='false','activity hidden stops rendering');
+ window.receive('environment',{saver:false,visible:true});
+ ok(field.dataset.moving==='true','activity foreground resumes rendering');
+ themePanel();$('backgroundMotion').children[2].click();
+ ok(field.dataset.moving==='false'&&pref('prefs',{}).backgroundMotion==='off','motion off persisted');
+ $('backgroundMotion').children[1].click();
+ ok(field.dataset.moving==='true'&&prefs.backgroundMotion==='eco','economy motion');
+ $('backgroundMotion').children[0].click();closeSheet();
+ const before=pixels();
+ data.id='d2';window.receive('state',{...data});await sleep(350);
+ const midway=pixels();await sleep(800);const cool=pixels(),blue=averages(cool);
+ ok(differs(before,midway)&&differs(midway,cool)&&blue[2]>blue[0]+20,'blue artwork and crossfade '+blue);
+ await snap('blue');
+ for(const track of ['d0','d1','d3']){data.id=track;window.receive('state',{...data})}
+ await sleep(1050);
+ ok(field.dataset.track==='d3'&&field.dataset.source==='art','last artwork wins during rapid changes');
+ await snap('forest');
+ const solid={id:'ac71bc90996942ad9a4aeffefc280545',cover:0};
+ backdrop.artwork(solid);ok(field.dataset.source==='fallback','no cover fallback');
+ backdrop.artwork({...solid,cover:42});await sleep(300);ok(field.dataset.source==='fallback','unreadable cover fallback');
+ // Supply a white local thumbnail, then replace it under the same track ID.
+ const realImage=window.Image;
+ try{
+  let url='',color='#fff';
+  window.Image=function(){
+   const im=new realImage(),tile=document.createElement('canvas');tile.width=tile.height=20;
+   const g=tile.getContext('2d');g.fillStyle=color;g.fillRect(0,0,20,20);
+   Object.defineProperty(im,'src',{set(x){url=x;Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src').set.call(im,tile.toDataURL())}});
+   return im
+  };
+  backdrop.display(true,'off');backdrop.artwork({...solid,cover:43});await sleep(150);
+  const white=averages(pixels());
+  ok(url==='small/'+solid.id+'?v=43'&&field.dataset.source==='art'&&Math.max(...white)<120,'local cover highlight correction '+white);
+  color='#009d58';backdrop.artwork({...solid,cover:44});await sleep(150);
+  const green=averages(pixels());
+  ok(green[1]>green[0]+35&&url.endsWith('?v=44'),'edited cover refreshes background');
+  chooseView('library');ok(field.hidden&&field.dataset.moving==='false','library suspends rendering');
+  chooseView('player');
+ }finally{window.Image=realImage}
+ data.id='d0';window.receive('state',{...data});await sleep(1000);
+ ok(field.dataset.track==='d0'&&field.dataset.source==='art','back to artwork');
+ window.receive('insets',[25,24]);
+ ok($('player').getBoundingClientRect().top===25&&field.getBoundingClientRect().top===0,'controls avoid system bars, canvas continues underneath');
+ window.receive('insets',[0,0]);
+ }
+ const subs=['As the day fades by the window','The sky turns red','When the sun dips low','A moment in the breeze','<00:17.00>Our <00:18.00>summer <00:19.00>fades away','Across the crimson sea','I write your name','Lights appear one by one'];
+ loadLyrics(source.split('\n').map((r,i)=>r+'||'+subs[i%8]).join('\n'),0);
+ ok($('lines').querySelectorAll('button.active small .sung').length===2,'secondary word timing');
+ $('toast').hidden=true;press('heart');await snap('bilingual');press('heart');
+ const fits=()=>['info','translate','seek','play','lyricMode','output','queue'].every(key=>{
+  const box=$(key).getBoundingClientRect();return box.width>0&&box.height>0&&box.left>=0&&box.top>=0&&box.right<=innerWidth+1&&box.bottom<=innerHeight+1
+ });
+ ok(fits()&&$('lines').querySelector('.active').getBoundingClientRect().top<innerHeight*.32,'portrait lyric layout');
+ await snap('shortLyrics');ok(fits(),'compact lyric controls');
+ await snap('wideLyrics');ok(fits(),'landscape lyric controls');
+ await snap('normal');
+ press('translate');$('content').querySelectorAll('.action')[1].click();ok(!$('lines').querySelector('small'),'hide translation');
+ press('translate');$('content').querySelector('.action').click();ok($('lines').querySelector('small'),'show translation');
+ press('output');ok($('content').querySelectorAll('.action').length===2,'device menu');press('close');
+ press('more');ok($('content').querySelectorAll('.group button').length===3,'playback shortcuts');press('close');
+ loadLyrics(source,0);
  press('edit');await snap('studio');ok($('editRows').children.length===20,'lyric timestamps');
  nudge(100);exportFile();ok(saved.includes('[00:17.10]<00:17.10>우리의 <00:18.10>여름이'),'adjust words and lines by +100 ms');
  openEditor();restoreEdit();exportFile();ok(saved.includes('[00:17.00]'),'undo and export');
@@ -282,7 +361,70 @@ async function test(){
  const selectedMeta=restoreValues({},savedMeta,{lists:true});
  ok(selectedMeta.labels[id].rating===5&&selectedMeta.rules.length===1&&!selectedMeta.lyricStyles,'selective list restore skips styles');
  styleForSong();hit('기본값');hit('이 곡에 저장');ok(!lyricStyles[id]&&$('lines').dataset.align==='auto','restore global lyric style');
- closeSheet();ok(!document.querySelector('script:not([src])'),'no inline scripts');log('done');
+ closeSheet();
+ const targets=[first.id,other.id];
+ batchLabels(targets);
+ const batchInput=$('content').querySelectorAll('input');
+ $('content').querySelector('select').value='3';batchInput[0].value='밤, 달, 밤';batchInput[1].value='Vocal';hit('변경 확인');hit('확인');
+ ok(targets.every(k=>labels[k].rating===3&&labels[k].tags.includes('밤'))&&!labels[first.id].tags.includes('Vocal'),'bulk rate and add or remove tags');
+ batchLabels(targets);$('content').querySelector('select').value='0';hit('변경 확인');hit('취소');
+ ok(targets.every(k=>labels[k].rating===3),'cancel bulk rating keeps data');
+ const oldRule=rules.find(r=>r.tags.includes('연습'));
+ renameTag('연습',tagChoices(tracks));$('content').querySelector('input').value='달';hit('변경 확인');hit('확인');
+ ok(oldRule&&rules.some(r=>r.tags.includes('달'))&&targets.every(k=>labels[k].tags.filter(t=>t==='달').length===1&&!labels[k].tags.includes('연습')),'tag merge updates saved conditions and deduplicates');
+ renameTag('달',tagChoices(tracks));$('content').querySelector('input').value='새벽';hit('변경 확인');hit('확인');
+ ok(rules.some(r=>r.tags.includes('새벽'))&&targets.every(k=>labels[k].tags.includes('새벽')),'rename tag in tracks and smart playlists');closeSheet();
+ const savedRule={name:'동적 목록',all:true,rating:3,tags:['새벽'],query:''};openRule(savedRule);
+ $('listTools').querySelectorAll('button')[1].click();hit('일반 목록 저장');
+ const snapshotList=lists.at(-1);labels[first.id].rating=1;renderLibrary();
+ ok(snapshotList.ids.length===2&&displayed.length===1,'smart playlist snapshot retains original membership');
+ goTab(3);inside=snapshotList;renderLibrary();$('listTools').querySelector('button').click();
+ $('query').value=other.title;renderLibrary();ok(displayed.length===1&&displayed[0].id===other.id,'search inside playlist');press('clear');
+ editList(snapshotList);const within=$('content').querySelector('input[type="search"]');within.value=other.title;within.oninput();
+ $('content').querySelector('[aria-label="목록에서 빼기"]').click();hit('변경 저장');
+ ok(lists.at(-1).ids.join()===first.id,'filtered removal targets original playlist index');goTab(0);
+ putQueue([id,other.id,many[2].id]);openQueue();$('queueSearch').value=other.title;$('queueSearch').oninput();
+ ok($('content').querySelectorAll('.row').length===1&&$('content').querySelector('.row').textContent.includes(other.title),'queue search');
+ $('content').querySelector('[aria-label="대기열에서 빼기"]').click();
+ ok(queue.join()===[id,many[2].id].join()&&$('queueSearch').value===other.title,'filtered queue removal preserves query and remaining order');
+ hit('현재 곡 찾기');ok(!$('queueSearch').value&&$('content').querySelector('.current'),'jump to current song clears filter');
+ closeSheet();volumePanel(first);hit('-6 dB');hit('적용');
+ ok(testTrims[first.id]===-6&&trims[first.id]===-6&&validBackup(values()),'track gain setting persists in backup');
+ ok(!validBackup({...values(),trims:{[id]:7}})&&!validBackup({...values(),trims:{[id]:-19}}),'reject invalid gain values');
+ volumePanel(first);hit('0 dB');hit('적용');ok(!(id in testTrims),'reset removes per-song correction');
+ speedPanel();hit('1.00×');hit('+1');hit('적용');ok(data.speed===1.01,'fine speed adjustment by 0.01');
+ speedPanel();hit('2.00×');hit('+5');hit('적용');ok(data.speed===2,'speed control clamps to maximum');
+ const timed='[ti:봄]\n[offset:20]\n[00:01.00][00:04.00]A: <00:01.00>봄 봄||봄\n[00:06.00]봄';
+ const timedDoc=parseLyrics(timed);
+ const swapped=replaceText(timedDoc,'봄','밤','main');
+ ok(swapped.count===3&&swapped.raw.includes('[ti:봄]')&&swapped.raw.includes('A: <00:01.00>밤 밤||봄')&&parseLyrics(swapped.raw).rows.length===3,'LRC replacement preserves tags, repeated timestamps, metadata and translation');
+ ok(replaceText(timedDoc,'봄','밤','translation').raw.includes('봄 봄||밤'),'replace translation only');
+ ok(replaceText(timedDoc,'봄','밤','both',true).count===1,'first match only');
+ const subSource='WEBVTT\n\nid\n00:00:01.000 --> 00:00:03.000 align:start\n<i>서로</i>\n두 번째';
+ ok(replaceText(parseLyrics(subSource),'서로','함께').raw===subSource.replace('서로','함께'),'subtitle markup and cue settings preserved');
+ ok(changedLines('A\nB\nC','A\nadded\nB\nC').length===1&&changedLines('A\nB\nC','A\nC').length===1,'comparison realigns around inserted and removed rows');
+ loadLyrics(timed,50);replacePanel({find:'봄',value:'밤'});hit('전체 미리보기');
+ ok(doc.raw===timed&&$('content').querySelectorAll('.diffBlock').length===2,'preview does not commit changes');hit('변경 적용');compareRecent();
+ ok(doc.raw.includes('밤 밤')&&$('content').querySelector('.oldLine').textContent.includes('봄 봄'),'before and after comparison reflects change');
+ restoreEdit();ok(doc.raw===timed&&delta===50,'undo restores original lyrics and adjustment');
+ closeSheet();
+ {
+  const input='[ar:Test]\n[00:01.30]こんにちは\n[00:01.30]안녕하세요\n[00:05.00]別\n[00:05.00]다른 줄\n[00:06.00]';
+  const sample=parseLyrics(input);
+  ok(sample.groups===2&&sample.rows.length===3&&sample.raw===input&&!diagnose(sample,0,8000).messages.length,'bilingual timestamp pairs');
+  ok(parseLyrics(exportLyrics(sample,0)).groups===2,'paired timestamps round trip');
+  ok(timingLines(sample).length===3&&editRow(sample,0,1550,sample.rows[0].text).rows.length===3,'paired cue edits stay linked');
+  ok(parseLyrics(replaceText(sample,'안녕하세요','첫 줄','translation').raw).rows[0].text==='こんにちは||첫 줄','paired translation replace');
+  ok(!parseLyrics('[00:01]A: 일본어\n[00:01]B: 日本語').groups,'duet kept separate');
+  ok(!parseLyrics('[00:01]첫 줄\n[00:01]둘째 줄').groups,'same language duplicate retained');
+  const tri=parseLyrics('[00:01]こんにちは\n[00:01]콘니치와\n[00:01]안녕하세요');
+  ok(tri.groups===1&&tri.rows[0].parts.length===3,'pronunciation and translation');
+  ok(repairLrc('［00：03．15］Test\n[00:88]bad').raw==='[00:03.15]Test\n[00:88]bad','safe punctuation repair');
+  ok(parseLyrics('[00:02:15]a\n[00:03.005]b\n[00:04,1]c').rows.map(r=>r.start).join()==='2150,3005,4100','timestamp variants');
+  const record={id:'b'.repeat(32),title:'local test',lyrics:false,duration:8000};
+  lyricAudit([record]);await sleep(100);ok($('content').textContent.includes('가사 없음 1'),'library audit missing file');closeSheet();
+ }
+ ok(!document.querySelector('script:not([src])'),'no inline scripts');log('done');
  }catch(e){log('FAIL '+e.stack)}
 }
 localStorage.clear();

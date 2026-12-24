@@ -20,6 +20,10 @@ final class Catalog {
     static final ExecutorService WORK = Executors.newSingleThreadExecutor();
     static final String[] TITLES={"여름의 끝","잔향","파동","숲의 기억","새벽 두 시","일요일"};
     static final String[] ARTISTS={"서하","윤슬","도윤","온유림","한결","하루"};
+    static final String[] SUMMER_TRANSLATION={
+        "By the window at day's end","A red glow settles over us","As the distant sun sinks low","The breeze lingers for a moment",
+        "Our summer fades away","Over a sea of red","I write your name","Lights guide us one by one"
+    };
     static final String[] VERSES={
         "<00:00.00>하루가 <00:01.50>저무는 창가에|붉은 노을이 내려앉아|저 멀리 해가 기울면|바람이 잠시 머물고|우리의 여름이 저물어|붉게 물든 바다 위로|너의 이름을 적어 봐|하나둘 길을 비추네",
         "하얀 꽃이 피어난 자리|햇살이 잠시 머물고|어제의 나를 안아 줘|너의 잔향을 따라서",
@@ -113,7 +117,7 @@ final class Catalog {
     }
     static String nameKey(String name){
         int i=name.lastIndexOf('.');
-        return (i<1?name:name.substring(0,i)).trim().toLowerCase(Locale.ROOT);
+        return java.text.Normalizer.normalize((i<1?name:name.substring(0,i)).trim(),java.text.Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
     static String key(Uri uri)throws Exception{
         try{
@@ -136,10 +140,19 @@ final class Catalog {
         }catch(Exception ignored){}
         return "로컬 음악";
     }
-    static String decode(byte[] data){
-        if(data.length>=2&&((data[0]==-1&&data[1]==-2)||(data[0]==-2&&data[1]==-1)))return new String(data,StandardCharsets.UTF_16);
-        try{return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data)).toString();}
-        catch(CharacterCodingException e){return new String(data,Charset.forName("EUC-KR"));}
+    static String decode(byte[] data){return LyricInput.decode(data);}
+    final Map<String,Uri> lyricCandidates=new HashMap<>();
+    void checkEmbedded(Song song,Uri uri){
+        if(manual(song.id).exists()||lyric(song.id).isFile())return;
+        if(!song.fileName.toLowerCase(Locale.ROOT).matches(".*\\.(flac|mp3)$"))return;
+        try(InputStream in=resolver.openInputStream(uri)){
+            if(in==null)return;
+            String text=LyricInput.read(in);
+            if(!text.isEmpty()&&text.indexOf('\0')<0&&text.getBytes(StandardCharsets.UTF_8).length<=LyricInput.LIMIT){
+                write(new AtomicFile(lyric(song.id)),text.getBytes(StandardCharsets.UTF_8));
+                song.revision=lyric(song.id).lastModified();song.sub="embedded";
+            }
+        }catch(Exception ignored){}
     }
     void importLyrics(String id,Uri uri)throws Exception{
         cacheLyrics(id,uri);
@@ -171,6 +184,13 @@ final class Catalog {
                 String line=lines[j%lines.length];
                 if(i==0&&j%lines.length==0)line="<"+stamp(sec)+">하루가 <"+stamp(sec+1)+">저무는 <"+stamp(sec+2)+">창가에";
                 if(i==0&&j%lines.length==4)line="<"+stamp(sec)+">우리의 <"+stamp(sec+1)+">여름이 <"+stamp(sec+2)+">저물어";
+                if(i==0){
+                    int n=j%lines.length;
+                    String sub=SUMMER_TRANSLATION[n];
+                    if(n==0)sub="<"+stamp(sec)+">By the <"+stamp(sec+1)+">window <"+stamp(sec+2)+">at day's end";
+                    if(n==4)sub="<"+stamp(sec)+">Our <"+stamp(sec+1)+">summer <"+stamp(sec+2)+">fades away";
+                    line+="||"+sub;
+                }
                 s.append("[").append(stamp(sec)).append("]").append(line).append('\n');
             }
             return s.toString();
@@ -330,6 +350,7 @@ final class Catalog {
             old.uri=uri.toString();stats.changed++;
         }
         excluded.remove(canonical);
+        if(sub==null&&(old!=t||!auto))checkEmbedded(t,uri);
         if(sub!=null&&(!auto||!subTag.equals(t.sub))&&!manual(id).isFile())try{
             cacheLyrics(id,sub);t.sub=subTag;stats.changed++;
         }catch(Exception e){stats.failed++;}
@@ -380,12 +401,22 @@ final class Catalog {
                     else if((mime!=null&&mime.startsWith("audio/"))||lower.matches(".*\\.(mp3|wav|ogg|opus|m4a|flac|aac|webm)$"))tracks.put(uri,name);
                 }
             }catch(Exception e){stats.failed++;continue;}
+            Map<String,Uri> possible=new HashMap<>();
+            for(Map.Entry<String,Uri> e:subs.entrySet()){
+                String key=LyricInput.key(e.getKey());
+                if(!key.isEmpty())LyricBatch.unique(possible,key,e.getValue());
+            }
             for(Map.Entry<Uri,String> item:tracks.entrySet()){
                 try{
                     Uri u=item.getKey(),sub=subs.get(nameKey(item.getValue()));
                     String tag=sub==null?"":sub.toString()+Arrays.toString(info.get(sub));
                     String id=register(u,item.getValue(),info.get(u),sub,tag,auto,"",stats);
                     if(id.isEmpty())continue;
+                    lyricCandidates.remove(id);
+                    if(sub==null){
+                        Uri candidate=possible.get(LyricInput.key(nameKey(item.getValue())));
+                        if(candidate!=null)lyricCandidates.put(id,candidate);
+                    }
                     present.add(id);
                     if(stats.first.isEmpty())stats.first=id;
                     if(++stats.read%50==0)progress.update(stats.read);
