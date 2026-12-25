@@ -8,7 +8,7 @@ try{
  $java="$env:JAVA_HOME\bin"
  $src='app\src\main'
  $build='build'
- $dest='build\SyncNoteMusic-Android-1.9.1.apk'
+ $dest='build\SyncNoteMusic-Android-3.2.0.apk'
  function Invoke-BuildTool([string]$Tool){
   & $Tool @args
   if($LASTEXITCODE -ne 0){throw "Failed: $Tool (exit $LASTEXITCODE)"}
@@ -16,6 +16,14 @@ try{
  foreach($p in @("$java\javac.exe","$tools\aapt2.exe",$jar)){if(!(Test-Path -LiteralPath $p)){throw "Missing $p"}}
  New-Item -Type Directory -Path build,build\assets -Force|Out-Null
  if(!(Test-Path build\assets\demo5.wav) -or (Get-Item demo\composer.js).LastWriteTime -gt (Get-Item build\assets\demo5.wav).LastWriteTime -or (Get-Item demo\render.cjs).LastWriteTime -gt (Get-Item build\assets\demo5.wav).LastWriteTime){Invoke-BuildTool node demo/render.cjs}
+ # The Android host serves only explicitly allowed local WebView assets.
+ $hostSource=Get-Content "$src/java/com/syncnote/music/MainActivity.java" -Raw
+ $allowed=[regex]::Match($hostSource,'p\.matches\("/\(index[^"]+').Value.Replace('\\.','.')
+ $html=Get-Content "$src/assets/index.html" -Raw
+ foreach($match in [regex]::Matches($html,'(?:src|href)="([a-z0-9.-]+\.(?:css|js))"')){
+  $asset=$match.Groups[1].Value
+  if(!$allowed.Contains($asset) -or !(Test-Path -LiteralPath "$src/assets/$asset")){throw "Missing WebView asset access: $asset"}
+ }
  Copy-Item "$src\assets\*" build\assets -Force
  $job="build\stage-"+[guid]::NewGuid().ToString('N')
  New-Item -Type Directory -Path "$job\classes","$job\dex","$job\gen" -Force|Out-Null

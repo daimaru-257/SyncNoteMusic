@@ -36,7 +36,7 @@ final class Sound {
     }
     void set(JSONObject obj){
         normalize=obj.optBoolean("level");enabled=obj.optBoolean("eq");
-        seconds=Math.max(0,Math.min(10,obj.optInt("fade")));
+        seconds=Math.max(-1,Math.min(10,obj.optInt("fade")));
         SharedPreferences.Editor e=cache.edit().putBoolean("level",normalize).putBoolean("eq",enabled).putInt("fade",seconds);
         JSONArray values=obj.optJSONArray("bands");
         if(values!=null)for(int i=0;i<5;i++){

@@ -45,7 +45,13 @@ public final class Playback extends Service {
     void countPlay(){
         if(since==0)since=SystemClock.elapsedRealtime();
         SharedPreferences.Editor editor=stats.edit().putLong("last."+id,System.currentTimeMillis());
-        if(!counted){editor.putLong("count."+id,stats.getLong("count."+id,0)+1);counted=true;}
+        if(!counted){
+            // The service also receives starts from the notification and widget.
+            SharedPreferences days=getSharedPreferences("daily-plays",0);
+            int slot=days.getInt("next",0);
+            String stamp=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date());
+            days.edit().putString("p"+slot,stamp+" "+id).putInt("next",(slot+1)%3000).apply();
+            editor.putLong("count."+id,stats.getLong("count."+id,0)+1);counted=true;}
         editor.apply();
     }
     void volumes(){
@@ -58,11 +64,17 @@ public final class Playback extends Service {
             }
         }catch(Exception ignored){}
     }
+    int mixOverlap(){
+        Catalog.Song left=library.songs.get(id),right=library.songs.get(nextId);
+        boolean album=left!=null&&right!=null&&!left.album.isEmpty()&&!"기타 앨범".equals(left.album)
+                &&left.album.equals(right.album)&&left.artist.equals(right.artist);
+        return MixPlan.overlap(sound.seconds,duration(),nextPlayer.getDuration(),album);
+    }
     final Runnable fadeStep=new Runnable(){
         public void run(){
             if(!ready||!want||!nextReady||nextPlayer==null||sound.seconds==0||linked||a>=0||repeat==2||speed!=1)return;
             try{
-                int span=Math.min(sound.seconds*1000,Math.min(duration(),nextPlayer.getDuration())/2);
+                int span=mixOverlap();
                 int remain=duration()-position();
                 if(span<150)return;
                 if(remain>span){h.postDelayed(this,Math.max(10,remain-span));return;}
@@ -149,6 +161,7 @@ public final class Playback extends Service {
         publish();signal();return true;
     }
     boolean rewinding;
+    boolean lowPower;
     long sleepEnd,storedAt;
     float speed=1;
     boolean ready,want,foreground,interrupted;
@@ -245,6 +258,10 @@ public final class Playback extends Service {
             .put("limit",rehearsal==null?0:rehearsal.limit)
             .put("waiting",Math.max(0,waitingUntil-SystemClock.elapsedRealtime()));
         s.put("route",route).put("routeLabel",routeLabel);
+        if(fading&&nextPlayer!=null){
+            try{s.put("overlapAt",Math.max(0,nextPlayer.getCurrentPosition()));}
+            catch(IllegalStateException ignored){}
+        }
         if(full)s.put("sound",sound.json()).put("queue",new JSONArray(queue)).put("shuffled",shuffled).put("linear",new JSONArray(linear));
         return s;
     }
@@ -269,11 +286,11 @@ public final class Playback extends Service {
             if(want&&sleepEnd>0&&sleepEnd-now<=sleepFade)volumes();
             if(want&&ready){
 
-                if(now-storedAt>5000){persist();storedAt=now;}
+                if(now-storedAt>=5000){persist();storedAt=now;}
             }
             if(listener!=null&&(want||sleepEnd>0))listener.changed(false);
             if(want||sleepEnd>0){
-                long delay=listener==null?5000:want?110:1000;
+                long delay=listener==null?5000:want?(lowPower?210:110):1000;
                 if(sleepEnd>0){
                     long left=sleepEnd-now;
                     if(want&&sleepFade>0)delay=Math.min(delay,left>sleepFade?left-sleepFade:100);
@@ -328,14 +345,23 @@ public final class Playback extends Service {
         pause();error("오디오 재생을 시작할 수 없습니다. 앱을 열고 다시 시도하세요.");return false;
     }
     void error(String msg){if(listener!=null)listener.error(msg);}
+    // Keep long sessions responsive when a provider stops responding.
+    long lastServerRetry=-60000;
+    final Runnable prepareTimeout=()->{
+        if(player!=null&&!ready)fail("playback_timeout","재생 준비 시간이 초과됐습니다. 음원 연결을 확인하고 다시 시도하세요.");
+    };
     void release(){
+        h.removeCallbacks(prepareTimeout);
         recordTime();since=0;counted=false;
         if(currentChannel!=null){currentChannel.close();currentChannel=null;}
         clearNext();h.removeCallbacks(loopBoundary);MediaPlayer old=player;player=null;ready=false;
         if(old!=null){old.setOnCompletionListener(null);old.setOnPreparedListener(null);old.release();}
     }
     void fail(){
-        initial=position();release();pause();Journal.record(this,"playback_error");error("재생할 수 없습니다. 폴더 접근 권한이나 음원 형식을 확인하세요.");
+        fail("playback_error","재생할 수 없습니다. 폴더 접근 권한이나 음원 형식을 확인하세요.");
+    }
+    void fail(String event,String message){
+        initial=position();release();pause();Journal.record(this,event);error(message);
     }
     void source(MediaPlayer p,String key)throws Exception{
         Catalog.Song t=library.songs.get(key);
@@ -344,7 +370,7 @@ public final class Playback extends Service {
             try(AssetFileDescriptor fd=getAssets().openFd("demo"+key.substring(1)+".wav")){
                 p.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
             }
-        }else p.setDataSource(this,Uri.parse(t.uri));
+        }else p.setDataSource(this,Uri.parse(t.playbackUri()));
     }
     void updateRoute(){
         if(player==null||!ready)return;
@@ -367,8 +393,21 @@ public final class Playback extends Service {
     }
     void watch(MediaPlayer p){
         p.addOnRoutingChangedListener((AudioRouting.OnRoutingChangedListener)router->{if(router==player)updateRoute();},h);
-        p.setOnErrorListener((mp,w,x)->{if(mp==player)fail();return true;});
-        p.setOnSeekCompleteListener(mp->{if(mp==player&&ready){rewinding=false;scheduleLoop();if(sound.seconds>0&&want&&nextPlayer==null)reprime();state();persist();if(listener!=null)listener.changed(false);}});
+        p.setOnErrorListener((mp,w,x)->{
+            if(mp!=player)return true;
+            long now=SystemClock.elapsedRealtime();
+            if(w==MediaPlayer.MEDIA_ERROR_SERVER_DIED&&want&&now-lastServerRetry>=60000){
+                lastServerRetry=now;
+                Journal.record(this,"playback_retry");
+                load(id,true,prefs.getString("song","").equals(id)?prefs.getInt("position",0):0);
+            }else if(x==MediaPlayer.MEDIA_ERROR_IO||x==MediaPlayer.MEDIA_ERROR_TIMED_OUT)
+                fail("playback_io","음원을 읽지 못했습니다. 저장장치와 폴더 권한을 확인하세요.");
+            else if(x==MediaPlayer.MEDIA_ERROR_UNSUPPORTED||x==MediaPlayer.MEDIA_ERROR_MALFORMED)
+                fail("playback_format","지원되지 않거나 손상된 음원입니다. 다른 파일을 선택하세요.");
+            else fail();
+            return true;
+        });
+        p.setOnSeekCompleteListener(mp->{if(mp==player&&ready){rewinding=false;scheduleLoop();if(sound.seconds!=0&&want&&nextPlayer==null)reprime();state();persist();if(listener!=null)listener.changed(false);}});
         p.setOnCompletionListener(mp->{
             if(mp!=player||!want)return;
             if(sleepAfter){sleepAfter=false;pause();seek(0);return;}
@@ -410,7 +449,7 @@ public final class Playback extends Service {
                 if(mp!=nextPlayer)return;
                 nextReady=true;nextChannel=sound.new Channel(mp,library.songs.get(nextId));
                 nextChannel.configure();volumes();
-                if(sound.seconds>0)h.post(fadeStep);
+                if(mixOverlap()>0)h.post(fadeStep);
                 else try{player.setNextMediaPlayer(mp);linked=true;}catch(Exception e){clearNext();}
             });
             p.prepareAsync();
@@ -442,11 +481,12 @@ public final class Playback extends Service {
             source(p,key);watch(p);
             p.setOnPreparedListener(mp->{
                 if(mp!=player)return;
+                h.removeCallbacks(prepareTimeout);
                 ready=true;currentChannel=sound.new Channel(mp,t);currentChannel.configure();
                 if(initial>0&&initial<duration())mp.seekTo(initial,MediaPlayer.SEEK_CLOSEST);
                 if(want)begin();else{publish();signal();}
             });
-            p.prepareAsync();publish();signal();
+            p.prepareAsync();h.postDelayed(prepareTimeout,30000);publish();signal();
         }catch(Exception e){fail();}
     }
     void begin(){
@@ -488,7 +528,7 @@ public final class Playback extends Service {
         int len=duration();initial=Math.max(0,len>0?Math.min(ms,len):ms);
         h.removeCallbacks(loopBoundary);
         if(ready&&player!=null){
-            if(sound.seconds>0)clearNext();
+            if(sound.seconds!=0)clearNext();
             rewinding=rehearsal!=null;
             player.seekTo(initial,MediaPlayer.SEEK_CLOSEST);
         }
@@ -577,7 +617,8 @@ public final class Playback extends Service {
                 }
                 break;
             case "timer":
-                sleepAfter=false;
+                // End-of-track sleep disarms preloading. A timed sleep must re-arm it.
+                if(sleepAfter){sleepAfter=false;reprime();}
                 sleepFade=Math.max(0,Math.min(60,j.optInt("fade",30)))*1000;
                 sleepEnd=value>0?SystemClock.elapsedRealtime()+Math.min(180,value)*60000L:0;
                 volumes();break;

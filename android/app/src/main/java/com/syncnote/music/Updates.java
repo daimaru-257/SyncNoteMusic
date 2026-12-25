@@ -44,7 +44,22 @@ public final class Updates extends JobService {
         try{
             if(System.currentTimeMillis()-p.getLong("since",0)<600000&&c.getPackageManager().getPackageInstaller().getSessionInfo(id)!=null)return true;
         }catch(RuntimeException ignored){}
-        abandon(c,id);return false;
+        abandon(c,id);failed(c,"기기 설치 응답이 만료됐습니다. 지금 설치를 다시 누르세요.");return false;
+    }
+    private static String installMessage(int status){
+        switch(status){
+            case PackageInstaller.STATUS_FAILURE_STORAGE:return "저장 공간이 부족합니다. 여유 공간을 확보하고 다시 설치하세요.";
+            case PackageInstaller.STATUS_FAILURE_BLOCKED:return "기기가 설치를 차단했습니다. 설치 권한과 기기 정책을 확인하세요.";
+            case PackageInstaller.STATUS_FAILURE_ABORTED:return "설치를 취소했습니다. 원하시면 지금 설치를 다시 누르세요.";
+            case PackageInstaller.STATUS_FAILURE_CONFLICT:return "설치된 앱과 충돌합니다. 동일한 배포처의 서명된 버전을 확인하세요.";
+            case PackageInstaller.STATUS_FAILURE_INCOMPATIBLE:return "이 기기와 호환되지 않습니다. Android 버전을 확인하세요.";
+            case PackageInstaller.STATUS_FAILURE_INVALID:return "설치 파일을 사용할 수 없습니다. 받은 파일을 지우고 다시 받으세요.";
+            default:return "설치를 마치지 못했습니다. 앱 업데이트에서 다시 시도하세요.";
+        }
+    }
+    private static void failed(Context c,String message){
+        prefs(c).edit().putString("failure",message).putBoolean("defer",true).apply();
+        Journal.record(c,"update_install");notice=message;
     }
     private static void abandon(Context c,int id){
         try{c.getPackageManager().getPackageInstaller().abandonSession(id);}catch(Exception ignored){}
@@ -63,6 +78,7 @@ public final class Updates extends JobService {
                 .put("busy",pending?"install":busy).put("notice",notice).put("last",p.getLong("last",0))
                 .put("daily",p.getBoolean("daily",true)).put("wifi",p.getBoolean("wifi",true))
                 .put("auto",automatic(a)).put("supported",Build.VERSION.SDK_INT>=31)
+                .put("failure",p.getString("failure","")).put("playbackBusy",playbackBusy)
                 .put("permission",allowed(a)).put("defer",p.getBoolean("defer",false))
                 .put("hidden",r!=null&&r.version.equals(p.getString("hidden",""))));
         }catch(Exception ignored){}
@@ -140,6 +156,8 @@ public final class Updates extends JobService {
             }
         };
         main.postDelayed(pendingApply,GRACE_MS);
+        String at=android.text.format.DateFormat.format("HH:mm:ss",System.currentTimeMillis()+GRACE_MS).toString();
+        android.widget.Toast.makeText(c,"업데이트 설치 예정 "+at+" · 앱을 다시 열면 취소됩니다.",android.widget.Toast.LENGTH_LONG).show();
         // A cached process can be frozen or killed. Give the system job a
         // deadline as well, without an exact alarm or a foreground service.
         try{
@@ -219,7 +237,7 @@ public final class Updates extends JobService {
                 ReleaseFeed r=cached(c);
                 if(action.equals("cleanup")){
                     file(c).delete();verified=false;
-                    p.edit().remove("version").remove("session").remove("last").remove("attempt").apply();
+                    p.edit().remove("failure").remove("version").remove("session").remove("last").remove("attempt").apply();
                 }else if(action.equals("check")||action.equals("daily")){
                     p.edit().putLong("attempt",System.currentTimeMillis()).apply();
                     ReleaseFeed next=ReleaseFeed.latest();
@@ -229,14 +247,14 @@ public final class Updates extends JobService {
                             if(file(c).exists()&&!file(c).delete())throw new IOException();
                             verified=false;
                             p.edit().putString("version",next.version).putString("digest",next.digest).putLong("size",next.size)
-                                .remove("hidden").remove("defer").apply();
+                                .remove("failure").remove("hidden").remove("defer").apply();
                         }
                     }else if(r!=null){file(c).delete();verified=false;p.edit().remove("version").apply();}
                     p.edit().putLong("last",System.currentTimeMillis()).putString("latest",next.version).apply();
                     notice=newer?"새 버전을 사용할 수 있습니다.":"새로 설치할 정식 버전이 없습니다.";
                 }else if(action.equals("clear")){
                     if(file(c).exists()&&!file(c).delete())throw new IOException();
-                    verified=false;notice="받은 파일을 삭제했습니다.";
+                    p.edit().remove("failure").remove("defer").apply();verified=false;notice="받은 파일을 삭제했습니다.";
                 }else if(r!=null){
                     if(action.equals("download")){
                         if(p.getBoolean("wifi",true)&&!wifi(c)){
@@ -248,16 +266,20 @@ public final class Updates extends JobService {
                     if(cancel)throw new InterruptedIOException();
                     busy="verify";update();
                     try{verify(c,r);}catch(Exception e){
-                        verified=false;file(c).delete();notice="파일 무결성, 앱 서명 또는 버전이 맞지 않아 설치를 차단했습니다.";return;
+                        Journal.record(c,"update_verify");verified=false;file(c).delete();notice="파일 무결성, 앱 서명 또는 버전이 맞지 않아 설치를 차단했습니다.";return;
                     }
                     verified=true;notice="검증이 끝났습니다. 설치할 수 있습니다.";
                     if(action.equals("install")||action.equals("apply"))install(c,r,action.equals("apply"),epoch);
                 }
             }catch(Exception e){
+                if(!cancel){
+                    if(action.equals("install")||action.equals("apply"))failed(c,"설치 요청에 실패했습니다. 설치 권한과 저장 공간을 확인하세요.");
+                    else Journal.record(c,action.equals("download")?"update_download":"update_network");
+                }
                 if(cancel)notice="다운로드를 멈췄습니다. 나중에 이어받을 수 있습니다.";
                 else if(action.equals("check")||action.equals("daily"))notice="GitHub에 연결하거나 배포 정보를 확인할 수 없습니다. 잠시 후 다시 확인하세요.";
                 else if(action.equals("download"))notice="다운로드가 중단됐습니다. 연결 상태와 저장 공간을 확인하세요.";
-                else notice="업데이트를 완료하지 못했습니다. 다시 시도해 주세요.";
+                else if(!action.equals("apply")&&!action.equals("install"))notice="업데이트를 완료하지 못했습니다. 다시 시도해 주세요.";
             }finally{
                 downloading=null;
                 main.post(()->{
@@ -348,7 +370,7 @@ public final class Updates extends JobService {
             Intent result=new Intent(c,Result.class).setAction(c.getPackageName()+".UPDATE_RESULT");
             int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
             PendingIntent pending=PendingIntent.getBroadcast(c,id,result,flags);
-            if(!prefs(c).edit().putInt("session",id).putLong("since",System.currentTimeMillis()).putBoolean("scheduled",auto).commit())throw new IOException();
+            if(!prefs(c).edit().remove("failure").putInt("session",id).putLong("since",System.currentTimeMillis()).putBoolean("scheduled",auto).commit())throw new IOException();
             notice="Android 설치 확인을 기다리고 있습니다.";
             s.commit(pending.getIntentSender());committed=true;
         }finally{
@@ -370,10 +392,11 @@ public final class Updates extends JobService {
                 if(!p.getBoolean("scheduled",false)&&a!=null&&a.visible&&confirm!=null){
                     try{a.startActivity(confirm);return;}catch(RuntimeException ignored){}
                 }
-                abandon(c,id);notice="기기 승인이 필요합니다. 지금 설치를 선택하세요.";
+                abandon(c,id);failed(c,"기기 승인이 필요합니다. 지금 설치를 선택하세요.");
             }else{
-                p.edit().remove("session").putBoolean("defer",true).apply();
-                notice=status==PackageInstaller.STATUS_SUCCESS?"설치가 완료되었습니다.":"설치가 취소되었거나 완료되지 않았습니다. 다시 시도할 수 있습니다.";
+                p.edit().remove("session").apply();
+                if(status==PackageInstaller.STATUS_SUCCESS){p.edit().remove("failure").remove("defer").apply();notice="설치가 완료되었습니다.";}
+                else failed(c,installMessage(status));
             }
             update();
         }

@@ -2,20 +2,21 @@
 // Use each native playback report as the authority. Interpolate only between
 // reports, never advancing the player, LRC editor or seek field on a UI clock.
 let fillFrame=0, idleTimer=0, queueReturn='cover', recentPlays=[], playingKey='';
-const quietMotion=()=>backdrop.limited||!Element.prototype.animate;
+const quietMotion=()=>prefs.transitions==='off'||backdrop.limited||!Element.prototype.animate;
 const focusLyrics=()=>$('player').classList.contains('reading');
 function fillWords(now){
  cancelAnimationFrame(fillFrame);
  const groups=[];
- for(const index of [active-1,active]){
+ for(const index of [...extraPlaying,active]){
   const line=$('lines').children[index];
   if(!line?.classList.contains('active'))continue;
   const row=doc.rows[index];
-  const end=row.end??followingRow(doc,index)?.start??(lengthMs-doc.adjust-delta);
+  const end=row.until??row.end??(cueRow===doc.rows&&cueIndex===active&&cuePlan?cuePlan.start:followingRow(doc,index)?.start)??(lengthMs-doc.adjust-delta);
   for(const span of line.querySelectorAll('[data-start]')){
    const start=+span.dataset.start,next=Number(span.nextElementSibling?.dataset.start);
    const finish=next>start?next:end;
    span.classList.toggle('sung',now>=start);
+   span.classList.toggle('singing',now>=start&&now<finish&&!quietMotion()&&!backdrop.eco);
    span.style.removeProperty('--fill');
    if(finish>start&&now>=start&&now<finish&&!quietMotion())groups.push({span,start,finish});
   }
@@ -28,15 +29,13 @@ function fillWords(now){
    const amount=clamp((now+elapsed*speed-start)/(finish-start),0,1);
    span.style.setProperty('--fill',(amount*100).toFixed(2)+'%');
   }
-  if(playing&&statsReady&&!seeking&&elapsed<180&&mode==='lyric'&&!document.hidden&&!$('player').hidden)
+  if(!backdrop.eco&&playing&&statsReady&&!seeking&&elapsed<180&&mode==='lyric'&&!document.hidden&&!$('player').hidden)
    fillFrame=requestAnimationFrame(frame);
  }
  frame(stamp);
 }
 function alignLyrics(line,force){
- const root=$('lines'),ratio=immersive ? .36 : focusLyrics() ? .09 : innerHeight<620 ? .22 : .48;
- const y=root.scrollTop+line.getBoundingClientRect().top-root.getBoundingClientRect().top-root.clientHeight*ratio;
- root.scrollTo({top:Math.max(0,y),behavior:force||quietMotion()?'auto':'smooth'});
+ cascadeTo(line,force);
 }
 function reading(on){
  if(on===focusLyrics())return;
@@ -47,12 +46,12 @@ function reading(on){
   $(key).toggleAttribute('inert',on);
  }
  if(!on&&!quietMotion()&&!player.hidden&&mode==='lyric'&&!immersive)
-  bar.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],{duration:270,easing:'ease-out'});
+  bar.animate([{opacity:0,transform:'translateY(22px)'},{opacity:1,transform:'none'}],motionTiming(270));
  const line=$('lines').children[active];
  if(line&&!hold&&mode==='lyric'&&!player.hidden)alignLyrics(line,false);
 }
 function canRead(){
- return playing&&mode==='lyric'&&!immersive&&!$('player').hidden&&!document.hidden&&!sheetType&&
+ return playing&&!listening&&!$('player').classList.contains('wideLyrics')&&mode==='lyric'&&!immersive&&!$('player').hidden&&!document.hidden&&!sheetType&&
   !seeking&&!hold&&doc.rows.length&&prefs.hideTransport!==false&&!matchMedia('(orientation:landscape) and (max-height:620px)').matches;
 }
 function resetControls(){
@@ -112,12 +111,13 @@ function endTravel(){
  travel=[];
 }
 function animateStage(el,steps,duration=350,temporary=false){
- const animation=el.animate(steps,{duration,easing:'cubic-bezier(.22,.78,.21,1)'});
+ const animation=el.animate(steps,motionTiming(duration));
  const item={animation,el,temporary};travel.push(item);
  animation.onfinish=()=>{if(temporary)el.remove();travel=travel.filter(x=>x!==item)};
 }
-function visibleArt(){return mode==='cover'?$('cover'):$('thumb')}
+function visibleArt(){return mode==='cover'||$('player').matches('.wideLyrics,.wideQueue')?$('cover'):$('thumb')}
 function artFlight(source,dest,ms){
+ if(prefs.stillCover)return;
  const target=dest.getBoundingClientRect();
  if(!source.width||!target.width)return;
  const tile=dest.cloneNode(true);tile.removeAttribute('id');tile.setAttribute('aria-hidden','true');tile.tabIndex=-1;
@@ -139,6 +139,7 @@ function travelView(open,from,rect,canvas){
  artFlight(from,target,390);
 }
 function switchPane(name){
+ abortScrub();
  if(name==='library'&&view==='player'&&!splitView()){lastPane=mode;lastKey=id}
  if(view===name||splitView()||immersive||quietMotion()||!song||$('mini').hidden){
   view=name;panes();resetControls();return;
@@ -155,6 +156,7 @@ function switchPane(name){
  travelView(open,from,rect||$('mini').getBoundingClientRect(),canvas);
 }
 function switchStage(next){
+ abortScrub();stopCascade();
  const previous=mode,animate=previous!==next&&!quietMotion()&&!immersive&&!$('player').hidden;
  if(animate)endTravel();
  const source=animate?visibleArt().getBoundingClientRect():null;
@@ -174,7 +176,9 @@ function switchStage(next){
  if(list)drawQueue();
  if(animate){
   const panel=cover?$('visual'):list?$('stageQueue'):$('lines');
-  animateStage(panel,[{opacity:0,transform:'translateY(15px)'},{opacity:1,transform:'none'}]);
+  const lateral=listening&&!cover&&previous!=='cover';
+  const shift=lateral?'translateX('+(list?'5%':'-5%')+')':'translateY(15px)';
+  animateStage(panel,[{opacity:0,transform:shift},{opacity:1,transform:'none'}],lateral?280:330);
   if(cover||previous==='cover'){
    artFlight(source,visibleArt(),350);
    animateStage($('nowInfo'),[{opacity:.1,transform:cover?'translateY(-16px)':'translateY(16px)'},{opacity:1,transform:'none'}]);
@@ -194,11 +198,12 @@ function queueRow(t,index){
  const play=btn('',()=>{
   if(t.missing)return reconnect(t);
   if(!queue.includes(t.id)){
-   const next=queue.slice();next.splice(next.indexOf(id)+1,0,t.id);putQueue(next);
+   const next=queue.slice();next.splice(next.indexOf(id)+1,0,t.id);commitOrder(next);
   }
   send('open',{id:t.id});
  },null,'playRow');
  play.append(pic,desc(t.title,t.artist));row.append(play);
+ if(musicLayout())queueChoices(row,t,index);
  if(index>=0){
   const handle=iconBtn('grip','순서 변경',()=>openQueue());
   let drag=null;
@@ -223,7 +228,7 @@ function queueRow(t,index){
    if(!drag?.moved){drag=null;return}
    const step=drag.step;handle.onpointercancel();handle.onclick=null;
    if(step&&queue[index]===t.id){
-    const next=queue.slice();next.splice(index,1);next.splice(index+step,0,t.id);putQueue(next);
+    const next=queue.slice();next.splice(index,1);next.splice(index+step,0,t.id);commitOrder(next);
    }
    drawQueue(true);
   };
@@ -237,11 +242,11 @@ function drawQueue(keep=false){
  const mix=$('queueMix'),again=$('queueRepeat');
  mix.classList.toggle('lit',shuffled);mix.setAttribute('aria-pressed',shuffled);
  again.classList.toggle('lit',repeat>0);icon(again,repeat===2?'one':'repeat',['반복 끔','전체 반복','한 곡 반복'][repeat]);
- const history=recentPlays.map(lookup).filter(Boolean);
+ const history=recentPlays.map(lookup).filter(inShelf);
  $('queueClear').hidden=!history.length;$('queueClear').parentElement.hidden=!history.length;
  $('pastTracks').replaceChildren(...history.map(t=>queueRow(t,-1)));
  const root=$('nextTracks'),start=queue.indexOf(id)+1;
- root.replaceChildren();$('nextTitle').textContent='다음 곡  ·  '+(queue.length-start);
+ paintQueueTime();root.replaceChildren();$('nextTitle').textContent='다음 곡  ·  '+(queue.length-start);
  let i=start;
  function more(){
   const end=Math.min(i+50,queue.length);
@@ -275,63 +280,109 @@ function jumpMenu(t){
 function openDetail(t,kind){
  if(!t)return;
  closeSheet();
- const previous=inside?.detail&&inside.detail!==kind?{...inside,parent:null}:null;
+ const previous=snapshotShelf();
+ // Repeated album/artist links must not grow an unbounded history.
+ let cursor=previous;
+ for(let n=0;cursor?.inside?.parent;n++,cursor=cursor.inside.parent){
+  if(n>=9){cursor.inside.parent=null;break}
+ }
  tab=kind==='album'?1:4;
  inside={detail:kind,name:t[kind]||(kind==='album'?'앨범 정보 없음':'아티스트 정보 없음'),ref:t.id,parent:previous};
  $('searchbox').hidden=true;$('query').value='';
  chooseView('library');renderLibrary();
 }
 function exitDetail(){
- const prev=inside?.parent;
- if(prev){inside=prev;tab=prev.detail==='album'?1:4}
- else inside=null;
+ const prev=inside?.parent||(inside&&inside===searchListReturn?.l?searchListReturn.parent:null);
+ searchListReturn=null;
+ if(prev){restoreShelf(prev);return}
+ if(musicLayout()&&inside?.hub){musicGo('home');return}
+ inside=null;
  renderLibrary();if(tab===4&&!inside)send('statistics');
 }
 function detailTracks(ref,kind){
  if(!ref)return [];
  const key=albumKey(ref);
- return tracks.filter(t=>isDemo(t)===isDemo(ref)&&(kind==='artist'?t.artist===ref.artist:albumKey(t)===key));
+ return tracks.filter(t=>inShelf(t)&&isDemo(t)===isDemo(ref)&&(kind==='artist'?t.artist===ref.artist:albumKey(t)===key));
 }
-function detailPage(root,items,top){
+function detailPage(root,items,top,expanded=0,side=0){
  const kind=inside.detail,artist=kind==='artist',ref=lookup(inside.ref);
  if(!ref){root.append(node('p','empty','보관함에서 곡을 찾을 수 없습니다.'));return}
  root.className='detailPage';
  const hero=node('section','detailHero'+(artist?' musician':'')),pic=node('i');art(pic,ref);
  if(ref.cover&&(!isDemo(ref)||ref.custom))pic.style.backgroundImage='url("art/'+ref.id+'?v='+ref.cover+'")';
  const heading=node('h2','',inside.name);
+ if(!artist)hero.classList.add('albumHero');
  hero.append(pic,heading);
+ pic.setAttribute('role','button');pic.tabIndex=0;pic.setAttribute('aria-label','표지 확대');
+ pic.onclick=()=>zoomArt(ref);pic.onkeydown=e=>{if(e.key==='Enter'||e.key===' ')zoomArt(ref)};
+ const pin=iconBtn('pin','홈에 고정',()=>togglePin(ref,kind));
+ pin.setAttribute('aria-pressed',!!pinnedRef(ref,kind));pin.className='detailPin';hero.append(pin);
+ if(!artist){
+  const more=iconBtn('dots','앨범 메뉴',()=>collectionMenu(ref,'album'));more.className='detailMenu';hero.append(more)
+ }
  if(!artist)hero.append(btn(ref.artist||'아티스트 정보 없음',()=>openDetail(ref,'artist'),'right','artistLink'));
  const duration=items.reduce((n,t)=>n+(t.duration||0),0);
- hero.append(node('small','',items.length+'곡'+(duration?'  ·  '+Math.floor(duration/60000)+'분 '+Math.floor(duration/1000%60)+'초':'')));
+ hero.append(node('small','',(artist?new Set(items.map(albumKey)).size+'개 앨범 · ':'')+items.length+'곡'+(duration?'  ·  '+Math.floor(duration/60000)+'분 '+Math.floor(duration/1000%60)+'초':'')));
+ if(!artist){
+  const tags=[...new Set(items.map(t=>t.genre).filter(Boolean))];
+  const formats=[...new Set(items.map(t=>formatOf(t).toUpperCase()).filter(Boolean))];
+  const bits=[tags.slice(0,2).join(' / '),formats.slice(0,3).join(' · '),'가사 '+items.filter(link).length+' / '+items.length+'곡'];
+  const badge=btn(bits.filter(Boolean).join('  ·  ')+'  ›',()=>creditsPanel(ref),null,'albumTags');
+  badge.setAttribute('aria-label','대표 곡 크레딧과 음질');hero.append(badge);
+ }
  const actions=group(hero);
  for(const [key,label,ico] of [['all','재생','play'],['mix','셔플','shuffle']]){
   const b=btn(label,()=>$(key).click(),ico);b.disabled=!items.length;actions.append(b);
  }
+ if(artist)hero.append(artistStar(ref));
+ if(artist)hero.append(btn('아티스트 정보',()=>artistInfo(ref),'right','artistInfo'));
+ if(!artist&&items.length)group(hero).append(btn('트랙 순서',()=>arrangeAlbum(ref),'list'),btn('표지 일괄 적용',()=>coverPanel(detailTracks(ref,'album')),'folder'));
+ const modern=detailLayout();
+ if(modern)recordHeader(hero,ref,items);
  root.append(hero);
  if(artist){
   const albums=new Map();
   for(const t of items)if(!albums.has(albumKey(t)))albums.set(albumKey(t),t);
   const rail=node('div','albumRail'),all=[...albums.values()];
+  const albumLabels=new Map();
+  if(items.length)albumOrdering(root,all,ref,albumLabels);
+  if(modern){
+   rail.classList.add('recordGrid');
+   if(prefs.artistAlbumOrder==='title')for(const t of items){
+    const k=albumKey(t);
+    if(releaseNumber(t.releaseDate)>releaseNumber(albumLabels.get(k)))albumLabels.set(k,t.releaseDate)
+   }
+  }
   let pos=0;
   function moreAlbums(){
-   const end=Math.min(pos+24,all.length);
+   const end=Math.min(Math.max(pos+24,modern?side:Math.ceil(side/114)+10),all.length);
    while(pos<end){
     const t=all[pos++],card=btn('',()=>openDetail(t,'album')),artwork=node('i');art(artwork,t);
-    card.append(artwork,node('b','truncate',t.album||'앨범 정보 없음'));rail.append(card);
+    card.holdMenu=()=>collectionMenu(t,'album');card.append(artwork,node('b','truncate',t.album||'앨범 정보 없음'));
+    if(modern){
+     const year=albumLabels.get(albumKey(t));
+     if(year)card.append(node('small','',String(year).slice(0,4)))
+    }else if(prefs.artistAlbumOrder==='date')card.append(node('small','',String(albumLabels.get(albumKey(t))||'날짜 없음').slice(0,10)));
+    rail.append(card);
    }
+   if(modern)rail.dataset.visible=String(pos);
    if(pos<all.length){const b=btn('더 보기',()=>{b.remove();moreAlbums()},'right');rail.append(b)}
   }
   moreAlbums();
-  if(items.length)root.append(node('h3','','앨범'),rail);
+  if(items.length){root.append(rail);if(!modern)rail.scrollLeft=side}
  }
  root.append(node('h3','',artist?'보관함에 있는 곡':'수록곡'));
  let count=0;
  function moreTracks(){
-  const end=Math.min(count+80,items.length);
-  while(count<end)root.append(row(items[count++],items));
-  if(count<items.length){const b=btn('곡 더 보기',()=>{b.remove();moreTracks()},'down','action');root.append(b)}
+  const tail=modern?root.querySelector('.recordFooter'):null;
+  const end=Math.min(Math.max(expanded,count+80),items.length);root.dataset.limit=String(end);
+  while(count<end){
+   root.insertBefore(artist?row(items[count],items):albumLine(items[count],items,count),tail);count++;
+  }
+  if(count<items.length){const b=btn('곡 더 보기',()=>{b.remove();moreTracks()},'down','action');root.insertBefore(b,tail)}
  }
  moreTracks();
+ if(modern&&!artist&&items.length)recordFooter(root,ref,hero);
  if(!items.length)root.append(node('p','empty','검색 결과가 없습니다.'));
  root.scrollTop=top;
 }

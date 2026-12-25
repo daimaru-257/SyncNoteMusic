@@ -1,0 +1,36 @@
+/* Measure the library pane, including split and multi-window modes. */
+#library #shelf{--columns:2;--dense:2;--roomy:2}
+@container(min-width:456px){#library #shelf{--dense:3}}
+@container(min-width:550px){#library #shelf{--columns:3}}
+@container(min-width:602px){#library #shelf{--dense:4}}
+@container(min-width:680px){#library #shelf{--roomy:3}}
+@container(min-width:710px){#library #shelf{--columns:4}}
+@container(min-width:750px){#library #shelf{--dense:5}}
+@container(min-width:880px){#library #shelf{--roomy:4;--dense:6}}
+@container(min-width:970px){#library #shelf{--columns:5}}
+@container(min-width:1030px){#library #shelf{--dense:7}}
+@container(min-width:1110px){#library #shelf{--roomy:5}}
+@container(min-width:1141px){#library #shelf{--columns:6}}
+@container(min-width:1200px){#library #shelf{--dense:8}}
+@container(min-width:1340px){#library #shelf{--columns:7;--roomy:6;--dense:9}}
+@container(min-width:1530px){#library #shelf{--columns:8;--roomy:7;--dense:10}}
+#library[data-density=compact] #shelf{--columns:var(--dense)}
+#library[data-density=large] #shelf{--columns:var(--roomy)}
+#library #shelf.grid,#library .shelfCards,#library .facetGrid{grid-template-columns:repeat(var(--columns,2),minmax(0,1fr))}
+#library .pins h2{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#library .pins h2 button{color:var(--coral);font-size:15px;min-width:44px;min-height:44px}
+#content .navEditor .row{min-height:54px;gap:0;position:relative;margin:0;padding:0}
+#content .navEditor .row>button{min-width:42px;padding:0 5px;min-height:44px}
+#content .navEditor .row>.navSwitch{gap:6px;font-size:15px;letter-spacing:-.4px}
+#content .navEditor .moveGrip{touch-action:none;cursor:grab;color:var(--muted);user-select:none}
+#content .navEditor .moving{z-index:1;border-radius:12px;background:var(--card);box-shadow:0 4px 18px #0003}
+#content .navEditor .moving .moveGrip{cursor:grabbing;color:var(--coral)}
+.pinLabel{flex:1;min-width:0;padding-left:5px}
+.pinLabel .desc{display:block}
+.pinLabel .desc>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#content .layerChoices .group button{gap:4px;padding-inline:4px}
+#content .layerChoices .group button:disabled{opacity:.36}
+@media(max-width:370px){
+ #content .navEditor .row>button:not(.navSwitch){width:40px;min-width:40px}
+ #content .navEditor .row>.navSwitch{font-size:14px;padding:0;gap:3px}
+}

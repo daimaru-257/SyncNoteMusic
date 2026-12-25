@@ -44,7 +44,7 @@ final class Pcm {
                 try(AssetFileDescriptor fd=ctx.getAssets().openFd("demo"+song.id.substring(1)+".wav")){
                     ex.setDataSource(fd.getFileDescriptor(),fd.getStartOffset(),fd.getLength());
                 }
-            }else ex.setDataSource(ctx,Uri.parse(song.uri),null);
+            }else ex.setDataSource(ctx,Uri.parse(song.playbackUri()),null);
             MediaFormat format=null;String mime="";
             for(int i=0;i<ex.getTrackCount();i++){
                 MediaFormat f=ex.getTrackFormat(i);String m=f.getString(MediaFormat.KEY_MIME);

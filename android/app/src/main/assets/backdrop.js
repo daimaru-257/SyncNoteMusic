@@ -7,8 +7,25 @@ function albumBackdrop(canvas){
  // Reuse the sprite decode when quickly cycling through bundled demo art.
  let sprite=null;
  let texture=null,key='',generation=0,from=null,fadeStart=0,phase=0;
- let visible=false,foreground=true,battery=false,mode='auto',playing=false;
+ let visible=false,foreground=true,battery=false,ambient=false,mode='auto',playing=false;
  let scene='cover';
+ let level=-1,plugged=false,threshold=20,slow=false,idleMotion=true,transitions='normal';
+ const low=()=>!plugged&&threshold>0&&level>=0&&level<=threshold;
+ const economy=()=>mode==='eco'||(mode==='auto'&&low());
+ const canFade=()=>enabled()&&!economy()&&transitions!=='off'&&onScreen();
+ // Choose ink and button surface together from the unshaded artwork.
+ function controlPalette(pixels){
+  let sum=0;
+  for(let i=0;i<pixels.length;i+=3)sum+=.2126*pixels[i]+.7152*pixels[i+1]+.0722*pixels[i+2];
+  const light=sum*3/pixels.length;
+  document.getElementById('player').dataset.tone=light>155?'light':light<90?'dark':'mid';
+ }
+ function status(){
+  const power=level<0?'':level+'%'+(plugged?' · 전원 연결':'');
+  const label=battery||reduced.matches?'기기 설정으로 정지':mode==='off'?'끄기':
+   economy()?(mode==='eco'?'절약':'배터리 부족으로 절약'):'기본';
+  return {label,power,eco:economy(),paused:!idleMotion||economy()||!enabled()}
+ }
  let timer=0,raf=0,previous=0;
  const clip=(v,max)=>Math.min(max,Math.max(0,v));
  function fallback(hue){
@@ -45,6 +62,36 @@ function albumBackdrop(canvas){
   }
   return pixels
  }
+ // Three weighted color clusters from the downsampled cover, kept in linear arrays.
+ // Midtones and vivid pixels have more influence than bright borders or black bars.
+ function palette(data){
+  const seeds=[],weights=[];
+  for(let i=0;i<data.length;i+=3){
+   const r=data[i],g=data[i+1],b=data[i+2],l=(r+2*g+b)/4;
+   weights.push(.12+(1-Math.abs(l-128)/130)*(.7+(Math.max(r,g,b)-Math.min(r,g,b))/85));
+  }
+  const dist=(i,c)=>(data[i]-c[0])**2+(data[i+1]-c[1])**2+(data[i+2]-c[2])**2;
+  for(let n=0;n<3;n++){
+   let best=0,max=-1;
+   for(let i=0;i<data.length;i+=3){
+    const d=weights[i/3]*(n?Math.min(...seeds.map(c=>dist(i,c))):1);
+    if(d>max){max=d;best=i}
+   }
+   seeds.push(data.slice(best,best+3));
+  }
+  for(let pass=0;pass<5;pass++){
+   const bins=seeds.map(()=>[0,0,0,0]);
+   for(let i=0;i<data.length;i+=3){
+    let nearest=0;
+    for(let j=1;j<3;j++)if(dist(i,seeds[j])<dist(i,seeds[nearest]))nearest=j;
+    const bin=bins[nearest],w=weights[i/3];
+    bin[3]+=w;for(let k=0;k<3;k++)bin[k]+=data[i+k]*w;
+   }
+   bins.forEach((bin,j)=>{if(bin[3])for(let k=0;k<3;k++)seeds[j][k]=bin[k]/bin[3]});
+  }
+  return seeds;
+ }
+ let tones;
  const rgb=new Float32Array(3);
  function add(u,v,amount){
   const x=clip(u*last,last-.0001),y=clip(v*last,last-.0001);
@@ -58,9 +105,10 @@ function albumBackdrop(canvas){
  }
  function draw(now){
   if(!texture)return;
-  const f=from?clip((now-fadeStart)/850,1):1,blend=f*f*(3-2*f);
+  const f=from?clip((now-fadeStart)/(transitions==='fast'?430:740),1):1,blend=f*f*(3-2*f);
   const dst=out.data,t=phase;
   const vivid=scene==='lyric',sat=vivid?1.57:scene==='queue' ? .86 : .97;
+  const ax=.37*Math.sin(t*.91+1),ay=.37*Math.cos(t*.82+.5),bx=.36*Math.cos(1.27*t+2),by=.41*Math.sin(t+2);
   const s=Math.sin(t),c=Math.cos(t),s2=Math.sin(-1.43*t+.9),c2=Math.cos(-1.43*t+.9);
   for(let y=0;y<h;y++){
    const v=y/(h-1)-.5,drift=.095*Math.sin(6*v+t*1.6);
@@ -72,6 +120,13 @@ function albumBackdrop(canvas){
     add(.5+.92*(dx*c-dy*s),.5+.96*(dy*c+dx*s),.52);
     add(.5+dx*c2-dy*s2+.23*s,.5+dy*c2+dx*s2+.19*c,.48*mix);
     add(.5-dy*.95+.22*c,.5+dx*.95-.24*s,.48*(1-mix));
+    const wa=1/(.075+(dx-ax)**2+(dy-ay)**2);
+    const wb=1/(.09+(dx-bx)**2+(dy-by)**2);
+    const wc=1/(.07+(dx+ay)**2+(dy+bx)**2);
+    for(let k=0;k<3;k++){
+     const tone=(wa*tones[0][k]+wb*tones[1][k]+wc*tones[2][k])/(wa+wb+wc);
+     rgb[k]=.61*rgb[k]+.39*tone;
+    }
     const l=.213*rgb[0]+.715*rgb[1]+.072*rgb[2];
     // Soft highlights keep white controls readable even over a nearly white sleeve.
     const light=.5+.5*Math.sin(5*dx+2*dy+t*.8)*Math.cos(4*dy-t*.6);
@@ -97,17 +152,20 @@ function albumBackdrop(canvas){
  function tick(now){
   raf=0;
   if(!texture||!onScreen()){cancel();return}
-  const moving=playing&&enabled();
-  if(previous&&moving)phase+=Math.min(250,now-previous)*.000145;
+  const moving=(playing||ambient&&idleMotion&&!economy())&&enabled();
+  if(previous&&moving)phase+=Math.min(260,now-previous)*(slow?.35:1)*(playing ? .000145 : .000062);
   previous=now;
   draw(now);
   canvas.dataset.moving=String(moving);
-  if(moving||from)timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(tick)},mode==='eco'?150:55);
+  if(moving||from)timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(tick)},economy()?320:from?30:playing?80:160);
   else previous=0
  }
  function refresh(){
   cancel();
-  if(!enabled()||!onScreen())from=null;
+  if(!canFade())from=null;
+  canvas.dataset.policy=!enabled()?'off':economy()?'eco':'auto';
+  document.body.classList.toggle('economy',economy()||battery);
+  if(document.getElementById('motionStatus'))refreshMotionStatus();
   if(texture&&onScreen())tick(performance.now())
  }
  function artwork(track){
@@ -119,8 +177,8 @@ function albumBackdrop(canvas){
   const request=++generation;
   function apply(pixels,kind){
    if(request!==generation)return;
-   from=texture&&enabled()&&onScreen()?out.data.slice():null;
-   fadeStart=performance.now();texture=pixels;
+   from=texture&&canFade()?out.data.slice():null;
+   fadeStart=performance.now();texture=pixels;tones=palette(pixels);controlPalette(pixels);
    canvas.dataset.source=kind;canvas.dataset.track=track.id;
    refresh()
   }
@@ -139,22 +197,36 @@ function albumBackdrop(canvas){
   image.src=src;
  }
  document.addEventListener('visibilitychange',refresh);
- if(reduced.addEventListener)reduced.addEventListener('change',refresh);else reduced.addListener(refresh);
+ function changeMotion(){refresh();syncMotion();layoutPlayer()}
+ if(reduced.addEventListener)reduced.addEventListener('change',changeMotion);else reduced.addListener(changeMotion);
  return {
   artwork,
   scene(value){
    if(value===scene)return;
    scene=value;canvas.dataset.scene=value;
-   from=texture&&enabled()&&onScreen()?out.data.slice():null;
+   from=texture&&canFade()?out.data.slice():null;
    fadeStart=performance.now();refresh();
   },
-  display(show,preference){
+  display(show,preference,idle=false){
    const next=preference||'auto';canvas.hidden=!show;
-   if(visible===show&&mode===next)return;
+   if(visible===show&&mode===next&&idle===ambient)return;
+   ambient=idle;
    visible=show;mode=next;refresh()
   },
   playback(value){if(playing!==value){playing=value;refresh()}},
-  environment(value){foreground=value.visible;battery=value.saver;refresh()},
+  configure(settings){
+   threshold=settings.autoEco??20;slow=!!settings.slowBackground;
+   idleMotion=settings.idleMotion!==false;
+   transitions=settings.transitions||'normal';
+   refresh()
+  },
+  environment(value){
+   foreground=value.visible;battery=value.saver;
+   if(Number.isFinite(value.level)){level=value.level;plugged=!!value.plugged}
+   refresh()
+  },
+  status,
+  get eco(){return economy()},
   get limited(){return battery||reduced.matches}
  }
 }

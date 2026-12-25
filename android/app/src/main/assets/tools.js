@@ -10,7 +10,7 @@ function updateCatalogLabels(next,changedRules=null){
   toast('저장 공간이 부족해 변경하지 못했습니다.');return false;
  }
  for(const k of Object.keys(labels))delete labels[k];
- Object.assign(labels,next);
+ Object.assign(labels,next);shelfCache=null;
  if(changedRules){
   const index=rules.indexOf(inside?.rule);
   rules.splice(0,rules.length,...changedRules);
@@ -100,33 +100,77 @@ function positionMatches(keys,term){
 }
 function queueSheet(query='',offset=null){
  const box=sheet('재생 대기열 · '+queue.length+'곡','queue'),search=node('input'),rows=node('div','manyRows'),hint=node('small','resultCount');
- search.id='queueSearch';search.value=query;search.type='search';search.placeholder='대기열에서 검색';
- const actions=group(box);
+ search.id='queueSearch';search.value=query;search.type='search';search.placeholder='대기열에서 검색';search.setAttribute('aria-label',search.placeholder);
+ const status=node('div','orderStatus'),remaining=node('strong'),select=btn('여러 곡 선택',toggle,'check');
+ remaining.id='manageTime';select.id='chooseQueue';status.append(remaining,select);box.append(status);paintQueueTime();
+ const actions=group(box),normal=node('div');
  actions.append(btn('현재 곡 찾기',()=>{search.value='';draw(true)},'locate'));
  if(queueHistory.length)actions.append(btn('대기열 변경 취소',undoQueue,'undo'));
- if(queue.length)action(box,'대기열을 새 목록으로 저장','save',()=>createList(null,queue.slice()));
- box.append(search,hint,rows);
+ if(queue.length)action(normal,'대기열을 새 목록으로 저장','save',()=>createList(null,queue.slice()));
+ const selected=new Set(),panel=node('div','orderBatch'),line=group(panel),moves=group(panel);
+ let choosing=false,entries=[],matches=[];
+ const markAll=btn('',()=>{
+  const remove=matches.every(k=>selected.has(k));
+  for(const k of matches)if(remove)selected.delete(k);else selected.add(k);
+  draw(false,rows.scrollTop)
+ });
+ markAll.id='matchAll';
+ line.append(markAll,btn('모두 해제',()=>{selected.clear();draw(false,rows.scrollTop)}));
+ for(const [how,label] of [['next','다음'],['up','위로'],['down','아래로'],['end','끝으로'],['remove','빼기']]){
+  const b=btn(label,()=>{
+   const next=moveGroup(queue,selected,id,how);
+   if(commitOrder(next)){
+    queueSheet(search.value,how==='end'?Math.max(0,entries.length-3)*56:rows.scrollTop);
+    toast(how==='remove'?'대기열에서만 뺐습니다.':'순서를 바꿨습니다.')
+   }else toast('이미 해당 위치에 있습니다.')
+  });
+  b.dataset.move=how;b.setAttribute('aria-label',how==='next'?'선택한 곡을 현재 곡 다음으로':how==='remove'?'선택한 곡을 대기열에서 빼기':'선택한 곡을 '+label);moves.append(b)
+ }
+ panel.hidden=true;box.append(normal,search,panel,hint,rows);
+ function toggle(){
+  choosing=!choosing;selected.clear();
+  actions.hidden=normal.hidden=choosing;panel.hidden=!choosing;
+  select.textContent=choosing?'선택 취소':'여러 곡 선택';select.setAttribute('aria-pressed',choosing);
+  draw(false,rows.scrollTop)
+ }
+ function counts(){
+  if(!choosing){hint.textContent=entries.length+'곡'+(search.value?'  ·  검색을 지우면 한 곡씩 순서를 바꿀 수 있습니다.':'');return}
+  hint.textContent=selected.size+'곡 선택 · 현재 곡 제외 · 검색 밖 선택도 유지';
+  markAll.textContent=matches.length&&matches.every(k=>selected.has(k))?'결과 해제':'결과 전체 선택';
+  markAll.disabled=!matches.length;line.lastChild.disabled=!selected.size;
+  for(const b of moves.children)b.disabled=!selected.size
+ }
  function draw(locate=false,top=0){
-  const entries=positionMatches(queue,search.value);
-  hint.textContent=entries.length+'곡'+(search.value?'  ·  검색을 지우면 순서를 변경할 수 있습니다.':'');
+  entries=positionMatches(queue,search.value);
+  matches=entries.filter(o=>o.k!==id).map(o=>o.k);
+  counts();
   windowRows(rows,entries,({k,i})=>{
    const t=lookup(k);if(!t)return;
-   const r=node('div','row'+(k===id?' current':''));
+   const r=node('div','row'+(k===id?' current':''));r.dataset.key=k;
+   if(choosing){
+    const b=btn('',()=>{
+     if(selected.has(k))selected.delete(k);else selected.add(k);
+     mark();counts()
+    },null,'track');
+    function mark(){
+     b.setAttribute('aria-pressed',selected.has(k));r.classList.toggle('picked',selected.has(k));
+     b.replaceChildren(svg(k===id?'note':selected.has(k)?'check':'add'),desc((i+1)+'. '+t.title,k===id?'현재 재생곡':t.artist))
+    }
+    b.disabled=k===id;mark();r.append(b);return r
+   }
    const b=btn('',()=>{closeSheet();if(t.missing)reconnect(t);else send('open',{id:k})},null,'track');
    b.append(desc((i+1)+'. '+t.title,t.artist));r.append(b);
    if(!search.value)for(const step of [-1,1]){
     const move=iconBtn(step===1?'down':'up',step===1?'아래로':'위로',()=>{
-     const next=queue.slice();next.splice(i,1);next.splice(i+step,0,k);putQueue(next);refresh();
+     const next=queue.slice();next.splice(i,1);next.splice(i+step,0,k);commitOrder(next);refresh();
     });move.disabled=i+step<0||i+step>=queue.length;r.append(move);
    }
-   if(k!==id)r.append(iconBtn('close','대기열에서 빼기',()=>{putQueue(queue.filter(x=>x!==k));refresh()}));
+   if(k!==id)r.append(iconBtn('close','대기열에서 빼기',()=>{commitOrder(queue.filter(x=>x!==k));refresh()}));
    return r;
   },locate?Math.max(0,queue.indexOf(id)-2)*56:top);
   if(locate)rows.querySelector('.current')?.scrollIntoView({block:'nearest'});
  }
- function refresh(){
-  queueSheet(search.value,rows.scrollTop);
- }
+ function refresh(){queueSheet(search.value,rows.scrollTop)}
  search.oninput=()=>draw();draw(offset===null,offset||0);
 }
 function adjustNumber(box,low,high,initial,step,label,format,presets,save){

@@ -57,6 +57,7 @@ function repairLrc(raw){
  return {raw:value,count}
 }
 function parseLyrics(source){
+  if(/^\s*(?:<\?xml\b|<!DOCTYPE\b|<(?:\w+:)?tt[\s>])/i.test(source)&&typeof parseTTML==='function')return parseTTML(source);
   const raw=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
   const rows=[],notes=[],meta=[],lines=raw.split('\n');
   const sub=/^\s*WEBVTT\b/.test(raw)||/^\s*\d+:\d+[:.,\d]*\s*-->/m.test(raw);
@@ -110,30 +111,46 @@ function parseLyrics(source){
   }
   rows.sort((a,b)=>a.start-b.start);
   const view=sub?{rows,groups:0,editable:null}:foldLanguages(rows,lines);
+  const voices=new Map();
+  view.rows.forEach((row,i)=>{
+    const end=row.text.split('||')[0].trim().match(/<(\d+:\d+(?:[.,:]\d+)?)>$/);
+    if(end&&parseTime(end[1])>row.start)row.until=parseTime(end[1]);
+    const voice=partOf(row.text);
+    if(!voice){voices.clear();return}
+    voices.set(voice,i);
+    row.others=[...voices.values()].filter(k=>k!==i&&(view.rows[k].start===row.start||(view.rows[k].until??view.rows[k].end)>row.start));
+  });
   return {raw,...view,meta,notes,sub,adjust,title,artist};
 }
 function diagnose(doc,delta,length){
-  const messages=doc.notes.slice(), bad=new Set();
+  const messages=doc.notes.slice(), bad=new Set(),details=[];
+  let nextIndex=0;
   doc.rows.forEach((r,i)=>{
     const t=r.start+doc.adjust+delta,p=doc.rows[i-1];
-    const report=msg=>{bad.add(i);messages.push(clock(t,true)+'  '+msg+'  '+plain(r.text).slice(0,28))};
-    let previousWord=-1;
-    const next=doc.rows[i+1];
-    for(const m of r.text.split('||')[0].matchAll(wordPattern)){
+    const report=msg=>{details.push({i,msg});bad.add(i);messages.push(clock(t,true)+'  '+msg+'  '+plain(r.text).slice(0,28))};
+    if(nextIndex<=i){nextIndex=i+1;while(doc.rows[nextIndex]?.start===r.start)nextIndex++}
+    const next=doc.rows[nextIndex];
+    const languages=r.text.split('||');
+    for(const [layer,text] of languages.entries()){
+     let previousWord=-1;
+     const label=layer===0?'원문':layer===languages.length-1?'번역':'발음';
+     const issue=msg=>report(languages.length>1?label+' · '+msg:msg);
+     for(const m of text.matchAll(wordPattern)){
       const w=parseTime(m[1]);
-      if(!Number.isFinite(w)){report('단어 시각이 잘못되었습니다.');continue}
-      if(w<previousWord)report('단어 시각이 거꾸로 나옵니다.');
-      if(w<r.start)report('단어가 줄 시작보다 앞섭니다.');
-      if((r.end!==null&&w>=r.end)||(next&&next.start>r.start&&w>=next.start&&r.text.slice(m.index+m[0].length).trim()))report('단어가 줄의 끝을 벗어납니다.');
-      if((length&&w+doc.adjust+delta>=length)||w+doc.adjust+delta<0)report('단어가 재생 범위를 벗어납니다.');
+      if(!Number.isFinite(w)){issue('단어 시각이 잘못되었습니다.');continue}
+      if(w<previousWord)issue('단어 시각이 거꾸로 나옵니다.');
+      if(w<r.start)issue('단어가 줄 시작보다 앞섭니다.');
+      if((r.end!==null&&w>=r.end)||((r.until!=null?w>=r.until:next&&next.start>r.start&&w>=next.start)&&text.slice(m.index+m[0].length).trim()))issue('단어가 줄의 끝을 벗어납니다.');
+      if((length&&(w+doc.adjust+delta>length||w+doc.adjust+delta===length&&text.slice(m.index+m[0].length).trim()))||w+doc.adjust+delta<0)issue('단어가 재생 범위를 벗어납니다.');
       previousWord=w;
+     }
     }
     if(t<0)report('0초보다 앞섭니다.');
     if(length && t>=length)report('음원 길이를 벗어납니다.');
     if(p && p.start===r.start&&!duet33(p,r)){bad.add(i-1);report('시작 시간이 중복됩니다.')}
     if(p && p.end!==null && p.end>r.start)report('이전 자막과 겹칩니다.');
   });
-  return {messages,bad};
+  return {messages,bad,details};
 }
 function exportLyrics(doc,delta){
   const shift=doc.adjust+delta;
@@ -212,7 +229,7 @@ const duetTag=/^\s*(AB|A|B)\s*[:：]\s*/i;
 const partOf=s=>(s.match(duetTag)?.[1]||'').toUpperCase();
 function duet33(left,right){
  const a=partOf(left.text),b=partOf(right.text);
- return left.start===right.start&&(a==='A'&&b==='B'||a==='B'&&b==='A');
+ return left.start===right.start&&!!a&&!!b&&a!==b;
 }
 function followingRow(d,i){
  let n=i+1;
@@ -224,7 +241,7 @@ function lyricInterval(d,first,last,delta,length){
  const shift=d.adjust+delta;
  const start=Math.max(0,a.start+shift);
  const after=followingRow(d,last);
- const end=Math.min(length||Infinity,b.end!==null?b.end+shift:after?after.start+shift:length||b.start+shift+4000);
+ const end=Math.min(length||Infinity,b.until!=null?b.until+shift:b.end!==null?b.end+shift:after?after.start+shift:length||b.start+shift+4000);
  if(end-start<300)throw Error('0.3초 이상인 구간을 선택하세요.');
  return {a:start,b:end};
 }
@@ -237,7 +254,7 @@ function subtitles(d,delta,length,format){
   if(!text)continue;
   let next=i+1;
   while(next<d.rows.length&&d.rows[next].start===r.start)next++;
-  const end=Math.min(length||Infinity,r.end!==null?r.end+shift:d.rows[next]?d.rows[next].start+shift:start+4000);
+  const end=Math.min(length||Infinity,r.until!=null?r.until+shift:r.end!==null?r.end+shift:d.rows[next]?d.rows[next].start+shift:start+4000);
   if(end<=start)continue;
   if(vtt)text=text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   cues.push((vtt?'':(cues.length+1)+'\n')+cueTime(start,sep)+' --> '+cueTime(end,sep)+'\n'+text);
@@ -253,22 +270,29 @@ function tagWords(d,index,stamps,delta,length){
  const r=d.rows[index],parts=wordUnits(r),shift=d.adjust+delta;
  if(d.sub)throw Error('단어 시간은 LRC 가사에서 지원합니다.');
  if(!parts.length||stamps.length!==parts.length)throw Error('각 단어의 시간을 찍어 주세요.');
- const limit=Math.min(length||Infinity,(followingRow(d,index)?.start??Infinity)+shift);
+ const limit=Math.min(length||Infinity,(r.until??followingRow(d,index)?.start??Infinity)+shift);
  const tagged=parts.map((text,i)=>{
   const t=stamps[i];
   if(!Number.isInteger(t)||t<r.start+shift||t>=limit||i&&t<=stamps[i-1])throw Error('줄 범위 안에서 단어를 순서대로 찍어 주세요.');
   return '<'+clock(t-shift,true)+'>'+text;
  }).join('');
  const suffix=r.text.includes('||')?r.text.slice(r.text.indexOf('||')):'';
- return editRow(d,index,r.start,(r.text.match(duetTag)?.[0]||'')+tagged+suffix).raw;
+ return editRow(d,index,r.start,(r.text.match(duetTag)?.[0]||'')+tagged+(r.until?'<'+clock(r.until,true)+'>':'')+suffix).raw;
 }
 function dragLimits(d,i,delta,length){
- const r=d.rows[i],prev=d.rows[i-1],next=d.rows[i+1],shift=d.adjust+delta;
+ const r=d.rows[i],shift=d.adjust+delta,voice=partOf(r.text);
+ let a=i-1,b=i+1;
+ if(voice&&!d.sub){
+  while(a>=0&&partOf(d.rows[a].text)&&partOf(d.rows[a].text)!==voice)a--;
+  while(b<d.rows.length&&partOf(d.rows[b].text)&&partOf(d.rows[b].text)!==voice)b++;
+ }
+ const prev=d.rows[a],next=d.rows[b];
  let lo=Math.max(0,shift,(prev?(prev.end??prev.start+1)+shift:0));
  let hi=Math.min((length||Infinity)-1,(r.end??next?.start??Infinity)+shift-1);
  if(!d.sub){
   const lastWord=(text)=>Math.max(-1,...Array.from(text.matchAll(wordPattern),m=>parseTime(m[1])).filter(Number.isFinite));
-  if(prev)lo=Math.max(lo,lastWord(prev.text)+shift+1);
+  if(prev)lo=Math.max(lo,lastWord(prev.text)+shift+(prev.until?0:1));
+  if(r.until)hi++;
   hi-=Math.max(0,lastWord(r.text)-r.start);
  }
  return [lo,hi];

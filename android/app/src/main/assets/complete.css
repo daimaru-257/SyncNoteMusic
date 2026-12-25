@@ -1,0 +1,91 @@
+/* Library refinements and accessible presentation on Android phones and tablets. */
+#bar #songFilter.on{background:var(--tint);color:var(--coral)}
+#bar #songFilter{min-width:36px}
+#bar #songFilter svg{width:19px}
+#shelf .track .runtime{font-size:12px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums;min-width:32px;text-align:right}
+#library .albumTile{position:relative;min-width:0}
+#library .albumTile .art{display:flex;align-items:center;justify-content:center}
+#library .albumTile .desc{padding-right:37px;min-height:44px}
+.albumMore{display:grid;position:absolute;bottom:4px;right:-3px;width:40px;height:44px;place-items:center;color:var(--coral);cursor:pointer}
+.albumMore svg{width:22px}
+.albumTile .more{stroke-width:3}
+#library .albumTags{display:inline-flex;justify-content:flex-start;text-align:left;max-width:100%;padding:4px 8px;min-height:36px;border-radius:12px;background:var(--soft);color:var(--ink)}
+#library .albumHero .albumTags{justify-self:start}
+#library .artistBrowser .facetGrid{margin-bottom:20px;row-gap:16px}
+.artistIndex{display:flex;gap:5px;overflow:auto;padding-block:6px;position:sticky;top:0;background:var(--bg);scrollbar-width:none;z-index:2}
+.artistIndex button{border-radius:14px;min-width:40px;min-height:40px;background:var(--soft);font-size:15px}
+.artistIndex .on,#artistOnly[aria-pressed=true]{background:var(--tint);color:var(--coral)}
+#library #bar .homeTools #artistOnly{width:auto;min-width:0;padding-inline:12px;white-space:nowrap;border-radius:20px}
+#library #bar .homeTools #artistOnly.on{background:var(--tint)}
+#artistOnly svg{fill:none}
+#artistOnly.on svg,.artistStar[aria-pressed=true] svg{fill:currentColor}
+.letterHeading{padding:8px 0;margin:5px 0 12px;font-size:18px;color:var(--muted);border-bottom:1px solid var(--line)}
+.artistTile{min-width:0;position:relative}
+.artistTile .facetCard{width:100%}
+#library .artistTile .facetCard .art{width:90%;aspect-ratio:1;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center}
+.artistTile .desc{padding:0 34px 0 5%}
+.artistStar{color:var(--muted);background:var(--card);width:42px;min-width:42px;height:42px;min-height:42px;border-radius:50%;padding:0}
+.artistStar[aria-pressed=true]{color:var(--coral)}
+.artistTile .artistStar{position:absolute;bottom:7px;right:0;background:transparent}
+#library .musician>.artistStar{position:absolute;top:12px;right:60px}
+#library .musician h2{padding-right:90px}
+#library .albumOrder{display:flex;align-items:center;justify-content:space-between;margin:18px 0 10px}
+.albumOrder h3{margin:0}
+#library .albumOrder select{width:auto;max-width:65%;height:40px;min-height:40px;font-size:14px;border-radius:14px;color:var(--coral);background:var(--soft);border:0;padding-inline:12px}
+.dateHint{display:block;margin:0 0 12px}
+#shelf .albumRail small{font-size:12px;margin:0}
+@container(max-width:569px){
+ #library .musician h2{padding:0}
+ #library .musician>.artistStar{left:12px;right:auto}
+}
+@container(max-width:380px){
+ #library #bar{padding-inline:8px}
+ #library #bar button{min-width:34px;padding-inline:4px}
+ #library #bar #mix{font-size:0;gap:0}
+ #shelf .track{gap:7px}
+ #shelf .track .art{width:41px;height:41px}
+ #shelf .row>.track .runtime{font-size:11px}
+ #shelf .row>button:not(.track){min-width:36px;padding:0 5px}
+}
+.localChart{margin:0 0 19px}
+.localChart h2{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px;font-size:22px;letter-spacing:-.5px}
+.localChart h2 button{color:var(--coral);flex-direction:row-reverse;font-size:14px;padding-right:0;gap:3px}
+.localChart h2 svg{width:16px}
+.chartRail{display:flex;overflow:auto;gap:24px;scroll-snap-type:x proximity;scrollbar-width:none}
+.chartColumn{flex:0 0 94%;min-width:0;scroll-snap-align:start}
+.chartColumn:only-child{flex-basis:min(100%,520px)}
+.chartEntry{width:100%;display:flex;align-items:center;text-align:left;gap:12px;padding:8px 0;border-radius:0;border-bottom:1px solid var(--line)}
+.chartEntry .art{width:46px;height:46px;border-radius:9px}
+.chartEntry .rank{min-width:18px;text-align:center;font-size:16px;font-variant-numeric:tabular-nums}
+.chartEntry>small{font-variant-numeric:tabular-nums;padding-right:5px}
+@container(min-width:680px){.chartColumn{flex-basis:calc(50% - 15px)}}
+@container(min-width:1070px){.chartColumn{flex-basis:calc(33.333% - 17px)}}
+.newListHead{display:flex;align-items:center;gap:18px;margin:8px 0 20px}
+.newListHead>div{flex:1;min-width:0}
+.newListHead .listPicture{width:clamp(78px,24vw,128px);height:auto;aspect-ratio:1;border-radius:16px}
+.newListHead small{display:block;margin-top:8px}
+#sheet[data-page=newList] .group{margin:8px 0 16px}
+#sheet[data-page=newList] .group button{gap:4px;padding-inline:3px}
+#autoMix{width:100%;background:var(--soft);font-weight:650;margin:8px 0}
+#autoMix.on{background:var(--tint);color:var(--coral)}
+#content .optionHelp{margin:2px 8px 12px;font-size:14px;line-height:1.5}
+#miniTools{display:none;order:4}
+@media(orientation:portrait) and (min-width:630px){#mini #miniTools{display:inline-flex}}
+@container(max-width:719px){#mini #miniTools{display:inline-flex}}
+@container(max-width:365px){
+ #library #mini{padding-inline:2px;width:calc(100% - 10px)}
+ #library #mini button:not(#miniOpen){min-width:40px;width:40px}
+ #library #mini button#miniPlay{min-width:44px;width:44px}
+ #library #miniOpen{gap:4px;padding-left:2px}
+}
+body.stillCover :is(#cover,#miniArt,#thumb,.art){transition:none!important;animation:none!important}
+body.contrast{--muted:#48484f;--line:#74747e;--coral:#a51935;--soft:#eeeef3;--tint:#ffe6e9;--ink:#09090b;--card:#fff;--bg:#fff}
+body.dark.contrast{--muted:#dedee8;--line:#aaaab2;--coral:#ff9da8;--soft:#27272d;--tint:#501f2e;--ink:white;--card:#101014;--bg:#000}
+body.contrast #shade #sheet,body.contrast #library #mini{background:var(--card);backdrop-filter:none}
+body.dark.contrast #resultKinds .on{color:#111}
+body.contrast #backdrop{filter:brightness(.64)}
+body.contrast #player :is(#duration,#elapsed,#artist,#upTime,.playRow small){color:white;opacity:1}
+body.contrast #player #lines button[data-index]:not(.active){opacity:.8;color:white}
+body.contrast #player #lines button.active{color:white;text-shadow:0 1px 5px #000}
+body.contrast #player #lines button small{color:white;opacity:.96}
+body.contrast button:focus-visible{outline:3px solid var(--ink);outline-offset:1px}

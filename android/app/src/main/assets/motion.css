@@ -1,0 +1,127 @@
+/* Playback interactions. All time labels are driven by the media clock. */
+#miniOpen{touch-action:none}
+.retiringArt{position:fixed!important;z-index:12;pointer-events:none!important;min-width:0;min-height:0;padding:0}
+body.dragPane #player{position:fixed;z-index:7;top:var(--safe-top);height:calc(100% - var(--safe-top) - var(--safe-bottom));left:0;right:0;will-change:transform}
+body.dragPane #backdrop{z-index:6;will-change:transform}
+#scrub{position:relative;flex:none;width:100%;isolation:isolate;z-index:3}
+#scrubPad{touch-action:none;position:absolute;inset:0;cursor:pointer}
+#scrubTip{pointer-events:none;position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);min-width:min(180px,100%);max-width:100%;padding:10px 17px;text-align:center;border-radius:16px;color:white;background:#16101edb;box-shadow:0 6px 28px #0002}
+#scrubTip b{display:block;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0;white-space:nowrap}
+#scrubTip small{display:block;color:white;font-size:12px;opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#player #scrub #seek::-webkit-slider-runnable-track{transition:height .15s,box-shadow .2s}
+#player #scrub.scrubbing #seek::-webkit-slider-runnable-track{height:13px;box-shadow:0 1px 7px #0001;background:linear-gradient(#fff,#fff) left center/var(--pct,0%) 100% no-repeat,#ffffff52}
+#player #scrub.scrubbing #seek::-webkit-slider-thumb{height:19px;width:19px;margin-top:-3px;border-radius:50%;background:white}
+#player #lines button.active [data-start].singing{display:inline-block;transform-origin:50% 80%;transform:translateY(-.035em) scale(1.035);text-shadow:0 0 .4em #ffffff55;animation:wordRise .23s ease-out}
+#player #lines button [data-start]{display:inline-block;max-width:100%;vertical-align:baseline;white-space:pre-wrap;overflow-wrap:anywhere}
+@keyframes wordRise{from{transform:scale(1);text-shadow:0 0 .25em transparent}}
+body:not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index]:not(.cloze){
+ transition:color .34s,filter .35s,opacity .35s
+}
+body:not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index]:not(.active):not(.cloze):not(:focus-visible){
+ color:#ffffff8c;filter:blur(1.45px);opacity:.62
+}
+body:not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index][data-depth="2"]:not(.active):not(.cloze):not(:focus-visible){filter:blur(.75px);opacity:.78}
+body:not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index][data-depth="1"]:not(.active):not(.cloze):not(:focus-visible){filter:none;opacity:.95}
+body:not(.immersive) #player.lyric #lines.browsing button[data-index]:not(.active){color:#ffffffac}
+#interlude{position:absolute;z-index:2;bottom:2%;right:7.8%;display:flex;gap:6px;align-items:center;height:44px;pointer-events:none;color:white;font-size:13px;font-variant-numeric:tabular-nums}
+#interlude time{margin-left:3px;font-weight:700;letter-spacing:0}
+#interlude i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.4}
+#interlude[data-stage="0"] i:first-child,#interlude[data-stage="1"] i:nth-child(2),#interlude[data-stage="2"] i:nth-child(3){opacity:1;transform:scale(1.32)}
+#interlude.pulse i{animation:cueBounce 1.25s infinite ease-in-out}
+#interlude.pulse i:nth-child(2){animation-delay:.14s}
+#interlude.pulse i:nth-child(3){animation-delay:.28s}
+@keyframes cueBounce{0%,65%,100%{translate:0 0}32%{translate:0 -4px}}
+
+#player{max-width:none}
+body.split{--rail:clamp(365px,34vw,510px);grid-template-columns:var(--rail) 1fr}
+body.split #backdrop{left:var(--rail);width:calc(100% - var(--rail))}
+body.split #tabs{gap:2px}
+body.split #library{border-right:1px solid var(--line)}
+/* Wide player: keep the artwork and transport in one column even on the queue. */
+body:not(.immersive) #player:is(.wideLyrics,.wideQueue){--railWidth:44%;--side:4.4%;--transportHeight:clamp(195px,31cqh,310px)}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #scene{position:absolute;inset:0;display:block;height:100%;width:100%;padding:0}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #visual{position:absolute;left:var(--side);top:5%;width:calc(var(--railWidth) - 2 * var(--side));height:calc(93% - var(--transportHeight) - 86px);margin:0;padding:0;display:flex;align-items:flex-end}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #cover{aspect-ratio:1;max-width:100%;height:auto;width:min(100%,calc(93cqh - var(--transportHeight) - 86px));max-height:100%;box-shadow:0 15px 42px #0b08184d;border-radius:6.2%}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #info{position:absolute;left:var(--side);width:calc(var(--railWidth) - 2 * var(--side));bottom:calc(var(--transportHeight) + 13px);margin:0;gap:3px}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #info b{font-size:clamp(17px,2.2cqw,22px)}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #info small{font-size:15px}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #coverMode{display:none}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #transport{position:absolute;left:0;bottom:0;width:var(--railWidth);height:var(--transportHeight);padding:0 var(--side);margin:0}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #transport #controls{left:10%;right:10%;top:47%}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) #transport .tools{left:11%;right:11%;top:81%}
+body:not(.immersive) #player.lyric:is(.wideLyrics,.wideQueue) .tools button{width:64px}
+body:not(.immersive) #player.lyric.wideLyrics #lines{position:absolute;inset:1% 0 4% var(--railWidth);padding:20cqh 5% 64cqh 2%;mask-image:linear-gradient(transparent,#000 20%,#000 66%,transparent 96%);-webkit-mask-image:linear-gradient(transparent,#000 20%,#000 66%,transparent 96%)}
+body:not(.immersive) #player.lyric.wideLyrics #lines button[data-index]{font-size:calc(var(--font) * 1.12);line-height:1.32;padding-block:1.8cqh 3.1cqh}
+body:not(.immersive) #player.lyric.wideLyrics #translate{bottom:3%;left:calc(var(--railWidth) + 2% - 4px)}
+body:not(.immersive) #player.lyric.wideLyrics #interlude{bottom:3%;right:6%}
+body:not(.immersive) #player.lyric.wideQueue #stageQueue{position:absolute;inset:6% 1% 4% var(--railWidth);margin:0}
+body:not(.immersive) #player.portraitTablet.lyric #info{margin:4.5cqh 8% 0;gap:20px}
+#player.portraitTablet.lyric #thumb{width:clamp(98px,16cqw,154px);box-shadow:0 12px 28px #1208163d}
+body:not(.immersive) #player.portraitTablet.lyric #info b{font-size:clamp(22px,3.4cqw,32px);font-weight:700}
+body:not(.immersive) #player.portraitTablet.lyric #info small{font-size:clamp(18px,2.5cqw,24px)}
+body:not(.immersive) #player.portraitTablet:is(.sleeve,.lyric) #transport{height:clamp(235px,26cqh,340px);width:min(88%,680px);margin:0 auto;padding-inline:4%}
+body:not(.immersive) #player.portraitTablet.lyric #lines{padding-inline:8%;padding-block:6cqh 48cqh}
+body:not(.immersive) #player.portraitTablet.lyric #lines button[data-index]{font-size:calc(var(--font)*1.3)}
+@media (orientation:portrait) and (min-width:680px){
+ body:not(.immersive) #player:not(.wideLyrics):not(.wideQueue).lyric #lines button[data-index]{font-size:calc(var(--font)*1.26)}
+}
+@media(prefers-reduced-motion:reduce){
+ #player #lines button,#player #lines button span,#interlude i{animation:none!important;transition:none!important}
+}
+
+/* Full-window listening uses one transport across artwork, lyrics and queue. */
+#fold,body.listening #listen,body.immersive #listen{display:none}
+#player #listen{position:relative;min-width:40px;width:42px;padding:0;color:#fff;isolation:isolate}
+#listen svg{width:19px;height:19px}
+#listen:before{content:"";position:absolute;background:#ffffff26;width:30px;height:30px;border-radius:50%;z-index:-1}
+@media(max-width:360px){#player #listen{display:none}}
+body.listening:not(.immersive) #player header{display:none}
+body.listening:not(.immersive) #fold{display:flex;position:absolute;z-index:5;top:0;left:50%;transform:translateX(-50%);width:132px;height:44px;touch-action:none}
+#fold span{width:42px;height:5px;border-radius:12px;background:#ffffff9c}
+body.listening:not(.immersive) #player{--gutter:clamp(22px,3.2cqw,54px);--column:min(86cqw,clamp(340px,47cqh,620px));--panel:clamp(190px,31.5cqh,326px)}
+body.listening:not(.immersive) #player.lyric #info{margin:clamp(46px,7.7cqh,88px) var(--gutter) 0;gap:10px}
+body.listening:not(.immersive) #player.lyric #thumb{width:clamp(46px,7.6cqh,80px)}
+body.listening:not(.immersive) #player.lyric #lines{
+ padding:5cqh var(--gutter) 0; margin-bottom:44px;
+ -webkit-mask-image:linear-gradient(transparent,#0008 6%,#000 16%,#000 68%,#0008 85%,transparent 100%);
+ mask-image:linear-gradient(transparent,#0008 6%,#000 16%,#000 68%,#0008 85%,transparent 100%)
+}
+/* Reserve scroll space after the last line without increasing flex minimum height. */
+body.listening:not(.immersive) #player.lyric #lines:not(.emptyLyrics)::after{content:"";display:block;height:65cqh;pointer-events:none}
+body.listening:not(.immersive) #player.lyric #lines.emptyLyrics{padding-block:6px;mask-image:none;justify-content:safe center}
+body.listening:not(.immersive) #player.lyric #translate{left:calc(var(--gutter) - 6px);bottom:0}
+body.listening:not(.immersive) #player.lyric #follow{right:var(--gutter);bottom:4px}
+body.listening #stageQueue .queueActions,body.listening #upScroll p{margin-inline:var(--gutter)}
+body.listening #upScroll :is(h3,.historyLabel,.upRow){padding-inline:var(--gutter)}
+body.listening #upScroll{mask-image:linear-gradient(#000 88%,transparent);padding-bottom:64px}
+body.listening #player #scrub,body.listening #player .times{align-self:center;width:100%}
+body.listening:not(.immersive) #player.sleeve #info{width:var(--column);margin:0 auto 6px;gap:8px}
+body.listening:not(.immersive) #player.sleeve #visual{padding:clamp(45px,8.4cqh,92px) 0 4.5cqh}
+body.listening:not(.immersive) #player.sleeve #cover{max-width:var(--column);max-height:min(var(--column),100%);height:auto;aspect-ratio:1;width:min(var(--column),calc(87cqh - var(--panel) - 78px))}
+body.listening:not(.immersive) #player:is(.lyric,.sleeve) #transport{height:var(--panel);width:100%;padding:0 var(--gutter);margin:0}
+body.listening:not(.immersive) #player.sleeve #transport :is(#scrub,.times){width:var(--column)}
+body.listening:not(.immersive) #player:is(.lyric,.sleeve) #controls,body.listening:not(.immersive) #player:is(.lyric,.sleeve) .tools{width:min(78cqw,332px);left:50%;right:auto;transform:translate(-50%,-50%);top:46%}
+body.listening:not(.immersive) #player:is(.lyric,.sleeve) .tools{width:min(67cqw,278px);top:83%}
+body.listening:not(.immersive) #player:is(.lyric,.sleeve) .tools button{width:66px}
+body.listening:not(.immersive) #player:is(.lyric,.sleeve) #controls :is(#play,#prev,#next){width:clamp(56px,10cqh,80px);height:clamp(50px,8.2cqh,78px)}
+body.listening:not(.immersive) #player:is(.lyric,.sleeve) #controls svg{width:clamp(38px,5.6cqh,58px);height:clamp(38px,5.6cqh,58px)}
+@media(min-width:720px){
+ body.listening:not(.immersive) #player.lyric #lines button[data-index]:not(.cloze){font-size:calc(var(--font)*1.13);padding-block:1.6cqh 2.1cqh}
+ body.listening:not(.immersive) #player.lyric #lines button[data-index] small{font-size:calc(var(--font)*.72)}
+}
+@media(max-height:620px) and (orientation:landscape){
+ body.listening:not(.immersive) #player{--column:46cqw;--gutter:3.5cqw}
+ body.listening:not(.immersive) #player:is(.lyric,.sleeve) #transport{left:56%;top:15%;width:44%;height:72%;padding:0 3%}
+ body.listening:not(.immersive) #player.sleeve #transport :is(#scrub,.times){width:100%}
+ body.listening:not(.immersive) #player:is(.lyric,.sleeve) #transport :is(.tools,#controls){width:min(38cqw,290px)}
+ body.listening:not(.immersive) #player.sleeve #visual{padding:12px 0}
+ body.listening:not(.immersive) #player.sleeve #cover{width:min(46cqw,calc(100cqh - 100px))}
+ body.listening:not(.immersive) #player.lyric #info{margin-top:10px;margin-right:9cqw}
+ body.listening:not(.immersive) #fold{left:77%;height:38px;min-height:36px}
+ body.listening:not(.immersive) #player:is(.lyric,.sleeve) .tools button{width:46px}
+}
+@media (max-height:620px) and (orientation:portrait){
+ body.listening:not(.immersive) #player{--panel:170px}
+ body.listening:not(.immersive) #player.sleeve #visual{padding-block:44px 8px}
+}
+

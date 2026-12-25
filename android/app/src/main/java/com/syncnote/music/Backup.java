@@ -107,8 +107,11 @@ final class Backup {
                 byte[] data=bytes(zip,e,revision?24*MB:n.endsWith(".info")?8192:4*MB);
                 total+=data.length;if(total>128L*MB)throw new IOException();
                 if(revision){
-                    int count=counts.getOrDefault(key,0)+1;counts.put(key,count);
                     JSONObject v=new JSONObject(new String(data,StandardCharsets.UTF_8));
+                    String label=v.optString("name","");
+                    if(label.length()>60)throw new IOException();
+                    String bucket=key+(label.isEmpty()?"/auto":"/named");
+                    int count=counts.getOrDefault(bucket,0)+1;counts.put(bucket,count);
                     long date=v.getLong("when");
                     if(count>12||!n.equals(key+"-"+date+".rev")||date>9999999999900L||v.getString("raw").length()>3000000)throw new IOException();
                     v.getInt("delta");
@@ -142,6 +145,25 @@ final class Backup {
     void merge(JSONObject parts)throws Exception{
         try(ZipFile zip=new ZipFile(pending())){
             JSONArray list=new JSONArray(string(zip,"library.json",32*MB));
+            // Check all version slots before changing the library. Never evict a named edit on merge.
+            if(parts.optBoolean("history")){
+                Map<String,Integer> sizes=new HashMap<>();
+                Enumeration<? extends ZipEntry> entries=zip.entries();
+                while(entries.hasMoreElements()){
+                    String name=entries.nextElement().getName();if(!name.endsWith(".rev"))continue;
+                    String id=name.substring(0,name.indexOf('-'));
+                    Revisions h=new Revisions(catalog,id);
+                    if(new File(h.folder,name.substring(id.length()+1,name.length()-4)+".gz").exists())continue;
+                    if(new JSONObject(string(zip,name,24*MB)).optString("name","").isEmpty())continue;
+                    int size=sizes.getOrDefault(id,-1);
+                    if(size<0){
+                        size=0;
+                        for(File f:h.files())if(!h.get(f).optString("name","").isEmpty())size++;
+                    }
+                    if(++size>12)throw new IOException("Too many named versions");
+                    sizes.put(id,size);
+                }
+            }
             if(parts.optBoolean("library"))catalog.merge(list);
             if(parts.optBoolean("history")){
                 Enumeration<? extends ZipEntry> all=zip.entries();

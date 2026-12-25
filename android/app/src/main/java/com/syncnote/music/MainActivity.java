@@ -16,20 +16,40 @@ public final class MainActivity extends Activity implements Playback.Listener {
     private void publishInsets(){
         send("insets",new JSONArray().put(topInset).put(bottomInset));
     }
+    private int chargeLevel=-1;
+    private boolean plugged;
     private void publishEnvironment(){
         PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
         boolean saver=pm.isPowerSaveMode()||!android.animation.ValueAnimator.areAnimatorsEnabled();
-        try{send("environment",new JSONObject().put("visible",visible).put("saver",saver));}
+        if(service!=null)service.lowPower=saver;
+        try{send("environment",new JSONObject().put("visible",visible).put("saver",saver)
+                .put("night",(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES)
+                .put("level",chargeLevel).put("plugged",plugged));}
         catch(JSONException ignored){}
     }
+    @Override public void onConfigurationChanged(android.content.res.Configuration cfg){
+        super.onConfigurationChanged(cfg);
+        if(loaded)publishEnvironment();
+    }
     private final BroadcastReceiver powerChanges=new BroadcastReceiver(){
-        @Override public void onReceive(Context context,Intent intent){publishEnvironment();}
+        @Override public void onReceive(Context context,Intent intent){
+            if(Intent.ACTION_BATTERY_CHANGED.equals(intent.getAction())){
+                int level=intent.getIntExtra(BatteryManager.EXTRA_LEVEL,-1);
+                int scale=intent.getIntExtra(BatteryManager.EXTRA_SCALE,0);
+                int next=level<0||scale<=0?-1:Math.min(100,Math.round(100f*level/scale));
+                boolean power=intent.getIntExtra(BatteryManager.EXTRA_PLUGGED,0)!=0;
+                if(next==chargeLevel&&power==plugged)return;
+                chargeLevel=next;
+                plugged=power;
+            }
+            publishEnvironment();
+        }
     };
     static final String ORIGIN="https://syncnote.invalid/";
     static final int AUDIO=20,FOLDER=21,SUB=22,SAVE=23;
     static final int READ_LIST=28,WRITE_LIST=29;
     static final int RELINK=24,IMPORT=25,EXPORT=26,REPORT=27;
-    static final int ART=30,LINK_MANY=31,ZIP_LYRICS=32;
+    static final int ART=30,LINK_MANY=31,ZIP_LYRICS=32,COMPARE=33,BULK_ART=34,LIST_ART=35,LIST_CAMERA=36;
     static final java.util.concurrent.ExecutorService WAVES=java.util.concurrent.Executors.newSingleThreadExecutor();
     volatile int waveToken;
     void wave(String id,JSONObject j){
@@ -51,8 +71,14 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 if(op.equals("remember")){
                     rev.save(j.getString("raw"),j.optInt("delta"));return;
                 }
+                if(op.equals("versionSave")){
+                    if(!rev.named(j.getString("name"),j.getString("raw"),j.getInt("delta"))){
+                        error("이름 붙인 버전이 12개입니다. 필요 없는 버전을 삭제하세요.");return;
+                    }
+                }
+                if(op.equals("versionDelete"))rev.removeNamed(j.getLong("when"));
                 if(op.equals("recall"))post("revision",rev.get(j.getLong("when")).put("id",id));
-                else post("history",new JSONObject().put("id",id).put("items",rev.list()));
+                else post("history",new JSONObject().put("id",id).put("items",rev.list()).put("changed",!op.equals("history")));
             }catch(Exception e){error("이력을 처리하지 못했습니다. 저장 공간을 확인하세요.");}
         });
     }
@@ -68,6 +94,21 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     send("infoChanged",meta);
                 });
             }catch(Exception e){error(fields!=null?"곡 정보를 저장하지 못했습니다.":"16MB 이하의 이미지 파일을 선택해 주세요.");}
+        });
+    }
+    void applyBatch(JSONArray rows,boolean artwork,Uri source){
+        post("busy",artwork?"표지를 적용하고 있습니다…":"곡 정보를 저장하고 있습니다…");
+        Catalog.WORK.execute(()->{
+            try{
+                int count;
+                if(artwork)count=library.bulkArt(rows,source);
+                else{library.bulkInfo(rows);count=rows.length();}
+                runOnUiThread(()->{if(!isDestroyed()&&service!=null)service.publish();});
+                publishList("",false);
+                post("batchSaved",new JSONObject().put("count",count).put("requested",rows.length()));
+            }catch(Exception ex){
+                error(artwork?"표지 크기와 저장 공간을 확인하세요. 사진은 16MB, 직접 지정한 표지는 합계 96MB까지입니다.":"보관함이 바뀌었거나 저장할 수 없습니다. 곡 정보를 다시 확인하세요.");
+            }finally{post("busy","");}
         });
     }
     void immersive(boolean value){
@@ -111,7 +152,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     runOnUiThread(()->{if(service!=null&&!isDestroyed())service.libraryChanged("");});
                     publishList("",false);
                 }
-                if(manual||stats.dirty())post("message","추가 "+stats.added+" · 변경 "+stats.changed+" · 연결 끊김 "+stats.lost+" · 복구 "+stats.found+(stats.failed>0?" · 읽기 실패 "+stats.failed:""));
+                if(manual||stats.dirty())post("message","추가 "+stats.added+" · 변경 "+stats.changed+" · 연결 끊김 "+(stats.lost-stats.permission)+(stats.permission>0?" · 읽기 권한 필요 "+stats.permission:"")+" · 복구 "+stats.found+(stats.failed>0?" · 읽기 실패 "+stats.failed:""));
             }catch(Exception e){Journal.record(this,"scan_error");if(manual)error("폴더 접근 권한을 확인하세요.");}
             finally{runOnUiThread(()->{
                 refreshing=false;
@@ -160,12 +201,13 @@ public final class MainActivity extends Activity implements Playback.Listener {
     Playback service;
     Catalog library;
     boolean loaded,visible,bound,initialized;
-    String lyricTarget="",saving="";
+    String lyricTarget="",saving="",bulkTargets="";
+    boolean savingCsv;
     Uri incoming;
     Runnable pendingResult;
     final ServiceConnection connection=new ServiceConnection(){
         public void onServiceConnected(ComponentName n,IBinder b){
-            service=((Playback.Connection)b).get();if(visible)service.listener=MainActivity.this;initialize();
+            service=((Playback.Connection)b).get();if(visible)service.listener=MainActivity.this;publishEnvironment();initialize();
         }
         public void onServiceDisconnected(ComponentName n){service=null;initialized=false;}
     };
@@ -185,6 +227,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
         if(Build.VERSION.SDK_INT>=33)registerReceiver(storage,filter,RECEIVER_NOT_EXPORTED);else registerReceiver(storage,filter);
         web=new WebView(this);web.setBackgroundColor(0xff11121a);
         IntentFilter power=new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        power.addAction(Intent.ACTION_BATTERY_CHANGED);
         if(Build.VERSION.SDK_INT>=33)registerReceiver(powerChanges,power,RECEIVER_NOT_EXPORTED);
         else registerReceiver(powerChanges,power);
         FrameLayout frame=new FrameLayout(this);frame.setBackgroundColor(0xff11121a);frame.addView(web);
@@ -213,7 +256,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 Uri u=r.getUrl();String p=u.getPath();
                 if("https".equals(u.getScheme())&&"syncnote.invalid".equals(u.getHost())&&p!=null)try{
                     if(p.matches("/(art|small)/([a-f0-9]{32}|d[0-5])"))return response("image/jpeg",library.image(u.getLastPathSegment(),p.startsWith("/small/")));
-                    if(p.matches("/(index\\.html|stage\\.css|stage\\.js|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
+                    if(p.matches("/(index\\.html|stage\\.css|stage\\.js|stability\\.js|motion\\.js|studio\\.js|studio\\.css|organize\\.js|organize\\.css|personal\\.js|custom\\.js|context\\.js|discover\\.js|complete\\.js|complete\\.css|music\\.css|detail\\.js|detail\\.css|music\\.js|discover\\.css|context\\.css|custom\\.css|personal\\.css|library\\.css|library\\.js|motion\\.css|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
                         String type=p.endsWith(".css")?"text/css":p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";
                         return response(type,getAssets().open(p.substring(1)));
                     }
@@ -221,14 +264,14 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 return response("text/plain",new ByteArrayInputStream(new byte[0]));
             }
         });
-        if(state!=null){lyricTarget=state.getString("target","");saving=state.getString("export","");}
+        if(state!=null){lyricTarget=state.getString("target","");saving=state.getString("export","");bulkTargets=state.getString("bulkTargets","");savingCsv=state.getBoolean("savingCsv");}
         else incoming=viewUri(getIntent());
         web.loadUrl(ORIGIN+"index.html");
     }
     static WebResourceResponse response(String type,InputStream stream){
         return new WebResourceResponse(type,type.startsWith("image/")?null:"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),stream);
     }
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("target",lyricTarget);b.putString("export",saving);}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("target",lyricTarget);b.putString("export",saving);b.putString("bulkTargets",bulkTargets);b.putBoolean("savingCsv",savingCsv);}
     Uri viewUri(Intent i){
         if(i==null||!Intent.ACTION_VIEW.equals(i.getAction()))return null;
         Uri u=i.getData();return u!=null&&"content".equals(u.getScheme())?u:null;
@@ -294,6 +337,25 @@ public final class MainActivity extends Activity implements Playback.Listener {
         });
     }
     final class Bridge{
+        private final android.util.AtomicFile latest=new android.util.AtomicFile(new File(getFilesDir(),"latest-draft.json"));
+        @JavascriptInterface public synchronized String lastDraft(){
+            try{return new String(latest.readFully(),StandardCharsets.UTF_8);}catch(Exception e){return "";}
+        }
+        @JavascriptInterface public synchronized boolean checkpoint(String key,String value){
+            if(key==null||value==null||value.length()>3500000)return false;
+            if(key.isEmpty()&&value.isEmpty()){latest.delete();return true;}
+            if(!key.matches("(?:draft|tap|line|words)[.](?:d[0-5]|[a-f0-9]{32})(?:[.][0-9]+)?"))return false;
+            try{
+                if(value.isEmpty()){
+                    String last=lastDraft();
+                    if(!last.isEmpty()&&key.equals(new JSONObject(last).optString("key")))latest.delete();
+                }else{
+                    String json="{\"key\":"+JSONObject.quote(key)+",\"value\":"+value+"}";
+                    Catalog.write(latest,json.getBytes(StandardCharsets.UTF_8));
+                }
+                return true;
+            }catch(Exception e){Journal.record(MainActivity.this,"draft_error");return false;}
+        }
         @JavascriptInterface public void post(String msg){
             if(msg==null||msg.length()>16000000)return;
             if(msg.startsWith("{\"op\":\"backup\",")){if(backup!=null)backup(msg);return;}
@@ -303,8 +365,22 @@ public final class MainActivity extends Activity implements Playback.Listener {
             });
         }
     }
+    private long lastFeedback;
     void dispatch(JSONObject j)throws Exception{
         String op=j.optString("op"),id=j.optString("id");
+        if("haptic".equals(op)){
+            long now=SystemClock.uptimeMillis();
+            boolean preview=j.optBoolean("preview"),accepted=false;
+            if(visible&&web.hasWindowFocus()&&(preview||now-lastFeedback>=55)){
+                lastFeedback=now;
+                int effect=j.optBoolean("tick")?HapticFeedbackConstants.CLOCK_TICK:
+                        j.optBoolean("confirm")&&Build.VERSION.SDK_INT>=30?
+                        HapticFeedbackConstants.CONFIRM:HapticFeedbackConstants.VIRTUAL_KEY;
+                accepted=web.performHapticFeedback(effect);
+            }
+            if(preview)send("feedbackTest",new JSONObject().put("accepted",accepted));
+            return;
+        }
         if("ready".equals(op)){loaded=true;initialized=false;publishEnvironment();publishInsets();Updates.render(this);initialize();return;}
         if("updates".equals(op)){if(visible)Updates.command(this,j.optString("action"),j.optBoolean("value"));return;}
         if("stamp".equals(op)){
@@ -354,12 +430,65 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 catch(RuntimeException e){error("기기 설정에서 오디오 출력을 선택하세요.");}
                 return;
             case "immersive":immersive(j.optBoolean("value"));return;
-            case "history":case "recall":case "remember":history(id,op,j);return;
+            case "compareLyrics":
+                if(!library.songs.containsKey(id))return;
+                lyricTarget=id;picker(COMPARE,"*/*",null);return;
+            case "versionSave":case "versionDelete":case "history":case "recall":case "remember":history(id,op,j);return;
+            case "bulkInfo":applyBatch(j.getJSONArray("changes"),false,null);return;
+            case "bulkCover":{
+                JSONArray ids=j.getJSONArray("ids");
+                if(ids.length()<1||ids.length()>500)throw new IOException();
+                if(j.optBoolean("reset"))applyBatch(ids,true,null);
+                else{bulkTargets=ids.toString();picker(BULK_ART,"image/*",null);}
+                return;
+            }
             case "trackInfo":editDisplay(id,j,null);return;
             case "artReset":editDisplay(id,null,null);return;
             case "pickArt":
                 if(!library.songs.containsKey(id))return;
                 lyricTarget=id;picker(ART,"image/*",null);return;
+            case "genres":{
+                final int token=j.optInt("token");
+                Catalog.WORK.execute(()->{
+                    try{
+                        JSONObject values=library.genres(j.getJSONArray("ids"),j.optBoolean("finish"));
+                        post("genres",new JSONObject().put("token",token).put("values",values));
+                    }catch(Exception e){post("genres",null);error("장르 정보를 읽지 못했습니다.");}
+                });return;
+            }
+            case "facts":{
+                int token=j.optInt("token");
+                Catalog.WORK.execute(()->{
+                    try{post("facts",MediaFacts.inspect(this,library.songs.get(id)).put("token",token).put("id",id));}
+                    catch(Exception ex){try{post("facts",new JSONObject().put("token",token).put("unavailable",true));}catch(Exception ignored){}}
+                });return;
+            }
+            case "albumDates":{
+                int token=j.optInt("token");
+                Catalog.WORK.execute(()->{
+                    try{post("albumDates",new JSONObject().put("token",token)
+                            .put("dates",library.albumDates(j.getJSONArray("ids"),j.optBoolean("finish"))));}
+                    catch(Exception ex){post("albumDates",null);}
+                });return;
+            }
+            case "listCamera":
+                try{startActivityForResult(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE),LIST_CAMERA);}
+                catch(RuntimeException ex){send("listArt","");error("사용할 수 있는 카메라 앱이 없습니다.");}
+                return;
+            case "listArt":picker(LIST_ART,"image/*",null);return;
+            case "dayLog":{
+                SharedPreferences days=getSharedPreferences("daily-plays",0);
+                Catalog.WORK.execute(()->{
+                    Map<String,?> entries=days.getAll();
+                    int slot=entries.get("next") instanceof Integer?(Integer)entries.get("next"):0;
+                    JSONArray rows=new JSONArray();
+                    for(int n=1;n<=3000;n++){
+                        Object row=entries.get("p"+((slot+3000-n)%3000));
+                        if(row instanceof String)rows.put(row);
+                    }
+                    post("dayLog",rows);
+                });return;
+            }
             case "statistics":{
                 service.recordTime();
                 SharedPreferences data=service.stats;
@@ -396,6 +525,32 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 });return;
             }
             case "refresh":refresh(true);return;
+            case "repair":{
+                JSONArray links=j.getJSONArray("links");
+                if(links.length()==0||links.length()>library.songs.size())return;
+                final String current=service.id;
+                send("busy","연결 후보를 다시 확인하고 있습니다…");
+                Catalog.WORK.execute(()->{
+                    try{
+                        Map<String,String> done=library.repair(links,current);
+                        runOnUiThread(()->{
+                            if(service==null||isDestroyed())return;
+                            for(List<String> list:Arrays.asList(service.queue,service.linear)){
+                                Set<String> keys=new LinkedHashSet<>();
+                                for(String old:list)keys.add(done.getOrDefault(old,old));
+                                list.clear();list.addAll(keys);
+                            }
+                            service.queueDirty=true;
+                            String next=done.getOrDefault(service.id,service.id);
+                            if(!next.equals(service.id))service.load(next,service.want,service.position());
+                            else {service.libraryChanged(done.containsValue(next)?next:"");service.signal();}
+                        });
+                        publishList("",false);
+                        post("message","연결 "+done.size()+"곡 · 변경되었거나 사용 중이라 제외 "+(links.length()-done.size())+"곡");
+                    }catch(Exception e){Journal.record(this,"repair_failed");error("연결하지 못했습니다. 보관함을 새로고침하고 저장 공간을 확인하세요.");}
+                    finally{post("busy","");}
+                });return;
+            }
             case "adopt":{
                 String from=j.getString("from");
                 if(from.equals(service.id)||!id.matches("[a-f0-9]{32}")||!from.matches("[a-f0-9]{32}"))return;
@@ -462,15 +617,16 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     }catch(Exception e){error("가사 후보를 읽지 못했습니다.");}
                 });return;
             }
-            case "save":{
-                if(!library.songs.containsKey(id)||!saving.isEmpty())return;
+            case "exportCatalog":case "save":{
+                final boolean csv=op.equals("exportCatalog");
+                if((!csv&&!library.songs.containsKey(id))||!saving.isEmpty())return;
                 String text=j.getString("text");
-                if(text.isEmpty()||text.length()>2500000)throw new IOException();
-                String filename=library.songs.get(id).title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]","_");
-                String type=j.optString("format","lrc");if(!type.matches("lrc|vtt|srt"))throw new IOException();
+                if(text.isEmpty()||text.length()>(csv?7500000:2500000))throw new IOException();
+                String filename=csv?"SyncNote-Library":library.songs.get(id).title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]","_");
+                String type=csv?"csv":j.optString("format","lrc");if(!csv&&!type.matches("lrc|vtt|srt|ttml"))throw new IOException();
                 final String name=filename.substring(0,Math.min(80,filename.length()))+"."+type;
                 final String token=UUID.randomUUID().toString();
-                saving=token;
+                saving=token;savingCsv=csv;
                 Catalog.WORK.execute(()->{
                     try{
                         Catalog.write(new android.util.AtomicFile(exportFile(token)),text.getBytes(StandardCharsets.UTF_8));
@@ -478,10 +634,10 @@ public final class MainActivity extends Activity implements Playback.Listener {
                             if(isDestroyed())return;
                             try{
                                 startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,name),SAVE);
+                                    .setType(csv?"text/csv":"application/octet-stream").putExtra(Intent.EXTRA_TITLE,name),SAVE);
                             }catch(Exception e){discardExport();error("저장 위치를 선택할 수 없습니다.");}
                         });
-                    }catch(IOException e){runOnUiThread(()->{discardExport();error("내보낼 가사를 준비하지 못했습니다.");});}
+                    }catch(IOException e){runOnUiThread(()->{discardExport();error("내보낼 파일을 준비하지 못했습니다.");});}
                 });
                 return;
             }
@@ -490,7 +646,23 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 service.queue.remove(id);service.linear.remove(id);service.queueDirty=true;service.reprime();service.signal();
                 Catalog.WORK.execute(()->{try{library.remove(id);publishList("",false);}catch(Exception e){error("보관함에서 제외하지 못했습니다.");}});return;
             }
-            case "screen":web.setKeepScreenOn(j.optBoolean("value"));return;
+            case "screen":{
+                web.setKeepScreenOn(j.optBoolean("value"));
+                boolean light=j.optBoolean("light");
+                if(Build.VERSION.SDK_INT>=30){
+                    WindowInsetsController c=getWindow().getInsetsController();
+                    int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                    if(c!=null)c.setSystemBarsAppearance(light?mask:0,mask);
+                }else{
+                    View decor=getWindow().getDecorView();
+                    int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                    int flags=decor.getSystemUiVisibility();
+                    getWindow().setStatusBarColor(light?0xffffffff:0xff11121a);
+                    getWindow().setNavigationBarColor(light?0xffffffff:0xff11121a);
+                    decor.setSystemUiVisibility(light?flags|mask:flags&~mask);
+                }
+                return;
+            }
             default:service.command(j);
         }
     }
@@ -556,6 +728,42 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 }catch(Exception e){error("가사 파일 권한이나 저장 공간을 확인하세요.");}
             });return;
         }
+        if(code==LIST_CAMERA){
+            if(result!=RESULT_OK||data==null){send("listArt","");return;}
+            Object resultImage;
+            try{resultImage=data.getParcelableExtra("data");}catch(RuntimeException e){resultImage=null;}
+            if(!(resultImage instanceof android.graphics.Bitmap)){send("listArt","");error("촬영한 표지를 받지 못했습니다.");return;}
+            android.graphics.Bitmap image=(android.graphics.Bitmap)resultImage;
+            Catalog.WORK.execute(()->{
+                try{
+                    int side=Math.min(image.getWidth(),image.getHeight());
+                    android.graphics.Bitmap square=android.graphics.Bitmap.createBitmap(image,(image.getWidth()-side)/2,(image.getHeight()-side)/2,side,side);
+                    if(side>320)square=android.graphics.Bitmap.createScaledBitmap(square,320,320,true);
+                    ByteArrayOutputStream out=new ByteArrayOutputStream();
+                    if(!square.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,out)||out.size()>110000)throw new IOException();
+                    post("listArt",android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP));
+                }catch(Exception ex){post("listArt","");error("촬영한 사진을 표지로 변환할 수 없습니다.");}
+            });return;
+        }
+        if(code==LIST_ART){
+            Uri source=result==RESULT_OK&&data!=null?data.getData():null;
+            if(source==null){send("listArt","");return;}
+            Catalog.WORK.execute(()->{
+                try{
+                    byte[] jpg=library.readArt(source,420);
+                    if(jpg.length>110000)jpg=library.readArt(source,210);
+                    post("listArt",android.util.Base64.encodeToString(jpg,android.util.Base64.NO_WRAP));
+                }catch(Exception e){post("listArt","");error("표지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요.");}
+            });return;
+        }
+        if(code==BULK_ART){
+            String ids=bulkTargets;bulkTargets="";
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null){
+                try{applyBatch(new JSONArray(ids),true,data.getData());}
+                catch(Exception e){error("표지를 지정할 곡을 다시 선택하세요.");}
+            }
+            return;
+        }
         if(result!=RESULT_OK||data==null||(code==SAVE&&data.getData()==null)){if(code==SAVE)discardExport();return;}
         Uri u=data.getData();
         if(u!=null&&(code==READ_LIST||code==WRITE_LIST)){
@@ -595,14 +803,25 @@ public final class MainActivity extends Activity implements Playback.Listener {
             importTracks(files,null,false);
         }else if(u!=null&&code==FOLDER){persist(u);importTracks(null,u,false);}
         else if(u!=null&&code==ART){editDisplay(lyricTarget,null,u);}
+        else if(u!=null&&code==COMPARE){
+            String id=lyricTarget;
+            Catalog.WORK.execute(()->{
+                try(InputStream in=getContentResolver().openInputStream(u)){
+                    String text=Catalog.decode(Backup.read(in,2*1024*1024));
+                    if(text.trim().isEmpty()||text.indexOf('\0')>=0)throw new IOException();
+                    post("comparisonFile",new JSONObject().put("id",id).put("text",text).put("name",library.display(u)));
+                }catch(Exception e){error("비교할 가사 파일을 읽을 수 없습니다. 2MB 이하의 파일을 선택하세요.");}
+            });
+        }
         else if(u!=null&&code==SUB){
             String id=lyricTarget;
             Catalog.WORK.execute(()->{
                 try{library.importLyrics(id,u);read(id,true);}
-                catch(Exception e){error("2MB 이하의 LRC, SRT 또는 VTT 파일을 선택하세요.");}
+                catch(Exception e){error("2MB 이하의 LRC, SRT, VTT 또는 TTML 파일을 선택하세요.");}
             });
         }else if(u!=null&&code==SAVE){
             if(saving.isEmpty()){error("저장할 가사를 다시 선택하세요.");return;}
+            boolean csv=savingCsv;savingCsv=false;
             android.util.AtomicFile pending=new android.util.AtomicFile(exportFile(saving));saving="";
             Catalog.WORK.execute(()->{
                 try{
@@ -614,7 +833,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     }
                 }catch(Exception e){error("저장하지 못했습니다. 다른 위치를 선택하세요.");return;}
                 finally{pending.delete();}
-                post("message","가사 파일을 저장했습니다.");
+                post("message",csv?"보관함 CSV를 저장했습니다.":"가사 파일을 저장했습니다.");
             });
         }
     }

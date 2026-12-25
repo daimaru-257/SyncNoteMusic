@@ -1,4 +1,6 @@
 /* The lower third stays in place when the top panel changes. */
+.syncRange{width:100%;height:44px;accent-color:var(--accent)}
+.repairPair .desc b,.repairPair .desc small{white-space:normal;overflow-wrap:anywhere}
 #player #nowInfo{display:block;padding:0;text-align:left;overflow:hidden;min-width:0;border-radius:6px;touch-action:none}
 #nowInfo b,#nowInfo small{text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #player.sleeve .extras,#player.sleeve #caption,body:not(.immersive) #player.queueMode #translate{display:none}

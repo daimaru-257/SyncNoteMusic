@@ -7,40 +7,66 @@
 <title>SyncNote Music</title>
 <link rel="stylesheet" href="mobile.css">
 <link rel="stylesheet" href="stage.css">
+<link rel="stylesheet" href="motion.css">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="organize.css">
+<link rel="stylesheet" href="library.css">
+<link rel="stylesheet" href="personal.css">
+<link rel="stylesheet" href="custom.css">
+<link rel="stylesheet" href="context.css">
+<link rel="stylesheet" href="discover.css">
+<link rel="stylesheet" href="complete.css">
+<link rel="stylesheet" href="music.css">
+<link rel="stylesheet" href="detail.css">
 </head>
 <body>
 <canvas id="backdrop" width="52" height="82" aria-hidden="true" hidden></canvas>
 <main id="library">
-<header><h1><i data-i="logo"></i>SyncNote</h1><button data-i="search" id="find" aria-label="검색"></button><button id="settings" data-i="settings" aria-label="설정"></button><button id="add" class="accent" data-i="add" aria-label="음악 추가"></button></header>
-<div id="searchbox" hidden><input type="search" autocomplete="off" id="query" placeholder="곡, 아티스트, 앨범 검색" aria-label="음악 검색"><button id="clear">취소</button></div>
-<nav id="tabs"><button>전체 곡</button><button>앨범</button><button>좋아요</button><button>목록</button><button>탐색</button></nav>
-<div id="bar"><button id="up" aria-label="목록으로" data-i="left" hidden></button><strong id="heading">보관함</strong><button id="sort" data-i="sort" aria-label="정렬"></button><button id="mix" data-i="shuffle">셔플</button><button id="all" data-i="play">재생</button></div>
+<header><button id="sideOpen" data-i="sidebar" aria-label="사이드바 열기" aria-expanded="false" hidden></button><h1><i data-i="logo"></i>SyncNote</h1><button id="libraryWidth" data-i="expand" aria-label="보관함 넓게 보기"></button><button data-i="search" id="find" aria-label="검색"></button><button id="settings" data-i="settings" aria-label="설정"></button><button id="add" class="accent" data-i="add" aria-label="음악 추가"></button></header>
+<nav id="musicNav" aria-label="음악 탐색"></nav>
+<div id="musicTop"><button id="musicBack" data-i="left" aria-label="뒤로"></button><strong id="musicHeading"></strong><button id="musicQuick" aria-label="음악 추가"></button><button id="musicMore" data-i="dots" aria-label="더 보기"></button></div>
+<div id="localFind" hidden><input id="localQuery" type="search" maxlength="120" autocomplete="off"><button id="localClear" aria-label="검색어 지우기" data-i="close"></button></div>
+<div id="searchbox" hidden><span id="scope"></span><input type="search" autocomplete="off" id="query" placeholder="곡, 아티스트, 앨범 검색" aria-label="음악 검색"><button id="clear">취소</button></div>
+<nav id="tabs"><button>전체 곡</button><button>앨범</button><button>좋아요</button><button>목록</button><button>탐색</button><button>홈</button></nav>
+<div id="resultKinds" role="group" aria-label="통합 검색 유형" hidden></div>
+<div id="bar"><button id="up" aria-label="목록으로" data-i="left" hidden></button><strong id="heading">보관함</strong><button id="songFilter" aria-label="노래 필터" data-i="filter" hidden></button><button id="sort" data-i="sort" aria-label="정렬"></button><button id="mix" data-i="shuffle">셔플</button><button id="all" data-i="play">재생</button></div>
 <div id="updateBanner" hidden><button id="showUpdate"><i data-i="down"></i><span class="desc"><b id="updateName"></b><small id="updateDetail"></small></span></button><button id="hideUpdate" data-i="close" aria-label="이번 버전 알림 숨기기"></button></div>
 <section id="shelf"></section>
 <footer id="mini" hidden>
  <button id="miniOpen"><i id="miniArt" class="art"></i><span class="desc"><b id="miniName"></b><small id="miniLine"></small></span></button>
+ <button id="miniMix" data-i="shuffle" aria-label="셔플"></button><button id="miniPrev" data-i="prev" aria-label="이전 곡"></button>
  <button id="miniPlay" data-i="play" aria-label="재생"></button><button id="miniNext" data-i="next" aria-label="다음 곡"></button>
+ <button id="miniRepeat" data-i="repeat" aria-label="반복"></button><button id="miniMore" data-i="dots" aria-label="재생 메뉴"></button>
+ <button id="miniLyrics" data-i="bubble" aria-label="가사 열기"></button><button id="miniQueue" data-i="playlist" aria-label="대기열 열기"></button>
+ <button id="miniEdit" data-i="pen" aria-label="싱크 편집"></button><button id="miniLoop" data-i="ab" aria-label="구간 반복"></button>
+ <button id="miniTools" data-i="more" aria-label="미니 플레이어 더 보기"></button>
  <div id="miniProgress"></div>
 </footer>
 </main>
 <main id="player" hidden>
+<button id="fold" aria-label="감상 화면 접기"><span></span></button>
 <header><button data-i="down" id="back" aria-label="보관함으로"></button></header>
 <div id="scene">
  <div id="visual"><button id="cover" class="art" aria-label="가사 크게 보기"></button></div>
- <div id="info"><button id="coverMode" aria-label="앨범 표지 보기"><i id="thumb" class="art"></i></button><button id="nowInfo" class="desc" aria-label="아티스트 또는 앨범으로 이동"><b id="title"></b><small id="artist"></small></button><button data-i="star" id="heart" aria-label="좋아요"></button><button id="more" data-i="dots" aria-label="더 보기"></button></div>
+ <div id="info"><button id="coverMode" aria-label="앨범 표지 보기"><i id="thumb" class="art"></i></button><button id="nowInfo" class="desc" aria-label="아티스트 또는 앨범으로 이동"><b id="title"></b><small id="artist"></small></button><button data-i="star" id="heart" aria-label="좋아요"></button><button id="listen" data-i="expand" aria-label="전체 화면 감상"></button><button id="more" data-i="dots" aria-label="더 보기"></button></div>
  <button id="caption" aria-label="가사 전체 보기"></button>
+ <div id="interlude" hidden><i></i><i></i><i></i><time></time></div>
  <section id="lines" hidden></section>
  <section id="stageQueue" hidden>
   <div class="queueActions"><button id="queueMix" data-i="shuffle" aria-label="셔플"></button><button id="queueRepeat" data-i="repeat" aria-label="반복"></button><button id="queueManage" data-i="search">관리</button></div>
   <div id="upScroll"><div class="historyLabel">재생 기록<button id="queueClear">지우기</button></div><div id="pastTracks"></div>
-   <h3 id="nextTitle">다음 곡</h3><div id="nextTracks"></div>
+   <h3><span id="nextTitle">다음 곡</span><small id="upTime"></small></h3><div id="nextTracks"></div>
   </div>
  </section>
  <button id="translate" aria-label="번역과 발음 표시" data-i="translate"></button>
  <button id="follow" hidden data-i="locate">현재 가사</button>
 </div>
 <div id="transport">
+ <div id="scrub">
  <input id="seek" type="range" min="0" max="10000" value="0" aria-label="재생 위치">
+ <div id="scrubPad" aria-hidden="true"></div>
+ <div id="scrubTip" hidden><b></b><small></small></div>
+ </div>
  <div class="times"><time id="elapsed">0:00</time><span id="loopText"></span><button id="quality" data-i="wave" aria-label="무손실 · 사운드 설정" hidden>무손실</button><time id="duration">0:00</time></div>
  <div id="controls"><button data-i="shuffle" id="shuffle" aria-label="셔플"></button><button data-i="prev" id="prev" aria-label="이전 곡"></button><button data-i="play" id="play" aria-label="재생"></button><button data-i="next" id="next" aria-label="다음 곡"></button><button data-i="repeat" id="repeat" aria-label="반복"></button></div>
  <div class="tools"><button id="lyricMode" data-i="bubble" aria-label="가사 보기"></button><button id="output" data-i="output" aria-label="오디오 출력 기기"></button><button id="queue" data-i="playlist" aria-label="대기열"></button></div>
@@ -49,5 +75,5 @@
 </main>
 <div id="shade" hidden><section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><header><strong id="sheetTitle"></strong><button id="close" data-i="close" aria-label="닫기"></button></header><div id="content"></div></section></div>
 <div id="busy" role="status" hidden></div><div id="toast" role="status" hidden></div>
-<script src="lyrics.js"></script><script src="icons.js"></script><script src="tools.js"></script><script src="backdrop.js"></script><script src="stage.js"></script><script src="mobile.js"></script>
+<script src="lyrics.js"></script><script src="icons.js"></script><script src="tools.js"></script><script src="backdrop.js"></script><script src="stage.js"></script><script src="stability.js"></script><script src="motion.js"></script><script src="studio.js"></script><script src="organize.js"></script><script src="library.js"></script><script src="personal.js"></script><script src="custom.js"></script><script src="context.js"></script><script src="discover.js"></script><script src="complete.js"></script><script src="music.js"></script><script src="detail.js"></script><script src="mobile.js"></script>
 </body></html>

@@ -1,0 +1,69 @@
+#library #tabs button{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#library #tabs button.on{flex-grow:1.55}
+#library #searchbox{width:min(100%,760px);align-self:center;gap:8px}
+#library #scope{color:var(--coral);font-weight:650;max-width:32%;min-width:0;font-size:14px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#library #searchbox #query{width:0}
+@container(max-width:430px){
+ #library #tabs button.on{font-size:12px}
+ #library #searchbox{padding-inline:12px 6px;gap:4px}
+ #library #scope{font-size:12px;max-width:26%}
+ #library #query{padding-inline:8px;font-size:14px}
+}
+.pinTile{position:relative;scroll-snap-align:start;flex:none}
+.pinTile .homeCard{scroll-snap-align:none}
+#shelf .pinTile .unpin{position:absolute;top:0;left:0;min-width:44px;width:44px;height:44px;padding:0;background:none;display:grid;place-items:center}
+#shelf .pinTile .unpin svg{background:#111422b8;color:white;border:1px solid #ffffff6b;padding:5px;border-radius:50%;width:28px;height:28px;stroke-width:2.2}
+#miniEdit,#miniLoop{order:3;color:var(--coral)}
+#miniEdit svg{width:21px;height:21px}
+#miniLoop svg{width:26px;height:26px;stroke-width:1.6}
+#library .detailMenu svg{stroke-width:3}
+body.listening:not(.immersive) #player.readColumn.lyric #lines{width:100%;max-width:740px;margin-inline:auto}
+body.listening #player.readColumn.lyric #lines[data-align=auto] button[data-index]{text-align:center}
+#miniLoop.on{background:var(--tint);border-radius:50%}
+#library #mini{width:min(796px,calc(100% - 24px))}
+@container(max-width:719px){
+ #mini #miniMix,#mini #miniPrev,#mini #miniRepeat,#mini #miniMore{display:none}
+ #mini #miniOpen{order:0;margin-left:0}
+ #mini #miniPlay,#mini #miniNext{order:1}
+}
+@container(max-width:505px){
+ #mini #miniQueue,#mini #miniLyrics{display:none}
+ #library #mini{width:calc(100% - 16px);padding-inline:6px}
+ #mini button:not(#miniOpen){min-width:44px;width:44px}
+}
+@media(orientation:portrait) and (min-width:630px){
+ #library #mini{width:min(82%,700px);min-height:76px}
+ #library #miniOpen{order:0;margin-left:0}
+ #library #mini .art{width:50px;height:50px}
+ #mini #miniPlay,#mini #miniNext{order:1}
+ #mini #miniMix,#mini #miniRepeat,#mini #miniPrev,#mini #miniMore{display:none}
+ #mini #miniLyrics,#mini #miniQueue{display:inline-flex}
+}
+#shelf .detailHero>.detailMenu{position:absolute;top:12px;right:60px;border-radius:50%;background:var(--card);color:var(--coral);min-width:40px;width:40px;min-height:40px;box-shadow:0 1px 5px #0a122318}
+#library .detailHero h2{padding-inline:4px}
+#library .musician .artistInfo{margin:4px auto 0;color:var(--coral);font-size:14px;min-height:42px;gap:6px}
+#library .musician .artistInfo svg{width:15px}
+#library .musician small{margin-bottom:8px}
+@container(min-width:570px){
+ #library .albumHero h2{padding-right:85px}
+ #library .detailHero.musician{display:grid;grid-template-columns:min(25%,166px) minmax(0,1fr);gap:6px 24px;padding:22px 26px;text-align:left;align-items:center}
+ #library .musician .art{grid-row:1/5;align-self:center;width:100%;margin:0}
+ #library .musician :is(h2,small,.group,.artistInfo){margin:0;padding:0;justify-self:start}
+ #library .musician h2{font-size:28px;padding-right:64px}
+ #library .musician .group{width:min(100%,320px)}
+}
+@container(max-width:569px){
+ #library .detailHero.albumHero{padding-top:60px}
+}
+#content .fileFacts{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:15px 22px;padding:18px;border-radius:16px;background:var(--soft);font-size:15px}
+.fileFacts dt{color:var(--muted)}
+.fileFacts dd{margin:0;overflow-wrap:anywhere;font-weight:600}
+.guestAlbum .art{width:46px;height:46px;border-radius:9px}
+#content .guestAlbum,#content .rankedSongs .action{gap:14px;min-height:62px;text-align:left}
+#content .rankedSongs .desc,#content .guestAlbum .desc{flex:1}
+#content .columnSwitch{width:100%;background:var(--soft);border-radius:14px;gap:10px;justify-content:start;min-height:48px;margin:3px 0 10px}
+#content .columnSwitch[aria-pressed=true]{background:var(--tint);color:var(--coral)}
+#content .columnSwitch small{margin-left:auto;color:inherit}
+body:not(.immersive):not(.listening) #player.lyric.readColumn:not(.queueMode) #lines{margin-inline:auto;width:100%;max-width:740px;padding-inline:clamp(18px,6cqw,62px)}
+body:not(.immersive):not(.listening) #player.lyric.readColumn:not(.queueMode) #lines button[data-index]{line-height:1.4;overflow-wrap:anywhere;text-wrap:pretty}
+body:not(.immersive):not(.listening) #player.readColumn.lyric:not(.queueMode) #lines[data-align=auto] button[data-index]{text-align:center}

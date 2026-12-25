@@ -35,7 +35,7 @@ final class LyricBatch {
         }
         for(Uri uri:files){
             String name=library.display(uri);
-            if(name!=null&&name.toLowerCase(Locale.ROOT).matches(".+\\.(lrc|srt|vtt)"))unique(subs,stem(name,""),uri);
+            if(name!=null&&name.toLowerCase(Locale.ROOT).matches(".+\\.(lrc|srt|vtt|ttml)"))unique(subs,stem(name,""),uri);
         }
         int linked=0,failed=0;
         for(String key:songs.keySet()){
@@ -56,7 +56,7 @@ final class LyricBatch {
                 String id=ids.getString(i);Catalog.Song t=library.songs.get(id);if(t==null)continue;
                 String raw=edits.has(id)?edits.getString(id):library.lyrics(id);
                 if(raw.trim().isEmpty())continue;
-                String ext=raw.trim().startsWith("WEBVTT")?".vtt":raw.contains(" --> ")?".srt":".lrc";
+                String ext=raw.trim().matches("(?is)^(?:<\\?xml\\b.*?\\?>\\s*)?<(?:\\w+:)?tt[\\s>].*")?".ttml":raw.trim().startsWith("WEBVTT")?".vtt":raw.contains(" --> ")?".srt":".lrc";
                 String name=base(t).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]","_");
                 if(name.isEmpty())name="lyrics";
                 if(name.length()>70)name=name.substring(0,70);

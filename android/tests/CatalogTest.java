@@ -3,6 +3,19 @@ import java.nio.charset.*;
 public final class CatalogTest {
     static void check(boolean v,String label){if(!v)throw new AssertionError(label);System.out.println("PASS "+label);}
     public static void main(String[] args)throws Exception{
+        String row=AudioSource.mediaId("media",java.util.Arrays.asList("external","audio","media","155"),null);
+        check(row.equals("external/155"),"audio content location");
+        check(row.equals(AudioSource.mediaId("media",java.util.Arrays.asList("external_primary","file","155"),null)),"primary volume and file aliases");
+        check(row.equals(AudioSource.mediaId("com.android.providers.media.documents",java.util.Collections.emptyList(),"audio:155")),"SAF and media entry match");
+        check(!row.equals(AudioSource.mediaId("media",java.util.Arrays.asList("internal","audio","media","155"),null)),"internal volume kept separate");
+        check(!row.equals(AudioSource.mediaId("media",java.util.Arrays.asList("external","audio","media","156"),null)),"different recordings keep separate ids");
+        check(AudioSource.mediaId("other",java.util.Arrays.asList("external","audio","media","155"),"audio:155").isEmpty(),"unrelated provider cannot alias a song");
+        check(AudioSource.mediaId("media",java.util.Arrays.asList("external","audio","albums","155"),null).isEmpty(),"album uri is not a track");
+        check(AudioSource.millis(1797983415L)==1797983415000L&&AudioSource.millis(-1)==-1&&AudioSource.millis(Long.MAX_VALUE)==-1,"timestamp scales, unknowns and overflow");
+        check(AudioSource.keepOld(true,false,false,true,false),"temporary intent preserves durable location");
+        check(!AudioSource.keepOld(true,false,false,false,true),"upgrade to persistent read grant");
+        check(!AudioSource.keepOld(false,true,false,true,false),"stale grant must not block relink");
+        check(AudioSource.keepOld(true,true,false,true,true),"preserve folder permission");
         check(LyricBatch.stem("Song.live.MP3","").equals("Song.live"),"retain dots in audio stem");
         check(LyricBatch.stem("","Demo").equals("Demo"),"missing filename uses title");
         java.util.Map<String,String> files=new java.util.HashMap<>();
@@ -58,6 +71,12 @@ public final class CatalogTest {
         try{new ReleaseFeed("1.8.1","sha256:bad",3000);}catch(IllegalArgumentException ex){invalid=true;}
         check(invalid,"missing digest rejected");
         check(Catalog.stamp(65).equals("01:05.00"),"minute rollover");
+        check(MixPlan.overlap(-1,82000,125000,false)==3280,"adaptive transition uses shorter track");
+        check(MixPlan.overlap(-1,180000,160000,true)==0,"continuous album does not overlap");
+        check(MixPlan.overlap(-1,19000,180000,false)==0,"short track stays intact");
+        check(MixPlan.overlap(-1,360000,200000,false)==7000,"automatic transition cap");
+        check(MixPlan.overlap(10,8000,60000,true)==4000,"manual overlap leaves half the shorter song");
+        check(MixPlan.overlap(0,32000,30000,false)==0,"overlap off");
         check(Catalog.TITLES.length==6&&Catalog.ARTISTS.length==6&&Catalog.VERSES.length==6,"demo data complete");
     }
 }
