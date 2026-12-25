@@ -1,0 +1,130 @@
+/* Library surfaces */
+body.musicUI:not(.split) #library #shelf.playlistShelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:24px var(--g);padding-top:34px}
+body.musicUI:not(.split) #library #shelf.playlistShelf>.action,.playlistShelf>.empty{grid-column:1/-1}
+body.musicUI:not(.split) #library #shelf.playlistShelf.lines{grid-template-columns:minmax(0,1fr);gap:0;padding-top:14px}
+@container(min-width:525px){body.musicUI:not(.split) #library #shelf.playlistShelf{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(min-width:700px){body.musicUI:not(.split) #library #shelf.playlistShelf{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container(min-width:980px){body.musicUI:not(.split) #library #shelf.playlistShelf{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@container(min-width:1150px){body.musicUI:not(.split) #library #shelf.playlistShelf{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.musicUI #shelf .mixTile{min-width:0;position:relative}
+.musicUI #shelf .mixTile>.musicTile{width:100%;align-items:stretch}
+.musicUI #shelf .mixTile .desc{padding-right:36px}
+.musicUI #shelf .mixTile .mixMore{position:absolute;bottom:-1px;right:-6px;padding:0;width:40px;min-height:44px}
+.musicUI #shelf .mixTile .mixMore svg{height:17px}
+.musicUI #shelf .mixTile .listPicture{background-color:var(--soft);border-radius:7px}
+.musicUI #shelf .mixTile .favPic svg{height:58%;width:58%;fill:var(--coral);color:var(--coral)}
+.musicUI #shelf .mixTile .favPic+.desc{padding-right:0}
+.musicUI #shelf.playlistShelf.lines .mixTile>.musicTile{align-items:center;flex-direction:row;gap:14px;min-height:72px;border-top:1px solid var(--line)}
+.musicUI #shelf.playlistShelf.lines .mixTile .listPicture{width:52px;height:52px;flex:none}
+.musicUI #shelf.playlistShelf.lines .mixTile .mixMore{bottom:14px}
+.musicUI #shelf.playlistShelf.lines .mixTile .desc{padding-top:0}
+.musicUI #sheet[data-page=shelfOptions] .action[aria-pressed=false] svg{visibility:hidden}
+.musicUI #sheet[data-page=shelfOptions] .action{min-height:46px}
+body.musicUI:not(.split) #library #sideVeil .sidePanel{width:min(78%,320px);display:flex;flex-direction:column;gap:4px;padding:8px 16px 18px;border-radius:0 17px 17px 0}
+.musicUI #sideVeil .sidePanel .action{flex-shrink:0}
+.musicUI .sidePanel .drawerFoot{margin-top:auto;border-top:1px solid var(--line);padding-top:6px}
+body.musicUI:not(.split) #library #sideVeil .sidePanel svg{color:inherit}
+body.musicUI:not(.split) #library #sideVeil .sidePanel .activeNav{background:var(--soft);color:var(--selected,var(--coral))}
+body.musicUI:not(.split) #musicTop #musicNew{flex:none}
+@media(min-width:701px) and (max-width:899px){
+ body.musicUI:not(.split) #library[data-surface=playlists] #musicNew{display:none}
+}
+body.musicUI:not(.split) #library:is([data-surface=artists],[data-surface=playlists],[data-surface=songs]) #localFind{max-width:850px}
+body.musicUI:not(.split) #library #shelf.artistBrowser .facetGrid{gap:clamp(24px,4vw,62px) var(--g)}
+body.musicUI:not(.split) #library #shelf.artistBrowser .artistTile .art{width:100%;margin-bottom:6px}
+body.musicUI:not(.split) #library #shelf.artistBrowser .artistTile .desc{display:block;width:100%;padding:0 20px}
+body.musicUI:not(.split) #library #shelf.artistBrowser .artistTile .desc b{font-size:14px}
+body.musicUI:not(.split) #library #shelf.artistBrowser .artistTile .artistStar{right:-10px;bottom:-5px}
+body.musicUI:not(.split) #library #shelf.artistBrowser .artistIndex{margin:12px 0 0}
+body.musicUI:not(.split) #library #shelf.artistBrowser .letterHeading{font-size:15px;min-height:34px;padding:16px 0 6px;margin:18px 0 16px;border-top:1px solid var(--line);border-bottom:0}
+body.musicUI:not(.split) #library #shelf.artistBrowser .letterHeading:first-of-type{border-top:0;margin-top:8px}
+
+body.musicUI:not(.split) #library[data-surface=songs] #bar :is(#sort,#multi){display:none}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf .sortLetter{grid-column:1/-1;border-top:1px solid var(--line);margin:0;padding:0 2px;display:flex;align-items:center;min-height:43px;font-size:15px;color:var(--ink);font-weight:600}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf .row .likeStar{order:-1;flex:0 0 30px;min-width:30px;width:30px;margin-left:-28px;padding:0}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf .row .likeStar svg{width:13px;opacity:.1}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf .row .likeStar.on svg{opacity:1;color:#f7ae0b;fill:currentColor;stroke:currentColor}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf .row .likeStar:focus-visible svg{opacity:1}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf .row .track small{margin:1px 0}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf .row{gap:4px}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf.grid .albumTile .desc{padding-right:4px}
+body.musicUI:not(.split) #library[data-surface=songs] .albumMore{opacity:.2}
+body.musicUI:not(.split) #library[data-surface=songs] .albumTile:focus-within .albumMore{opacity:1}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf.grid .albumTile small{font-size:13px}
+@media(max-width:950px){
+ body.musicUI:not(.split) #library[data-surface=songs] #shelf .row .likeStar{order:0;margin-left:0;flex-basis:42px;min-width:42px}
+ body.musicUI:not(.split) #library[data-surface=songs] #shelf .row .likeStar svg{width:18px;opacity:.44}
+}
+body.musicUI #shade:is([data-page=shelfOptions],[data-page=songFilter]){background:#0000000c;align-items:flex-end}
+body.musicUI #shade #sheet:is([data-page=shelfOptions],[data-page=songFilter]){background:var(--soft);border:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 20px #00000009;width:min(100%,640px);border-radius:14px 14px 0 0}
+body.musicUI #sheet:is([data-page=shelfOptions],[data-page=songFilter]) header{height:48px;padding:0 10px 0 66px;border-bottom:0}
+body.musicUI #sheet:is([data-page=shelfOptions],[data-page=songFilter]) header strong{text-align:center;font-size:15px}
+body.musicUI #sheet:is([data-page=shelfOptions],[data-page=songFilter]) #close{opacity:.68}
+body.musicUI.contrast #shade #sheet:is([data-page=shelfOptions],[data-page=songFilter]){background:var(--card);border:2px solid var(--ink)}
+body.musicUI #sheet:is([data-page=shelfOptions],[data-page=songFilter]) #content{padding:4px 10px 12px}
+body.musicUI #sheet:is([data-page=shelfOptions],[data-page=songFilter]) .action{font-size:15px;font-weight:450;min-height:51px;gap:14px;padding-inline:12px}
+body.musicUI #sheet:is([data-page=shelfOptions],[data-page=songFilter]) .action svg{color:var(--ink)}
+body.musicUI #sheet[data-page=songFilter] .action[aria-pressed=false] svg{visibility:hidden}
+
+body.musicUI:not(.split) #library #shelf.mixDetail{display:block;padding-top:12px}
+.mixDetail .mixHero{display:flex;align-items:stretch;gap:clamp(20px,2.5vw,40px);margin:0 0 42px}
+.mixHero .mixArt{flex:0 0 min(32%,310px);aspect-ratio:1;align-self:center;padding:0;max-width:100%;border-radius:7px;box-shadow:0 5px 19px #0002;border:1px solid var(--line)}
+.mixArt .listPicture{border-radius:inherit;margin:0;width:100%;height:100%;aspect-ratio:1;background-color:var(--soft)}
+.mixInfo{display:flex;flex-direction:column;justify-content:center;min-width:0;flex:1;align-items:flex-start}
+.mixInfo h2{font-size:24px;letter-spacing:-.6px;overflow-wrap:anywhere;line-height:1.26;margin:auto 0 7px}
+.mixInfo>span{font-size:21px;letter-spacing:-.4px}
+.mixInfo>small{font-size:13px;margin:6px 0 0;color:var(--muted)}
+.mixHero .mixInfo .group{width:min(296px,100%);justify-content:start;gap:12px;flex-wrap:nowrap;margin:auto 0 0;padding:18px 0 0}
+.mixHero .mixInfo .group button{flex:none;border:0;border-radius:25px;background:#8883;min-height:48px;width:48px;color:var(--ink)}
+.mixHero .mixInfo .group button:nth-child(2){flex:1;background:var(--ink);color:var(--card);font-size:16px}
+.musicUI #library #shelf.mixDetail .mixAdd{border-top:1px solid var(--line);margin:0;padding:6px 0;border-radius:0}
+.mixAdd svg{width:48px;height:48px;background:var(--soft);color:var(--ink);border-radius:6px;padding:10px}
+#sheet[data-page=addLocalSongs] .group input{flex:1 1 50%;min-width:0}
+#sheet[data-page=addLocalSongs] .pickLocal{height:56px;min-height:56px;gap:12px}
+.pickLocal .art{width:40px;height:40px;border-radius:6px}
+#sheet .pickLocal:not(.chosen) svg{opacity:.18}
+#sheet[data-page=addLocalSongs] .pickLocal small{display:block;white-space:nowrap}
+@container(min-width:740px){
+ body.musicUI:not(.split) #library #shelf.mixDetail .row .desc{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:center}
+ body.musicUI:not(.split) #library #shelf.mixDetail .row .desc small{font-size:14px;margin:0}
+ body.musicUI:not(.split) #library #shelf.mixDetail .row .track{padding-right:114px}
+ body.musicUI:not(.split) #library #shelf.mixDetail .row{position:relative;min-height:58px}
+ body.musicUI:not(.split) #library #shelf.mixDetail .row .runtime{position:absolute;right:4px}
+ body.musicUI:not(.split) #library #shelf.mixDetail .row>button:not(.track){position:absolute;right:52px}
+ body.musicUI:not(.split) #library #shelf.mixDetail .row>button[aria-pressed]{right:95px}
+}
+@container(max-width:620px){
+ .mixDetail .mixHero{flex-direction:column;align-items:center;gap:14px;margin-bottom:24px}
+ .mixHero .mixArt{width:min(60%,28vh);flex:auto}
+ .mixHero .mixInfo{align-items:center;text-align:center;width:100%}
+ .mixInfo h2{font-size:21px}
+ .mixInfo>span{font-size:16px}
+}
+
+/* Keep the search field fixed. Move the play bar with the records. */
+.musicUI #shelf .browserHead{display:flex;align-items:center;justify-content:center;gap:14px;min-height:82px;grid-column:1/-1;position:relative;padding:0;margin:0}
+.musicUI #library #shelf .browserHead button{width:auto;display:inline-flex;align-items:center;justify-content:center;flex:none;min-height:48px;min-width:165px;padding:0 16px;border-radius:26px;font-weight:580;font-size:16px;background:var(--soft);color:var(--ink)}
+.musicUI #library #shelf .browserHead small{position:absolute;left:0;font-size:15px;color:var(--muted);max-width:calc(50% - 186px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.musicUI #library #shelf .mixTile .favPic{background:var(--soft)}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf.grid .sortLetter{margin-bottom:0;align-self:stretch}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf.grid{row-gap:19px;align-content:start}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf.grid .browserHead{margin-bottom:-19px}
+body.musicUI:not(.split) #library[data-surface=songs] #shelf .browserHead[style]{min-height:0}
+@container(max-width:660px){
+ .musicUI #shelf .browserHead{justify-content:flex-end;gap:6px;min-height:66px}
+ .musicUI #library #shelf .browserHead button{min-width:0;min-height:42px;font-size:14px;padding:0 11px}
+ .musicUI #library #shelf .browserHead small{position:static;font-size:13px;min-width:0;margin-right:auto;max-width:none}
+}
+@container(max-width:399px){
+ .musicUI #library #shelf .browserHead button{padding:0 12px;font-size:13px}
+ .musicUI #library #shelf .browserHead button svg{display:none}
+ body.musicUI:not(.split) #library[data-surface=playlists] #musicNew{display:none}
+ body.musicUI:not(.split) #library #musicTop #musicHeading{font-size:18px}
+}
+@media(min-width:701px) and (min-height:630px){
+ body.musicUI:not(.split) #library:is([data-surface=home],[data-surface=fresh],[data-surface=radio],[data-surface=library]) #musicTop{position:absolute;top:0;left:0;right:0;z-index:5;pointer-events:none}
+ body.musicUI:not(.split) #library #musicTop button{pointer-events:auto;backdrop-filter:blur(18px)}
+ body.musicUI:not(.split) #library:is([data-surface=home],[data-surface=fresh],[data-surface=radio],[data-surface=library]) #shelf.musicLanding{padding-top:80px;scroll-padding-top:80px}
+ body.musicUI:not(.split) #library:is([data-surface=home],[data-surface=fresh],[data-surface=radio],[data-surface=library]) #updateBanner:not([hidden]){margin-top:80px}
+ body.musicUI:not(.split) #library #updateBanner:not([hidden])+#shelf.musicLanding{padding-top:8px}
+}

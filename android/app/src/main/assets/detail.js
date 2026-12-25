@@ -18,9 +18,9 @@ function collectionList(items){
  const box=sheet('플레이리스트에 추가 · '+keys.length+'곡');
  action(box,'새 목록 만들기','add',()=>createList(null,keys));
  for(const l of lists){
-  const present=new Set(l.ids),count=keys.reduce((n,k)=>n+Number(!present.has(k)),0);
+  const count=appendRecordings(l.ids,keys).length-l.ids.length;
   const b=action(box,l.name+'  ·  '+(count?count+'곡 추가':'이미 담김'),'list',()=>{
-   const next=[...new Set([...l.ids,...keys])];
+   const next=appendRecordings(l.ids,keys);
    if(!patchList(l,{ids:next}))return;
    closeSheet();toast(count+'곡을 담았습니다.')
   });
@@ -49,25 +49,48 @@ function recordHeader(hero,ref,items){
  mix.replaceChildren(svg('shuffle'));mix.setAttribute('aria-label','임의 재생');
  actions.replaceChildren(mix,play,add);actions.classList.add('recordActions')
 }
+function editionBase(title){
+ // Treat only explicit edition suffixes as a match. Never change tags or merge files.
+ const base=(title||'').normalize('NFKC').trim().toLowerCase();
+ return base.replace(/(?:\s*(?:[([]|[-–—:])\s*(?:(?:19|20)\d\d\s+)?(?:deluxe|expanded|special|anniversary|limited|remaster(?:ed)?|bonus tracks?|디럭스|리마스터(?:링)?|스페셜|한정판|확장판)(?:\s+(?:edition|version|에디션|버전|판|(?:19|20)\d\d))?\s*[\])]?\s*)$/u,'').trim()||base
+}
+function relatedRecords(ref,source){
+ const version=[],other=[],peers=[],albums=new Set([albumKey(ref)]),artists=new Set();
+ const key=editionBase(ref.album),genre=normalizeTerm(ref.genre||'');
+ for(const t of source){
+  if(!inShelf(t)||t.missing||t.temporary||isDemo(t)!==isDemo(ref)||!t.artist)continue;
+  if(t.artist===ref.artist){
+   if(!t.album||albums.has(albumKey(t)))continue;
+   albums.add(albumKey(t));
+   const list=key&&editionBase(t.album)===key?version:other;
+   if(list.length<6)list.push(t)
+  }else if(genre&&peers.length<6&&normalizeTerm(t.genre||'')===genre&&!artists.has(artistKey(t))){
+   artists.add(artistKey(t));peers.push(t)
+  }
+ }
+ return {version,other,peers}
+}
 function recordFooter(root,ref,hero){
  const foot=node('footer','recordFooter');
  foot.append(hero.querySelector('small'),btn('크레딧과 음질',()=>creditsPanel(ref),'wave'));
  root.append(foot);
- const other=new Map(),current=albumKey(ref);
- for(const t of detailTracks(ref,'artist')){
-  const key=albumKey(t);
-  if(key!==current&&!other.has(key))other.set(key,t);
-  if(other.size===6)break
+ const {version,other,peers}=relatedRecords(ref,tracks);
+ function section(title,items,kind,open){
+  if(!items.length)return;
+  const heading=node('h2','relatedTitle');
+  if(open){
+   const link=btn(title,open);link.append(svg('right'));heading.append(link)
+  }else heading.textContent=title;
+  const grid=node('div','recordGrid'+(kind==='artist'?' relatedArtists':''));
+  for(const t of items){
+   const b=btn('',()=>openDetail(t,kind));b.append(coverPic(t),node('b','truncate',t[kind]));
+   b.holdMenu=()=>collectionMenu(t,kind);grid.append(b)
+  }
+  root.append(heading,grid)
  }
- if(!ref.artist||!other.size)return;
- const heading=node('h2'),link=btn(ref.artist+'의 다른 앨범',()=>openDetail(ref,'artist'));
- link.append(svg('right'));heading.append(link);
- const grid=node('div','recordGrid');
- for(const t of other.values()){
-  const b=btn('',()=>openDetail(t,'album'));b.append(coverPic(t),node('b','truncate',t.album||'앨범 정보 없음'));
-  b.holdMenu=()=>collectionMenu(t,'album');grid.append(b)
- }
- root.append(heading,grid)
+ section('다른 버전',version,'album');
+ section(ref.artist+'의 다른 앨범',other,'album',()=>openDetail(ref,'artist'));
+ section('같은 장르의 아티스트',peers,'artist')
 }
 function queueChoices(row,t,index){
  if(t.duration)row.append(node('time','upTime',short(t.duration)));

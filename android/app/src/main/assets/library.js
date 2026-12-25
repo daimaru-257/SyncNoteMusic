@@ -24,7 +24,7 @@ function albumPlace(root){
 }
 function snapshotShelf(){
  const shelf=$('shelf');
- return {tab,inside,resultKind,songFilter,query:$('query').value,search:!$('searchbox').hidden,
+ return {tab,inside,resultKind,songFilter,rails:tab===5?[...shelf.querySelectorAll('.homeRail,.musicRail')].map(r=>r.scrollLeft):null,query:$('query').value,search:!$('searchbox').hidden,
   top:awayScroll??shelf.scrollTop,limit:Number(shelf.dataset.limit)||0,
   side:albumPlace(shelf)};
 }
@@ -36,6 +36,7 @@ function restoreShelf(saved){
  resultKind=Object.keys(resultKinds).includes(saved.resultKind)?saved.resultKind:'all';
  $('searchbox').hidden=!saved.search;$('query').value=saved.query;
  renderLibrary(false,saved);
+ if(saved.rails&&tab===5)$('shelf').querySelectorAll('.homeRail,.musicRail').forEach((r,i)=>r.scrollLeft=saved.rails[i]||0);
  if((tab===4||tab===5)&&(!inside||inside.hub))send('statistics');
 }
 function visitTab(next){

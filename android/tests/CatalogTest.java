@@ -1,5 +1,6 @@
 package com.syncnote.music;
 import java.nio.charset.*;
+import java.util.*;
 public final class CatalogTest {
     static void check(boolean v,String label){if(!v)throw new AssertionError(label);System.out.println("PASS "+label);}
     public static void main(String[] args)throws Exception{
@@ -49,6 +50,14 @@ public final class CatalogTest {
         for(String[] test:new String[][]{{"Shift_JIS","[00:03]こんにちは世界"},{"GB18030","[00:03]简体中文测试"},{"UTF-8","[00:03]日本語||한국어"}})
             check(Catalog.decode(test[1].getBytes(test[0])).equals(test[1]),"text "+test[0]);
         check(LyricInput.key("01 - My Song").equals(LyricInput.key("My_Song.ko")),"candidate normalization");
+        check(LyricInput.searchable("[00:01]\u1100<00:01.2>\u1161\u1102\u1161").contains("가나"),"native NFD words after stripping tags");
+        check(LyricInput.searchForm("\u1100\u1161").equals("가"),"native NFC query");
+        check(LyricInput.searchable("1\n00:01,000 --> 00:02,000\n<i>Use</i> &lt;i&gt; &amp;lt;").trim().equals("Use <i> &lt;"),"native SRT escaped markup decoded once");
+        check(LyricInput.searchable("[00:01][\u206000:30] Test<00:04>").equals("[00:01][00:30] Test"),"literal bracket time searchable after LRC conversion");
+        String vttText=LyricInput.searchable("\ufeffWEBVTT\r\n\r\nNOTE ignored\r\n\r\n1\r\n00:01.000 --> 00:03.000\r\n<i>R&amp;B</i> &lt;00:02.00&gt; &amp;lt;");
+        check(vttText.trim().equals("R&B <00:02.00> &lt;"),"WebVTT native search decodes visible text once");
+        check(LyricInput.searchable("1\n00:01,000-->00:02,000\n<b>Step</b> <2>\nTest").trim().equals("Step <2>\nTest"),"native SRT literal symbols");
+        check(LyricInput.searchable("[00:01.00]R<00:01.20>&B").contains("R&B"),"LRC search ignores word timing");
         String timed="[00:01.10]테스트";
         byte[] frame=("\003eng\0"+timed).getBytes(StandardCharsets.UTF_8);
         java.io.ByteArrayOutputStream tag=new java.io.ByteArrayOutputStream();
@@ -77,6 +86,24 @@ public final class CatalogTest {
         check(MixPlan.overlap(-1,360000,200000,false)==7000,"automatic transition cap");
         check(MixPlan.overlap(10,8000,60000,true)==4000,"manual overlap leaves half the shorter song");
         check(MixPlan.overlap(0,32000,30000,false)==0,"overlap off");
+        Continuation more=new Continuation();
+        ArrayList<String> q=new ArrayList<>(Arrays.asList("hidden","a","b"));
+        ArrayList<String> linear=new ArrayList<>(Arrays.asList("b","a","hidden"));
+        check(!more.active()&&more.advance(q,null,"b").isEmpty(),"continuation starts off");
+        more.reset(new ArrayList<>(Arrays.asList("b","b")),"b");
+        check(!more.active(),"no single-track infinite playback");
+        more.reset(Arrays.asList("a","b","c"),"b");
+        check(more.advance(q,linear,"b").equals("c")&&q.size()==4,"continue with unqueued song");
+        check(more.advance(q,linear,"c").equals("a")&&q.size()==4,"rotate past excluded tracks without duplicates");
+        check(linear.equals(Arrays.asList("b","hidden","c","a")),"preserve original order when unshuffling");
+        more.clear();
+        check(!more.active()&&more.advance(q,null,"a").isEmpty(),"continuation clears on session change");
+        String ttml="\ufeff<tt:tt xmlns:tt=\"http://www.w3.org/ns/ttml\"><head><metadata>hidden</metadata></head><tt:body><tt:p><tt:span begin=\"0s\">하나</tt:span>\n  <tt:span>둘</tt:span><tt:br/>R&amp;B</tt:p><tt:p>셋</tt:p></tt:body></tt:tt>";
+        String words=LyricInput.searchable(ttml);
+        check(words.trim().equals("하나둘 R&B\n셋"),"TTML namespaces, adjacent spans, entities and paragraph boundaries");
+        check(!words.contains("span")&&!words.contains("hidden"),"TTML omits tags and head metadata");
+        check(LyricInput.searchable("<!DOCTYPE tt><tt><p>text</p></tt>").isEmpty(),"TTML ignores external declarations");
+        check(LyricInput.searchable("<tt><p>invalid</tt>").isEmpty(),"malformed TTML is not indexed");
         check(Catalog.TITLES.length==6&&Catalog.ARTISTS.length==6&&Catalog.VERSES.length==6,"demo data complete");
     }
 }

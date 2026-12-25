@@ -162,7 +162,9 @@ function queueSheet(query='',offset=null){
    b.append(desc((i+1)+'. '+t.title,t.artist));r.append(b);
    if(!search.value)for(const step of [-1,1]){
     const move=iconBtn(step===1?'down':'up',step===1?'아래로':'위로',()=>{
-     const next=queue.slice();next.splice(i,1);next.splice(i+step,0,k);commitOrder(next);refresh();
+     const at=queue.indexOf(k);
+     if(!r.isConnected||at<0||at+step<0||at+step>=queue.length)return;
+     const next=queue.slice();next.splice(at,1);next.splice(at+step,0,k);commitOrder(next);refresh();
     });move.disabled=i+step<0||i+step>=queue.length;r.append(move);
    }
    if(k!==id)r.append(iconBtn('close','대기열에서 빼기',()=>{commitOrder(queue.filter(x=>x!==k));refresh()}));
@@ -171,6 +173,12 @@ function queueSheet(query='',offset=null){
   if(locate)rows.querySelector('.current')?.scrollIntoView({block:'nearest'});
  }
  function refresh(){queueSheet(search.value,rows.scrollTop)}
+ search.refreshQueue=()=>{
+  const live=new Set(queue);
+  for(const k of selected)if(!live.has(k)||k===id)selected.delete(k);
+  $('sheetTitle').textContent='재생 대기열 · '+queue.length+'곡';
+  draw(false,rows.scrollTop);
+ };
  search.oninput=()=>draw();draw(offset===null,offset||0);
 }
 function adjustNumber(box,low,high,initial,step,label,format,presets,save){
@@ -199,23 +207,47 @@ function speedPanel(){
 }
 
 // Change only visible text in timed rows. Keep original cue boundaries, spacing and tags.
-function replaceText(parsed,find,replacement,scope='both',single=false){
+function replaceText(parsed,find,replacement,scope='both',single=false,reading=false){
  if(!find)throw Error('찾을 문구를 입력하세요.');
  if(/[<>\[\]\r\n|]/.test(replacement))throw Error('시간·서식 태그와 번역 구분자는 원문에서 편집하세요.');
+ const needle=find.normalize('NFC');
  let count=0,total=parsed.raw.length;
- const replace=body=>{
-  let translated=false;
-  return body.split(/(<[^>\n]*>|\|\||\{\\[^\n}]*\})/g).map((part,i)=>{
-   if(i%2){if(part==='||')translated=true;return part}
-   if(scope==='main'&&translated||scope==='translation'&&!translated||single&&count)return part;
-   let start=0,at,output='';
-   while((at=part.indexOf(find,start))!==-1){
-    total+=replacement.length-find.length;
+ const replace=(body,vtt=false)=>{
+  let layer=0;
+  // Protect actual enhanced LRC timestamps, not visible text in angle brackets.
+  const tags=parsed.sub?(vtt?vttMarkup:srtMarkup).source:wordPattern.source.replace('(','(?:');
+  const parts=new RegExp('('+tags+'|\\|\\||\\{\\\\[^\\n}]*\\}|\\n)','gi');
+  const pieces=body.split(parts),separator=s=>s==='||'||parsed.sub&&s==='\n';
+  const breaks=pieces.reduce((n,s,i)=>n+(i%2&&separator(s)?1:0),0);
+  const translation=breaks>1?2:reading?Infinity:1;
+  return pieces.map((part,i)=>{
+   if(i%2){if(separator(part))layer++;return part}
+   if(scope==='main'&&layer>0||scope==='translation'&&layer<translation||single&&count)return part;
+   const raw=parsed.sub?decodeCue(part):showTimes(part);
+   const normalized=raw.normalize('NFC');
+   if(!normalized.includes(needle))return part;
+   // Match in NFC but splice the original string, retaining untouched NFD.
+   let offsets;
+   if(normalized!==raw){
+    offsets=new Map([[0,0]]);
+    let pos=0,n=0;
+    for(const cluster of lyricUnits(raw)){
+     pos+=cluster.length;n+=cluster.normalize('NFC').length;offsets.set(n,pos);
+    }
+   }
+   let start=0,at,from=0,output='';
+   while((at=normalized.indexOf(needle,from))!==-1){
+    from=at+needle.length;
+    const left=offsets?offsets.get(at):at,right=offsets?offsets.get(from):from;
+    if(left==null||right==null)continue;
+    total+=replacement.length-(right-left);
     if(total>3000000)throw Error('변경 결과가 너무 큽니다.');
-    output+=part.slice(start,at)+replacement;start=at+find.length;count++;
+    output+=raw.slice(start,left)+replacement;start=right;count++;
     if(single)break;
    }
-   return output+part.slice(start);
+   if(!start)return part;
+   const result=output+raw.slice(start);
+   return parsed.sub?encodeSubtitle(result,vtt):protectTimes(result);
   }).join('');
  };
  const chunks=parsed.sub?parsed.raw.split(/(\n[ \t]*\n+)/): (parsed.editable??parsed.raw).split('\n');
@@ -223,12 +255,23 @@ function replaceText(parsed,find,replacement,scope='both',single=false){
   const raw=chunks[src];
   if(parsed.sub){
    const lines=raw.split('\n'),head=lines.findIndex(l=>l.includes('-->'))+1;
-   const text=replace(lines.slice(head).join('\n'));
-   if(!text.trim()||/\n\s*\n/.test(text))throw Error('자막에 빈 줄이 생깁니다. 바꿀 문구를 확인하세요.');
-   chunks[src]=lines.slice(0,head).join('\n')+'\n'+text;
+   const before=count,body=lines.slice(head).join('\n');
+   const suffix=body.match(/\n*$/)[0];
+   const text=replace(body.slice(0,body.length-suffix.length),parsed.vtt);
+   if(before===count)continue;
+   const updated=subtitleLines(text.split('\n'),parsed.vtt);
+   if(!updated)throw Error('자막의 모든 문구를 지울 수 없습니다. 바꿀 문구를 확인하세요.');
+   chunks[src]=lines.slice(0,head).join('\n')+'\n'+updated+suffix;
   }else{
-   const prefix=raw.match(/^\s*(?:\[[^\]]+\]\s*)+(?:(?:AB|A|B)\s*[:：]\s*)?/i)?.[0]||'';
-   chunks[src]=prefix+replace(raw.slice(prefix.length));
+   // Consume only real source timestamps. Bracketed labels are lyrics.
+   let pos=0;
+   for(;;){
+    const tag=raw.slice(pos).match(/^\s*\[([^\]]+)\]\s*/);
+    if(!tag||!Number.isFinite(parseTime(tag[1])))break;
+    pos+=tag[0].length;
+   }
+   pos+=raw.slice(pos).match(duetTag)?.[0].length||0;
+   chunks[src]=raw.slice(0,pos)+replace(raw.slice(pos));
   }
  }
  const raw=chunks.join(parsed.sub?'':'\n'),after=parseLyrics(raw);
@@ -280,12 +323,12 @@ function replacePanel(options={}){
  const preview=single=>{
   try{
    const args={find:find.value,value:value.value,scope:scope.value};
-   const result=replaceText(doc,args.find,args.value,args.scope,single);
+   const result=replaceText(doc,args.find,args.value,args.scope,single,twoLineReading());
    if(!result.count||result.raw===doc.raw)return toast('변경할 문구가 없습니다.');
    const before={raw:doc.raw,delta},after={raw:result.raw,delta};
    comparison(before,after,()=>replacePanel(args),()=>{
     if(doc.raw!==before.raw||delta!==before.delta)return toast('가사가 바뀌었습니다. 다시 검색하세요.');
-    if(setEdit(after.raw,after.delta)){openEditor();toast(result.count+'곳을 바꿨습니다.')}
+    if(setEdit(after.raw,after.delta,{expected:doc.rows.length})){openEditor();toast(result.count+'곳을 바꿨습니다.')}
    });
   }catch(e){toast(e.message)}
  };

@@ -7,10 +7,19 @@ function validLibraryView(v){
  return !!v&&ids(v.hidden)&&Array.isArray(v.aliases)&&v.aliases.every(a=>Array.isArray(a)&&a.length===2&&a.every(name))&&
   new Set(v.aliases.map(a=>normalizeTerm(a[0]))).size===v.aliases.length&&Array.isArray(v.orders)&&v.orders.every(r=>r&&typeof r.key==='string'&&r.key.length<2048&&ids(r.ids));
 }
+// Index the original names as well as the display label. The original
+// favorite and order records remain intact when groups split again.
+const aliasMembers=new Map();
 function readLibraryView(){
  const v=pref('libraryView',null);
  libraryView=validLibraryView(v)?v:{hidden:[],aliases:[],orders:[]};
  hiddenSongs=new Set(libraryView.hidden);artistNames=new Map(libraryView.aliases.map(([a,b])=>[normalizeTerm(a),b]));
+ aliasMembers.clear();
+ for(const [original,label] of libraryView.aliases){
+  const key=normalizeTerm(label);
+  if(!aliasMembers.has(key))aliasMembers.set(key,new Set());
+  aliasMembers.get(key).add(original);
+ }
  shelfCache=null;
 }
 const inShelf=t=>!!t&&!t.sameAs&&!hiddenSongs.has(t.id);
@@ -48,6 +57,7 @@ function hideSelection(items,hide=true,after=null){
   const next=new Set(hiddenSongs);
   for(const k of keys)hide?next.add(k):next.delete(k);
   if(!changeLibraryView({hidden:[...next]}))return;
+  if(autoContinue&&hide)send("continuation");
   if(after)after();else closeSheet();
   toast(keys.length+(hide?'곡을 제외했습니다. 보관함 정리에서 복원할 수 있습니다.':'곡을 복원했습니다.'));
  };
@@ -70,11 +80,18 @@ function libraryRow(box,title,detail,click,tail=''){
  const b=btn('',click,null,'libraryLine');b.append(desc(title,detail));
  if(tail)b.append(node('em','',tail));box.append(b);return b;
 }
-function keyForOrder(t){return JSON.stringify([isDemo(t),t.album,t.artist])}
+function keyForOrder(t,artist=t.artist){return JSON.stringify([isDemo(t),t.album,artist])}
+function albumOrderKeys(t){
+ const names=isDemo(t)?null:aliasMembers.get(normalizeTerm(t.artist));
+ return [keyForOrder(t),...Array.from(names||[],name=>keyForOrder(t,name))];
+}
 function orderedAlbum(items,t){
- if(!t)return items;
- const plan=libraryView.orders.find(r=>r.key===keyForOrder(t));if(!plan)return items;
- const rank=new Map(plan.ids.map((k,n)=>[k,n]));
+ if(!t||!libraryView.orders.length)return items;
+ const keys=albumOrderKeys(t),plans=new Map(libraryView.orders.map(r=>[r.key,r.ids]));
+ if(plans.get(keys[0])?.length===0)return items;
+ const rank=new Map();
+ for(const key of keys)for(const k of plans.get(key)||[])if(!rank.has(k))rank.set(k,rank.size);
+ if(!rank.size)return items;
  return items.slice().sort((a,b)=>(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity));
 }
 function arrangeAlbum(t){
@@ -82,8 +99,11 @@ function arrangeAlbum(t){
  box.append(node('p','',t.album+' · '+t.artist+'\n곡 번호를 직접 입력하거나 위아래 버튼으로 순서를 정하세요.'));
  const controls=group(box),rows=node('div');
  const commit=reset=>{
-  const orders=libraryView.orders.filter(x=>x.key!==key);
-  if(!reset)orders.push({key,ids:items.map(t=>t.id)});
+  const names=new Set(items.map(credited)),single=names.size===1;
+  const identity=single?keyForOrder(t,credited(items[0])):key;
+  const orders=libraryView.orders.filter(x=>x.key!==key&&x.key!==identity);
+  if(!reset)orders.push({key:identity,ids:items.map(t=>t.id)});
+  else if(!single&&albumOrderKeys(t).length>1)orders.push({key,ids:[]});
   if(changeLibraryView({orders})){closeSheet();toast(reset?'기본 정렬로 돌아갔습니다.':'앨범 재생 순서를 저장했습니다.')}
  };
  controls.append(btn('기본 정렬',()=>commit(true)),btn('순서 저장',()=>commit(false),'check','accent'));

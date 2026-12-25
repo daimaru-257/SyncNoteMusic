@@ -1,0 +1,65 @@
+name: Publish SyncNote Music Android 3.7.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-3.7.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v3.7.1' && github.run_attempt == 1 && github.event.before == '1aba30b3a4da75619f49c0e1e1e6acdd4cc9f04e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v3.7.1
+    steps:
+      - name: Assemble and verify original signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          for blob in f2b5d660cf3cfca841fbeea4809190fc0f6b1de8 7d1c18b3c2e87a30f9005663ccc15b957e2a449a 2893d8d7fb5a5d95f05d03b69d82f36b7b9eacb3 6b0a9e28fa7ef1626bcb90c883f3520ddf52e5ac 56568d087acd3cdc8be8963defd4576c9b53dedb e2b6b81c36a34c6d60044c01343165bbef3179cb f989342dcfc0d10e6c83fae89a5d74239c2ad19f; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.1.apk"
+          done
+          for blob in f748ab928e2f30990bb6786bb4ab279dc173f837; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.1-source.zip"
+          done
+          for blob in 028587ab37803490fa5591d2a30883b8732e10bf; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.1-guide.md"
+          done
+          for blob in f7f2fd8bd214dd1c6ceef861e92c14d29ac49ed7; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.1-SHA256.txt"
+          done
+          cd assets
+          sha256sum --check <<'HASHES'
+          3a1eb3a40f71adf665672c30204e2e976c19e976a633cf0f664122b2bd5aa337  SyncNoteMusic-Android-3.7.1.apk
+          958aacd0ed9a2dbfff3bb4492c2c2ebc6722b29a7ece79a1e184d98947524477  SyncNoteMusic-Android-3.7.1-source.zip
+          faf66a7c4831db866eb601e61cb153e3770c5a7ca16e65f001a876826ff379e5  SyncNoteMusic-Android-3.7.1-guide.md
+          67f14528e15206e790af8969317a084d38d5a3261ddbc2cb02de64eedfae31fd  SyncNoteMusic-Android-3.7.1-SHA256.txt
+          HASHES
+          sha256sum --check SyncNoteMusic-Android-3.7.1-SHA256.txt
+          cd ..
+          cat > notes.md <<'NOTES'
+          대기열과 재생 막대의 남은 시간이 최대 1초 다르게 보이던 문제를 수정했습니다. 재생 위치를 드래그하거나 취소할 때도 두 표시가 함께 바뀝니다.
+          
+          Android 8.0 이상 · 버전 코드 48
+          기존 앱을 유지한 채 첨부 APK로 업데이트하세요. 필요한 편집본과 설정은 먼저 백업하실 수 있습니다.
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android v3.7.1" --notes-file notes.md --draft
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -f make_latest=false --jq .html_url

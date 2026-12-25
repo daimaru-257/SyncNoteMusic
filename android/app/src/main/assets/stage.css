@@ -30,6 +30,9 @@ body:not(.immersive) #player.reading #lines{mask-image:linear-gradient(transpare
 .queueActions{display:flex;gap:10px;margin:0 7.8% 8px}
 .queueActions button{background:#ffffff20;min-height:37px;flex:1;min-width:0;font-size:13px;border-radius:24px;padding:0 3px}
 .queueActions .lit{background:#fffd;color:#393144}
+#upScroll h3{gap:8px;flex-wrap:wrap}
+#upScroll #queueManage{font-size:13px;color:inherit;display:flex;align-items:center;gap:4px;min-height:38px;padding:0 8px;background:#ffffff19;border-radius:20px}
+#queueManage svg{width:16px;height:16px}
 .queueActions svg{height:19px;width:19px}
 #upScroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:24px}
 #upScroll h3,.historyLabel{font-size:14px;line-height:1.2;font-weight:700;margin:0;padding:10px 7.8%;display:flex;align-items:center;justify-content:space-between}

@@ -3,7 +3,7 @@ const resultKinds={all:'전체',song:'곡',album:'앨범',artist:'아티스트',
 let resultKind='all',searchListReturn=null;
 function globalResults(ordered,songs,term){
  const album=new Map(),artist=new Map();
- const matches=s=>normalizeTerm(s||'').includes(term);
+ const matches=s=>detailLayout()?artistMatches(s||'',term):normalizeTerm(s||'').includes(term);
  for(const t of ordered){
   if(t.album&&matches(t.album)){
    const k=albumKey(t);if(!album.has(k))album.set(k,[]);
@@ -36,7 +36,7 @@ function moveGroup(keys,selected,current,how){
 }
 function commitOrder(next){
  if(next.length===queue.length&&next.every((k,i)=>k===queue[i]))return false;
- if(id&&!next.includes(id))return false;
+ if(id&&!next.includes(id)||new Set(next).size!==next.length)return false;
  if(!shuffled)putQueue(next);
  else{
   rememberQueue();
@@ -47,10 +47,20 @@ function commitOrder(next){
  if(mode==='queue')drawQueue(true);
  return true
 }
+// A queued registration may have its own linked lyrics. Move that entry.
+function moveRecording(t,end=false){
+ const ref=recordingId(t.id);
+ if(t.missing||ref===recordingId(id))return false;
+ const queued=queue.find(k=>recordingId(k)===ref&&lookup(k)&&!lookup(k).missing);
+ const next=queue.filter(k=>recordingId(k)!==ref);
+ next.splice(end?next.length:next.indexOf(id)+1,0,queued||t.id);
+ return commitOrder(next);
+}
 function enqueueMatches(items,how){
- const newKeys=[...new Set(items.filter(t=>t&&t.id!==id&&inShelf(t)&&!t.missing).map(t=>t.id))];
+ const current=recordingId(id);
+ const newKeys=appendRecordings([],items.filter(t=>visibleEntry(t)&&!t.missing&&recordingId(t.id)!==current).map(t=>t.id));
  if(!newKeys.length)return toast('추가할 수 있는 다른 곡이 없습니다.');
- const moved=new Set(newKeys),rest=queue.filter(k=>!moved.has(k));
+ const moved=new Set(newKeys.map(recordingId)),rest=queue.filter(k=>!moved.has(recordingId(k)));
  const at=how==='next'?rest.indexOf(id)+1:rest.length;
  const next=rest.slice(0,at).concat(newKeys,rest.slice(at));
  if(!commitOrder(next))return toast('이미 해당 위치에 있습니다.');
@@ -77,7 +87,7 @@ function drawSearch(root,ordered,songs,term,top,limit){
   if(listHit){
    const l=value.list,rule=value.rule;
    name=value.name;
-   items=()=>l?l.ids.map(lookup).filter(inShelf):ordered.filter(x=>matchesRule(x,rule));
+   items=()=>l?listItems(l):ordered.filter(x=>matchesRule(x,rule));
    if(l)listPicture(pic,l);else{pic.className='smartIcon';pic.append(svg('list'))}
    sub=l?'플레이리스트 · '+items().length+'곡':'스마트 목록';
    open=()=>{
@@ -153,11 +163,20 @@ function durationLabel(ms){
  const seconds=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(seconds/3600);
  return (h?h+':'+pad(Math.floor(seconds/60)%60):Math.floor(seconds/60))+':'+pad(seconds%60)
 }
+// Elapsed time counts completed seconds. Both countdowns keep the last
+// second visible until playback reaches the end, including seek previews.
+function trackRemaining(position){
+ return Math.max(0,lengthMs-position);
+}
+function remainingLabel(position){
+ return '−'+durationLabel(trackRemaining(position));
+}
 function queueEstimate(){
  if(!id)return '재생곡 없음';
  const timer=timerLeft>0?'취침까지 '+durationLabel(timerLeft):'';
  if(round||loopA>=0||repeat===2&&!sleepAfter)return timer||(round?'구간 연습 중':loopA>=0?'구간 반복 중':'한 곡 반복 중');
- const rate=speed>0?speed:1,current=Math.max(0,lengthMs-time);
+ if(autoContinue&&!sleepAfter)return timer||'자동 재생 켬';
+ const rate=speed>0?speed:1,current=trackRemaining(seeking?previewPosition:time);
  const tail=sleepAfter?{ms:0,firstOverlap:0,unknown:0}:remainingTail(queue,id,byID,rate===1?(soundSettings.fade||0)*1000:0,lengthMs);
  // Once the next decoder starts, its clock includes elapsed overlap, even after a late seek.
  const total=activeOverlap!==null&&tail.firstOverlap>0?

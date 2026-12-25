@@ -1,0 +1,113 @@
+/* The library is a vertical collection. Horizontal rails belong to recommendations. */
+.musicUI #library #shelf .recentlyAdded .musicRail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px var(--g);overflow:visible;margin:0;padding:0}
+.musicUI #library #shelf .recentlyAdded .musicTile{width:100%;align-self:start}
+@container(max-width:1050px){
+ .musicUI #library #shelf .recentlyAdded .musicRail{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container(max-width:700px){
+ .musicUI #library #shelf .recentlyAdded .musicRail{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container(max-width:520px){
+ .musicUI #library #shelf .recentlyAdded .musicRail{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:701px){
+ body.musicUI:not(.split) #library:is([data-surface=library],[data-surface=fresh],[data-surface=radio]) #musicBack{display:none}
+}
+@container(min-width:701px) and (max-width:1050px){
+ .musicUI #library #shelf.browseMusic .genres .musicRail{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .musicUI #library #shelf .pinCovers .musicTile{width:calc((100% - var(--g) * 5)/6)}
+ .musicUI #library #shelf .pinCovers b{font-size:10px}
+ .musicUI #library #shelf .stationStrip .stationLogo{width:calc((100% - var(--g) * 5)/6)}
+ .musicUI #shelf .stationStrip .stationMark b{font-size:clamp(11px,13cqw,16px)}
+ .musicUI #shelf .stationStrip .stationMark small{font-size:9px}
+}
+@media(orientation:portrait) and (min-width:701px){
+ body.musicUI:not(.split) #library{--edge:4.15vw;--g:2.35vw}
+}
+@media(orientation:portrait) and (min-width:701px) and (max-width:1050px){
+ body.musicUI:not(.split) #library #shelf .songMatrix .musicRail{grid-template-rows:repeat(4,auto)}
+}
+body.musicUI:not(.split) #library #shelf.browseMusic .genres>h2{display:none}
+body.musicUI:not(.split) #library[data-surface=search] #searchbox:not(:focus-within) #query:placeholder-shown~button{display:none}
+body.musicUI:not(.split) #library[data-surface=search] #searchbox{padding-bottom:18px}
+body.musicUI:not(.split) #library[data-surface=search] #searchbox #query{min-height:55px}
+@media(min-width:701px){
+ body.musicUI:not(.split) #library #shelf.browseMusic{padding-top:0}
+ body.musicUI:not(.split) #library #shelf.browseMusic .genres{margin-top:0}
+ .musicUI #shelf .stationInfo{min-height:100px}
+}
+.musicUI #shelf .storyCover .storyText{position:absolute;bottom:5%;left:4%;max-width:74%;color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #0009}
+.musicUI #shelf .storyCover:before{content:"";position:absolute;inset:45% 0 0;z-index:1;background:linear-gradient(transparent,#0007);pointer-events:none}
+.musicUI #shelf .storyCover :is(.storyText,.art:last-child){z-index:2}
+.musicUI #shelf .artistStation .musicTile>.art{border-radius:8px}
+.musicUI #shelf .artistStation .musicTile .desc b{font-weight:560}
+
+.suggestedSongs{margin:32px 0 12px;background:var(--soft);padding:12px 18px;border-radius:10px}
+.suggestedSongs>header,.suggestedRow{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:0}
+.suggestedRow{min-height:58px}
+.suggestedRow .smallTrack{justify-content:flex-start;flex:1;padding:4px 0;min-width:0;text-align:left}
+.suggestedRow button:last-child,.suggestedSongs>header button{flex:none;width:44px;height:44px;min-width:44px;padding:0}
+.suggestedRow button:last-child svg{border:1.5px solid currentColor;border-radius:50%;width:21px;height:21px}
+.suggestedSongs .desc{min-width:0;text-align:left}
+.suggestedSongs .desc small{color:var(--muted);font-size:13px}
+.suggestedSongs .desc b{font-size:15px;font-weight:500}
+/* Locally generated stations and release artwork */
+.musicUI #shelf .stationStrip h2,.musicUI #shelf .stories h2{display:none}
+.musicUI #shelf :is(.stationLogo,.stationPanel,.story){width:calc((100% - var(--g) * 5) / 6);flex:none;min-width:0;padding:0;scroll-snap-align:start}
+.musicUI #shelf .stationLogo,.musicUI #shelf .stationPanel{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.musicUI #shelf .stationLogo{aspect-ratio:1}
+.stationMark{display:flex;width:100%;height:100%;gap:3%;align-items:center;flex-direction:column;justify-content:center;color:var(--radio-tint);container-type:inline-size;min-width:0}
+.stationMark svg{width:35%;height:37%;stroke-width:2.6}
+.stationMark b{font-size:clamp(15px,15cqw,49px);font-weight:900;letter-spacing:-.06em;line-height:1.25}
+.stationMark small{font-size:clamp(10px,8.8cqw,26px);font-weight:750;letter-spacing:-.05em}
+.musicUI #library #shelf .stationPanel,.musicUI #shelf .story{width:calc((100% - var(--g) * 2.25) / 3.08)}
+.musicUI #library #shelf .stationPanel>button:first-child{width:100%;aspect-ratio:1.5;padding:0}
+.stationPanel .stationMark svg{height:32%}
+.stationPanel .stationMark b{font-size:clamp(18px,13cqw,45px)}
+.stationPanel .stationMark small{font-size:clamp(13px,6cqw,19px)}
+.stationPanel .stationInfo{border-radius:0;padding:14px 16px;gap:12px;width:100%;text-align:left;justify-content:space-between;min-height:86px;color:white;background:var(--radio-tint);background:linear-gradient(122deg,color-mix(in srgb,var(--radio-tint),#444 34%),color-mix(in srgb,var(--radio-tint),#222 63%))}
+.stationPanel .stationInfo{background:radial-gradient(ellipse at 52% 80%,color-mix(in srgb,var(--radio-tint),#292831 33%),transparent 95%),linear-gradient(110deg,#706f78,#515058);text-shadow:0 1px 3px #0004;align-items:flex-start}
+.stationPanel .stationInfo small{color:#fffd;font-size:13px}
+.musicUI #shelf .story{min-height:0;align-items:stretch;flex-direction:column;gap:8px;text-align:left;overflow:hidden;border-radius:0}
+.story .desc{flex:none;display:block}
+.story .eyebrow{font-size:11px;color:var(--muted);font-weight:500}
+.story .desc b,.story .desc small{line-height:1.32;font-size:18px;font-weight:480;letter-spacing:-.5px}
+.storyCover{display:block;position:relative;aspect-ratio:16/9;width:100%;overflow:hidden;border-radius:11px;background:var(--soft)}
+.musicUI #shelf .storyCover .art:first-child{position:absolute;top:50%;left:0;width:100%;height:auto;aspect-ratio:1;transform:translateY(-50%);margin:0;border-radius:0}
+.musicUI #shelf .storyCover .art:last-child{position:absolute;bottom:6%;right:4%;width:15%;height:auto;aspect-ratio:1;box-shadow:0 2px 9px #0003;border:1px solid #fff3;border-radius:4px}
+.musicUI #shelf .circleMix .musicTile>.art{border-radius:100%}
+.musicUI #shelf .circleMix .desc{text-align:center}
+.musicUI #shelf .songMatrix .musicRail{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);grid-auto-columns:calc((100% - 2.4 * var(--g)) / 3.08);row-gap:0}
+.smallSong,.smallTrack{display:flex;gap:10px;align-items:center;min-width:0}
+.smallSong{border-bottom:1px solid var(--line);scroll-snap-align:start}
+.smallSong>.smallTrack{flex:1;justify-content:flex-start;min-height:60px;padding:4px 0;text-align:left}
+.smallSong .smallTrack .art{width:45px;height:45px;flex:none;border-radius:5px}
+.smallSong .smallTrack b{font-size:14px;font-weight:530}
+.smallSong .smallTrack small{font-size:12px}
+@container(max-width:1050px){
+ .musicUI #shelf .stationLogo{width:calc((100% - 3 * var(--g))/4)}
+ .musicUI #library #shelf .stationPanel,.musicUI #shelf .story{width:calc((100% - var(--g)*1.3)/2.1)}
+ .musicUI #shelf .songMatrix .musicRail{grid-auto-columns:calc((100% - 1.5 * var(--g)) / 2.1)}
+}
+@container(max-width:620px){
+ .musicUI #shelf .stationLogo{width:calc((100% - 2 * var(--g))/2.7)}
+ .musicUI #library #shelf .stationPanel,.musicUI #shelf .story{width:85%}
+ .musicUI #shelf .songMatrix .musicRail{grid-auto-columns:90%}
+ .stationPanel .stationInfo{min-height:66px}
+}
+
+.musicUI #shelf.browsePage .browseTitle{font-size:28px;font-weight:740;letter-spacing:-1px;line-height:1.2;margin:0 0 17px;padding:4px 0 9px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.musicUI #shelf .ranking .musicRail{grid-template-rows:repeat(4,auto)}
+.ranking .smallTrack .rank{text-align:center;min-width:22px;font-size:14px;font-variant-numeric:tabular-nums}
+.musicUI #library #shelf .searchHistory{margin:0 0 24px}
+.searchHistory h2{display:flex;align-items:center;justify-content:space-between;font-size:20px;margin:4px 0 8px}
+.searchHistory h2 button{color:var(--selected,var(--coral));font-size:15px;font-weight:500}
+.historyTerms{display:flex;gap:8px;overflow:auto;scrollbar-width:none}
+.historyTerms button{background:var(--soft);font-weight:450;padding:0 18px;flex:none;border-radius:26px;white-space:nowrap}
+.historyTerms button svg{width:17px}
+.musicUI #shelf .browseTile>.art{width:100%;right:0;top:50%;transform:translateY(-50%);opacity:.81}
+.musicUI #shelf .browseTile:before{z-index:-1;background:linear-gradient(30deg,#0008 0%,#0002 44%,transparent 79%)}
+.musicUI #shelf .browseTile b{font-weight:720}
+.musicUI #shelf .stationMark b{overflow-wrap:anywhere}
+.musicUI #shelf .stationLogo:nth-child(3n+2) .stationMark b,.musicUI #shelf .stationPanel:nth-child(3n+2) .stationMark b{transform:skew(-9deg);letter-spacing:-.07em}
+.musicUI #shelf .stationLogo:nth-child(3n) .stationMark b,.musicUI #shelf .stationPanel:nth-child(3n) .stationMark b{font-family:serif;font-weight:bold}

@@ -12,6 +12,7 @@ const source=Array.from({length:20},(_,i)=>'['+String(Math.floor((i*4+1)/60)).pa
 let saved='',m3u='',soundSent=null,recorded=null,timerSent=null;
 window.Android={post:raw=>{
  const v=JSON.parse(raw);
+ if(v.op==='continuation'){window.lastContinuation=v;return}
  if(['train','sleepAfter','unplug','endPractice'].includes(v.op)){window.lastPractice=v;return}
  if(['facts','albumDates','listCamera'].includes(v.op)){window.lastLibraryRequest=v;return}
  if(v.op==='genres'){window.genreRequest=v;return}
@@ -21,10 +22,11 @@ window.Android={post:raw=>{
  if(['versionSave','versionDelete','compareLyrics'].includes(v.op)){window.lastStudio=v;return}
  if(v.op==='remember'){recorded=v;return}
  if(v.op==='timer'){timerSent=v;return}
+ if(v.op==='shareText'){window.share33=v.text;return}
  if(['wave','cancelWave','immersive','history','recall'].includes(v.op))return;
  if(v.op==='writeList'){m3u=v.text;return}
  if(v.op==='sound'){soundSent=v;return}
- if(v.op==='dayLog'||v.op==='listArt')return;
+ if(v.op==='dayLog'||v.op==='listArt'||v.op==='replayLog')return;
  if(v.op==='statistics'){window.receive('statistics',{'count.d0':3,'ms.d0':34000,'last.d0':1200,'count.d1':1,'last.d1':1300});return}
  if(v.op==='ready'){setTimeout(test,80);return}
  if(v.op==='stamp'){window.receive('stamp',{token:v.token,id:v.id,at:data.at});return}
@@ -42,6 +44,686 @@ window.Android={post:raw=>{
  if(v.queue){data.queue=[...v.queue];data.shuffled=!!v.shuffled;data.linear=v.linear||[]}
  window.receive('state',{...data});
 }};
+async function regression363(ok,snap,native=false){
+ const input={"layers.lrc":"[00:01.00]Alpha||Read TOKEN||Translation TOKEN\n[00:04.00]Beta","merge.lrc":"[00:01.00]Alpha||TransA\n[00:04.00]Beta||ReadB||TransB","timeline.srt":"1\n00:00:01,000 --> 00:00:03,000\nMain\nTranslation\n\n2\n00:00:10,000 --> 00:00:12,000\nNext\nSecond","overlap.srt":"1\n00:00:01,000 --> 00:00:07,000\nFirst\n\n2\n00:00:02,000 --> 00:00:03,000\nSecond\n\n3\n00:00:09,000 --> 00:00:12,000\nThird","select.srt":"1\n00:00:01,000 --> 00:00:03,000\nFirst phrase\n\n2\n00:00:04,000 --> 00:00:06,000\nSecond phrase\n\n3\n00:00:09,000 --> 00:00:12,000\nThird phrase","literal-A.vtt":"WEBVTT\n\n00:00:03.000 --> 00:00:08.000\nTime &lt;00:01.00&gt; sample","literal-B.vtt":"WEBVTT\n\n00:00:03.000 --> 00:00:08.000\nTime &lt;00:02.00&gt; sample"};
+ const press=s=>{const b=[...$('content').querySelectorAll('button')].find(b=>b.textContent===s);if(!b)throw Error('missing '+s+' '+sheetType);b.click()};
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const until=async(f,label)=>{for(let n=0;n<100;n++){if(f())return;await wait(80)}throw Error('timeout '+label+' '+id+' '+time+' '+queue.join()+' '+loopA+' '+sheetType)};
+ const all=['d0','d1','d2','d3','d4','d5'];
+ await until(()=>backupReady&&lookup('d0'),'library');
+ closeSheet();switchLibrary(true);prefs.readingIds=[];prefs.layerView={lead:0,mask:7};
+ send('select',{id:'d0',queue:all});
+ await wait(350);await until(()=>id==='d0'&&loaded&&queue.length===6,'select');
+ chooseView('player');changeMode('lyric');
+ loadLyrics(input['layers.lrc'],0);
+ replacePanel({find:'TOKEN',value:'New',scope:'translation'});press('전체 미리보기');press('변경 적용');
+ ok(values()['edit.'+id].raw.includes('Alpha||Read TOKEN||Translation New'),'translation edit preserves reading in storage');
+ restoreEdit();ok(doc.raw===input['layers.lrc'],'translation undo');
+ closeSheet();
+ const tri='WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nA\nA\nA';
+ ok(replaceText(parseLyrics(tri),'A','T','translation').raw.endsWith('A\nA\nT'),'three subtitle layers');
+ ok(replaceText(parseLyrics('[00:01]A||B'),'B','T','translation',false,true).count===0,'two layer reading override');
+ loadLyrics(input['merge.lrc'],0);structure(0);press('원래 줄과 다음 줄 합치기');press('확인');
+ ok(doc.rows[0].text==='Alpha Beta||ReadB||TransA TransB','merge mixed layers by role');
+ ok(joinTexts('A||RA||TA','B||TB')==='A B||RA||TA TB','reverse merge');
+ ok(joinTexts('A||RA','B||RB||TB',true)==='A B||RA RB||TB','mixed reading role');
+ closeSheet();await snap('merged363');
+ for(const test of [input['timeline.srt'],'WEBVTT\n\n'+input['timeline.srt'].replaceAll(',','.')]){
+  loadLyrics(test,0);timelinePanel(0);press('변환 미리보기');press('변경 적용');closeSheet();
+  ok(doc.rows[0].until===3000&&!paintsAt(doc,5500).length&&subtitles(doc,0,82000,'srt').includes('--> 00:00:03,000'),'translated cue end '+(test.startsWith('WEB')?'VTT':'SRT'));
+ }
+ seek(1500);await wait(160);loadLyrics(input['select.srt'],120);editLine(2);press('단어');press('확인');
+ ok($('content').querySelector('select').selectedOptions[0].textContent.includes('Third phrase')&&delta===120&&doc.rows[2].until===12000,'selected third cue and offset survive conversion');
+ await snap('words363');closeSheet();
+ loadLyrics(input['overlap.srt'],0);
+ ok(lyricInterval(doc,0,1,0,82000).b===7000,'overlap covers longest end');
+ ok(lyricInterval(doc,0,1,100,6500).b===6500,'overlap clips at duration');
+ ok(lyricInterval(parseLyrics('[00:01]A: Hi<00:07>\n[00:02]B: Yes<00:03>'),0,1,200,82000).b===7200,'duet overlap and offset');
+ marks[id]=[{at:15000,name:'Outside',note:'Test'},{at:2000,name:'Inside',note:''}];
+ for(const menu of [bookmarks,findMarks]){
+  for(const outside of [false,true]){
+   send('loop',{a:1000,b:5000});await until(()=>loopA===1000,'loop');await wait(130);
+   menu();[...$('content').querySelectorAll('button')].find(b=>b.textContent.includes(outside?'Outside':'Inside')).click();
+   await wait(290);
+   await until(()=>Math.abs(time-(outside?15000:2000))<240&&(outside?!(loopA>=0):loopA===1000),'bookmark');
+   ok(true,menu.name+(outside?' clears outside loop':' retains inside loop'));
+  }
+ }
+ const v=input['literal-A.vtt'],v2=input['literal-B.vtt'];loadLyrics(v,0);
+ comparePanel({id,slots:[{name:'A',d:doc,offset:0},{name:'B',d:parseLyrics(v2),offset:0}]});
+ const diff=$('content').querySelector('.diffBlock').textContent;
+ ok(diff.includes('<00:01.00>')&&diff.includes('<00:02.00>'),'VTT literals in comparison');
+ await snap('compare363');closeSheet();
+ const shifted=parseLyrics(intervalChange(doc,0,0,100,'*',0,82000));
+ ok(shifted.rows[0].start===3100&&shifted.rows[0].text===doc.rows[0].text,'VTT literal survives interval adjustment');
+ const literal=doc.rows[0].text;
+ for(const raw of [editableSubtitles(doc),exportLyrics(doc,0)]){
+  loadLyrics(raw,0);
+  ok(rowText(doc.rows[0])===literal&&$('lines').firstElementChild.textContent===literal&&subtitles(doc,0,82000,'vtt').includes('&lt;00:01.00&gt;'),'literal after LRC conversion');
+ }
+ chooseView('library');goTab(1);shelfOrderPanel('albums');press('발매일 오래된순');goTab(0);shelfOrderPanel('songs');press('아티스트');
+ const backup=values(),a='shelfOrder.albums',b='shelfOrder.songs';
+ ok(backup[a]==='oldDate'&&backup[b]==='artist'&&validBackup(backup),'backup both sort keys');
+ ok(!validBackup({...backup,[b]:'oldDate'})&&!validBackup({...backup,[a]:null}),'invalid orders rejected');
+ ok(restoreValues({[a]:'artist'},backup,{lists:true})[a]==='artist'&&restoreValues({[a]:'artist'},{prefs},{settings:true})[a]==='artist','partial and legacy backup preserve order');
+ if(native){
+  const original=window.receive;let saved=null,done=false;
+  window.receive=(t,m)=>{if(t==='dates')done=true;if(t==='restoreData')saved=m.values;else original(t,m)};
+  try{
+   makeBackup();await until(()=>done,'save zip');send('restore',{index:0});await until(()=>saved,'read zip');
+   ok(saved[a]==='oldDate'&&saved[b]==='artist'&&validBackup(saved),'Android backup ZIP read');
+   localStorage.removeItem(a);localStorage.removeItem(b);replaceValues(restoreValues(values(),saved,{settings:true}));
+   ok(musicOrderFor('albums')==='oldDate'&&musicOrderFor('songs')==='artist','restore ZIP sort settings');
+  }finally{window.receive=original}
+ }
+ closeSheet();chooseView('player');openQueue();await wait(100);
+ const arrow=()=>$('content').querySelector('[data-key=d1] [aria-label="아래로"]'),stale=arrow();
+ send('queue',{queue:['d0','d3','d1','d4']});
+ await until(()=>queue.length===4,'external update');
+ ok($('content').querySelectorAll('[data-key]').length===4&&!!arrow()&&!stale.isConnected,'open queue follows native list');
+ stale.click();ok(queue.join()==='d0,d3,d1,d4','stale button ignored');
+ arrow().click();await wait(240);
+ ok(queue.join()==='d0,d3,d4,d1','actual track moves without losing another');
+ ok(!commitOrder(['d0','d1','d1','d4']),'duplicate order blocked');
+ await snap('queue363');closeSheet();
+}
+async function regression364(ok,snap,native=false){
+ const files={"base.lrc":"[00:01.00]Base\n[00:05.00]Next","overlap.srt":"1\n00:00:01,000 --> 00:00:07,000\nFirst\n\n2\n00:00:02,000 --> 00:00:03,000\nSecond\n\n3\n00:00:09,000 --> 00:00:12,000\nThird","timed.lrc":"[00:01.00]Alpha<00:03.00>\n[00:10.00]Next<00:12.00>","reading.lrc":"[00:01.00]A line||A reading\n[00:07.00]Next line||Next reading","literal.vtt":"WEBVTT\n\n00:00:03.000 --> 00:00:08.000\nTime &lt;00:01.00&gt; sample","words.srt":"1\n00:00:01,000 --> 00:00:03,000\nFirst words\n\n2\n00:00:10,000 --> 00:00:12,000\nNext words","phrase.lrc":"[00:01.00]Base\n[00:05.00]Next phrase"};
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const check=async(f,msg)=>{for(let i=0;i<90&&!f();i++)await wait(50);ok(f(),msg)};
+ const press=label=>{
+  const el=[...$('content').querySelectorAll('button')].find(b=>b.textContent===label);
+  if(!el)throw Error('Missing '+label+' '+sheetType);
+  el.click();
+ };
+ const type=text=>{const field=$('content').querySelector('textarea');field.value=text;field.oninput()};
+ const jump=async ms=>{seek(ms);await wait(native?250:10)};
+ const first=files['base.lrc'],key='draft.'+id;
+ closeSheet();chooseView('player');changeMode('lyric');loadLyrics(first,0);
+ const old='Earlier draft\nLine two',latest='Later draft\nKeep me';
+ rawEditor();type(old);press('시간 찍기');await jump(1200);press('현재 시간 찍기');
+ await check(()=>readDraft('tap.'+id)?.stamps.length===1,'store tap draft');
+ closeSheet();rawEditor();type(latest);closeSheet();continueDraft('tap.'+id);
+ await jump(9000);press('현재 시간 찍기');
+ await check(()=>readDraft('tap.'+id)?.stamps.length===2,'resume earlier tap draft');
+ press('모두 찍고 편집본에 적용');
+ ok(readDraft(key)===latest&&!readDraft('tap.'+id)&&doc.raw.includes('Earlier draft'),'apply preserves newer text draft');
+ restoreEdit();closeSheet();rawEditor();
+ ok(doc.raw===first&&$('content').querySelector('textarea').value===latest,'undo preserves newer raw draft');
+ await snap('draft364');closeSheet();forget(key);
+ for(const fmt of ['srt','vtt']){
+  const raw=fmt==='srt'?files['overlap.srt']:'WEBVTT\n\n'+files['overlap.srt'].replaceAll(',','.');
+  const d=parseLyrics(raw),out=parseLyrics(exportLyrics(d,0));
+  ok(out.rows[0].until===7000&&subtitles(out,0,82000,'srt').includes('--> 00:00:07,000'),fmt+' explicit end through LRC');
+  const taps=parseLyrics(applyTaps(d,timingLines(d),[1000,2000,9000]));
+  ok(taps.rows[0].end===7000&&taps.rows[1].end===3000,fmt+' re-tap keeps intentional overlap');
+  const shifted=parseLyrics(exportLyrics(d,222));
+  ok(shifted.rows[0].until===7222&&paintsAt(shifted,5722).join()==='0',fmt+' overlap with global adjustment');
+  loadLyrics(raw,0);timelinePanel(0);press('변환 미리보기');press('변경 적용');closeSheet();
+  ok(paintsAt(doc,2500).join()==='0,1'&&paintsAt(doc,5500).join()==='0'&&!paintsAt(doc,7000).length&&!cueWindow(doc.rows,5500),fmt+' active overlapping converted cues');
+  await jump(5500);
+  ok($('lines').children[0].classList.contains('active')&&$('interlude').hidden,fmt+' overlap visible in player');
+ }
+ await snap('overlap364');
+ const timed=files['timed.lrc'];loadLyrics(timed,0);rawEditor();press('시간 찍기');
+ for(const [i,at] of [1000,10000].entries()){
+  await jump(at);press('현재 시간 찍기');
+  await check(()=>readDraft('tap.'+id)?.stamps.length===i+1,'tap cue '+i);
+ }
+ press('모두 찍고 편집본에 적용');closeSheet();
+ ok(doc.rows[0].until-doc.rows[0].start===2000&&doc.rows[1].until-doc.rows[1].start===2000&&!paintsAt(doc,5500).length,'retain explicit ends when re-tapping');
+ const words=parseLyrics('[00:01.00]<00:01.00>First <00:01.75>words<00:03.00>||Translation');
+ ok(applyTaps(words,timingLines(words),[1250]).includes('<00:01.25>First <00:02.00>words<00:03.25>||Translation'),'word and cue timings move together');
+ const literal=parseLyrics(files['literal.vtt']);
+ const xml=parseLyrics(exportTTML(literal,0,82000)),lrc=parseLyrics(exportLyrics(literal,0));
+ const retap=parseLyrics(applyTaps(lrc,timingLines(lrc),[3100,8100]));
+ for(const item of [xml,retap]){
+  ok(rowText(item.rows[0])==='Time <00:01.00> sample'&&!diagnose(item,0,82000).messages.length,'escaped literal after conversion');
+ }
+ loadLyrics(files['reading.lrc'],0);layerPanel();
+ [...$('content').querySelectorAll('button')].filter(b=>b.textContent==='발음').at(-1).click();closeSheet();
+ ok(twoLineReading(),'two-line reading setting');
+ const role=exportTTML(doc,0,lengthMs,twoLineReading());
+ ok(role.includes('x-romanization')&&!role.includes('x-translation'),'TTML reading role');
+ timelinePanel(0,1);
+ const pronunciation=$('content').querySelector('[aria-label="발음 · 단어 시간 포함"]');
+ ok(pronunciation.value==='A reading','timeline reading field');
+ await snap('reading364');pronunciation.value='Revised';press('변경 미리보기');press('변경 적용');closeSheet();
+ ok(layersOf(doc.rows[0],true).join('/')==='A line/Revised/','edit reading without duplicate translation');
+ prefs.readingIds=[];loadLyrics(files['words.srt'],0);structure(0);press('확인');
+ ok($('content').querySelector('[aria-label="뒷줄"]').value==='words<00:03.00>','split suggestion separates terminal marker');
+ await snap('split364');press('두 줄로 나누기');
+ ok(doc.rows[1].start===2000&&doc.rows[1].until===3000&&rowText(doc.rows[1])==='words','split uses original end');
+ closeSheet();loadLyrics(first,-1500);editLine(0);press('+100 ms');
+ ok($('content').querySelector('input').value==='-00:00.40','negative adjustment stays signed');
+ closeSheet();editLine(0);press('이 줄에 적용');closeSheet();
+ ok(doc.rows[0].start===1100&&delta===-1500,'negative draft applies exact nudge');
+ loadLyrics(files['words.srt'],0);
+ for(const t of [350,5500,12500]){
+  previewSeek(t,4);ok($('scrubTip').lastElementChild.textContent==='정밀 탐색','unmasked gap '+t);abortScrub()
+ }
+ hiddenLine=0;previewSeek(1500,4);ok($('scrubTip').lastElementChild.textContent==='•••','real mask still hidden');abortScrub();hiddenLine=-1;
+ const previous=routes[route];
+ for(const adjust of [350,-350,0]){
+  routes[route]=adjust;loadLyrics(files['phrase.lrc'],0);forget('review.'+id);
+  await jump(5000+compensation());const at=time;
+  reviewPanel();$('flagMoment').click();
+  await check(()=>pref('review.'+id,[]).length===1,'review mark '+adjust);
+  const mark=pref('review.'+id,[])[0].at;
+  await jump(8000);$('content').querySelector('.reviewItem button').click();await wait(native?220:5);
+  ok(Math.abs(time-at)<50&&Math.abs(displayTime(time)-mark)<50,'review returns to compensated position '+adjust);
+  closeSheet();editLine(1);press('현재 시각');
+  ok(Math.abs(editTime($('content').querySelector('input').value)-mark)<50,'line editor matches review clock '+adjust);
+  closeSheet();forget(lineKey(1));
+ }
+ if(previous===undefined)delete routes[route];else routes[route]=previous;
+ send('loop',{a:1000,b:3000});await check(()=>loopA===1000,'set loop before scrubbing');
+ await wait(160);finishSeek(2000);await wait(160);
+ ok(loopA===1000&&loopB===3000,'scrub within loop keeps both ends');
+ $('seek').value=1402;$('seek').oninput();$('seek').onchange();await wait(250);
+ ok(!(loopA>=0)&&Math.abs(time-11496)<150,'scrub outside loop clears both ends');
+ await snap('scrub364');
+}
+async function regression365(assert,snap){
+ const press=s=>[...$('content').querySelectorAll('button')].find(b=>b.textContent===s).click();
+ const tap=ms=>{data.at=ms;press('현재 시간 찍기')};
+ closeSheet();chooseView('player');changeMode('lyric');
+ const key='tap.'+id,raw='Alpha\nBeta';
+ clearDrafts(id);loadLyrics('[00:01.00]Original',0);
+ tapEditor(raw);tap(1200);closeSheet();tapEditor('Alpha!\nBeta');closeSheet();
+ assert(readDraft(key)?.stamps[0]===1200,'opening a different text preserves timestamps');
+ tapEditor('Alpha!\nBeta');tap(1700);closeSheet();
+ const other=draftList().find(k=>k.startsWith(key+'.'));
+ assert(other&&values()[other]?.stamps[0]===1700&&validBackup(values()),'parallel tap drafts included in backup');
+ continueDraft(key);assert($('content').textContent.includes('1 / 2')&&readDraft(key)?.stamps[0]===1200,'old timestamps resume');
+ tap(4200);press('모두 찍고 편집본에 적용');closeSheet();
+ assert(!readDraft(key)&&readDraft(other)?.stamps[0]===1700,'apply only consumes active tap draft');
+ tapEditor('Alpha!\nBeta');assert($('content').textContent.includes('1 / 2'),'resume alternate after primary finished');
+ closeSheet();clearDrafts(id);assert(!readDraft(other),'track cleanup includes numbered tap drafts');
+ const repeated='[00:01.00][00:09.00]Chorus\n[00:05.00]Verse',d=parseLyrics(repeated);
+ assert(timingLines(d).join('/')==='Chorus/Verse/Chorus','multi-time cues in playback order');
+ tapEditor(repeated);[1000,5000,9000].forEach(tap);press('모두 찍고 편집본에 적용');
+ assert(doc.rows.map(rowText).join('/')==='Chorus/Verse/Chorus','ordered repeat applied through tap editor');
+ await snap('repeat365');closeSheet();
+ const nested=parseLyrics('1\n00:00:01,000 --> 00:00:08,000\nLong\n\n2\n00:00:02,000 --> 00:00:03,000\nShort\n\n3\n00:00:04,000 --> 00:00:06,000\nLater');
+ assert(diagnose(nested,0,82000).details.map(x=>x.i).join()==='1,2','overlap with non-adjacent subtitle');
+ const shifted=(v,t)=>{const p=parseLyrics(v);return parseLyrics(applyTaps(p,timingLines(p),t))};
+ const cut=shifted('[00:01.00]Alpha<00:04.00>\n[00:05.00]Beta<00:07.00>',[1000,2000]);
+ assert(cut.rows[0].until===2000&&paintsAt(cut,2500).join()==='1','no new overlap from retimed LRC');
+ const implicit=shifted('[00:01.00]<00:01.00>First <00:03.90>words\n[00:05.00]Next',[1000,2000]);
+ assert(!diagnose(implicit,0,82000).messages.length,'implicit word end fits next retimed line');
+ const duet=shifted('[00:01.00]A: One<00:08.00>\n[00:02.00]B: Two<00:03.00>',[1200,2200]);
+ assert(duet.rows[0].until===8200&&paintsAt(duet,2500).length===2,'existing duet overlap survives');
+ const words=shifted('[00:01.00]<00:01.00>First <00:03.90>words<00:04.00>||번역<00:04.00>\n[00:05.00]Next',[1000,2000]);
+ assert(!diagnose(words,0,82000).messages.length&&words.rows[0].text.endsWith('번역<00:02.00>'),'compressed word cues and translation fit shortened row');
+ const gap=exportLyrics(parseLyrics('1\n00:00:01,000 --> 00:00:03,000\nFirst\n\n2\n00:00:10,000 --> 00:00:12,000\nSecond'),0);
+ assert(timingLines(parseLyrics(gap)).join('/')==='First/Second','blank end cues excluded from tap count');
+ tapEditor(gap);tap(2000);await snap('gap365');tap(11000);press('모두 찍고 편집본에 적용');closeSheet();
+ assert(doc.rows[0].until===4000&&doc.raw.includes('[00:04.00]\n')&&doc.raw.includes('[00:13.00]')&&timingLines(doc).length===2,'two taps restore shifted gap and end');
+ const paired='[00:01.00]First part Second part<00:09.00>\n[00:01.00]첫 부분 둘째 부분<00:09.00>\n[00:10.00]Ending';
+ loadLyrics(paired,0);structure(0);press('두 줄로 나누기');closeSheet();
+ assert(doc.rows.length===3&&doc.rows[1].start===5000&&doc.rows[1].until===9000&&doc.raw.includes('첫 부분 둘째 부분')&&!diagnose(doc,0,82000).messages.length,'split paired layers with matching ends');
+ 
+ const examples=['First Dawn','Second Dawn','Third Dawn','Anchor','Echoes','Last'].map((title,i)=>({
+  id:('a'+(i+1)).repeat(16),title,artist:i<3?'Alpha':i===3?'Beta':'Gamma',
+  album:i<3?'Daybreak':'Dusk',file:title+'.flac',folder:'Music',duration:83000+i*1000,lyrics:true
+ }));
+ const [a,b,c,anchor]=examples;
+ const old={...a,id:'ff'.repeat(16),sameAs:a.id,title:'Earlier take'};
+ const order=t=>orderedAlbum(detailTracks(t,'album'),t).map(t=>t.title);
+ const cards=()=>pinnedItems().map(i=>[i.name,i.type]);
+ Object.assign(data,{id:anchor.id,duration:anchor.duration,at:1000,playing:false,queue:[anchor.id],linear:[anchor.id],shuffled:false});
+ Object.assign(prefs,{pins:[],starArtists:[],sort:0});
+ chooseView('library');switchLibrary(false);
+ window.receive('catalog',{tracks:[...tracks,...examples,old],state:{...data}});
+ changeLibraryView({hidden:[],orders:[],aliases:[]});
+ saveList(null,'Legacy Mix 365',[old.id]);const list=lists.find(l=>l.name==='Legacy Mix 365');
+ openListPage(list);assert(displayed[0]===old,'list retains old lyrics identity');
+ goTab(0);$('find').click();$('query').value=list.name;$('query').oninput();await sleep(220);
+ assert($('shelf').textContent.includes('플레이리스트 · 1곡'),'legacy playlist count in search');
+ await snap('list365');
+ $('shelf').querySelector('.searchHit [data-enqueue=next]').click();
+ assert(queue[1]===old.id,'search next retains the selected registration');
+ commitOrder([anchor.id]);listMenu(list);press('대기열에 추가');
+ assert(queue.includes(old.id),'enqueue old registration with lyrics');
+ closeSheet();goTab(0);toggleArtistStar(a);arrangeAlbum(a);
+ const pos=$('content').querySelector('[aria-label="Third Dawn 순서"]');pos.value=1;pos.onchange();press('순서 저장');
+ togglePin(a,'artist');togglePin(a,'album');const alias=aliases=>changeLibraryView({aliases});
+ alias([['Alpha','Alpha Band']]);
+ assert(starred(a)&&starred(b),'favorite survives alias');
+ assert(order(a)[0]===c.title,'album order survives alias');arrangeAlbum(a);$('toast').hidden=true;await snap('order365');closeSheet();
+ alias([]);assert(starred(a)&&order(a)[0]===c.title,'undo alias retains settings');
+ hideSelection([a]);press('확인');
+ assert(cards().length===2&&pinnedItems().every(i=>i.t!==a),'album and artist pins use remaining songs');
+ pinEditor();$('toast').hidden=true;await snap('pins365');closeSheet();
+ hideSelection([a],false);togglePin(anchor,'artist');alias([['Beta','Alpha']]);
+ assert(cards().filter(([name])=>name==='Alpha').length===1,'merged artist has one pin');
+ assert(starred(anchor),'merged artist inherits favorite for every member');
+ alias([]);assert(cards().length===3&&!starred(anchor)&&starred(a),'unmerge restores original pins and favorite');
+ alias([['Beta','Alpha']]);togglePin(a,'artist');
+ assert(!pinnedRef(anchor,'artist')&&!pinnedRef(a,'artist')&&cards().length===1,'one unpin removes all alias references');
+ toggleArtistStar(anchor);assert(!starred(a)&&!starred(anchor),'one unfavorite clears merged group');
+ alias([]);assert(!starred(a)&&!starred(anchor),'unfavorite survives separation');
+ alias([['Alpha','Alpha Band']]);arrangeAlbum(a);press('기본 정렬');
+ assert(order(a)[0]===a.title,'reset order under alias clears inherited order');
+ alias([]);assert(order(a)[0]===a.title,'album reset stays in effect after rename');
+ hideSelection([b]);press('확인');
+ const before=queue.slice();enqueueMatches([b],'end');
+ assert(queue.join()===before.join(),'excluded songs stay out of batch enqueue');
+}
+async function regression366(check,snap){
+ const files={"01-draft.lrc":"[00:05.00]First line\n[00:09.00]Next line","02-invalid.srt":"1\n00:00:01,000 --> 00:00:03,000\nFirst\n\n2\n00:00:05,000 --> 00:00:07,000\nSecond\n\n3\n00:00:09,000 --> 00:00:08,000\nInvalid end\n\n4\n00:00:11,000 --> 00:00:13,000\nFourth","02-invalid.vtt":"WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nFirst\n\n2\n00:00:05.000 --> 00:00:07.000\nSecond\n\n3\n00:00:09.000 --> 00:00:08.000\nInvalid end\n\n4\n00:00:11.000 --> 00:00:13.000\nFourth","03-paired.lrc":"[00:01]First<00:09.00>\n[00:01]첫 줄<00:09.00>\n[00:12]Next","04-precision.lrc":"[00:01.00]Hello<00:03>\n[00:01.00]안녕<00:03.000>","06-names.m3u8":"#EXTM3U\nFirst Dawn.flac\nSecond Dawn.flac","07-offset.lrc":"[00:01.00]Opening\n[00:03.00]Next\n[00:07.00]Last","08-duration.srt":"1\n00:01:18,000 --> 00:01:30,000\nToo long","09-shift.lrc":"[00:01.00]Early<00:04.00>\n[00:05.00]Later<00:07.00>","09-shift.srt":"1\n00:00:01,000 --> 00:00:04,000\nEarly\n\n2\n00:00:05,000 --> 00:00:07,000\nLater"};
+ const box=$('content'),field=()=>box.querySelector('textarea');
+ const type=v=>{field().value=v;field().oninput()};
+ const press=s=>[...box.querySelectorAll('button')].find(b=>b.textContent===s).click();
+ const menu=s=>[...box.querySelectorAll('button')].find(b=>b.textContent.includes(s)).click();
+ const shot=async name=>{$('toast').hidden=true;await snap(name+'366')};
+ closeSheet();switchLibrary(true);send('select',{id:'d0',queue:tracks.map(t=>t.id)});
+ await sleep(100);chooseView('player');changeMode('lyric');clearDrafts(id);
+ const base=files['01-draft.lrc'],intro='[00:01.00]New intro\n',first='Revised first line';
+ loadLyrics(base,0);editLine(0);type(first);closeSheet();const line=lineKey(0);
+ wordEditor(0);data.at=5200;press('시간 찍기');closeSheet();
+ const words=rowDraftIndex('words').records.get(0).key;
+ check(line!=='line.'+id+'.0'&&words!=='words.'+id+'.0','persistent draft IDs separate from row numbers');
+ rawEditor();type(intro+base);press('적용');closeSheet();
+ editLine(0);type('Intro correction');closeSheet();wordEditor(0);data.at=1200;press('시간 찍기');closeSheet();
+ check(lineKey(1)===line&&lineKey(0)!==line&&readDraft(words).stamps[0]===5200,'insert before existing line and edit both rows');
+ check(!validBackup({prefs,[line]:{...readDraft(line),occurrence:-1}}),'reject invalid draft anchor before restore');
+ continueDraft(line);check(field().value===first,'resume moved text from draft panel');await shot('line');closeSheet();
+ continueDraft(words);check(box.textContent.includes('00:05.20'),'word times follow moved cue');await shot('words');closeSheet();
+ restoreEdit();closeSheet();check(lineKey(0)===line&&rowDraftIndex('words').records.get(0)?.key===words,'undo returns original draft assignments');
+ const oldKeys=draftList().filter(k=>k.startsWith('words.'+id+'.')||k.startsWith('line.'+id+'.'));
+ check(oldKeys.length===4&&oldKeys.every(k=>values()[k])&&validBackup(values()),'both revisions present in backup');
+ setEdit(base,150);check(rowDraftIndex('words').records.get(0)?.stamps[0]===5350,'word draft rebases with global correction');
+ setEdit(base.replace('09.00','05.10'),0);
+ check(!rowDraftIndex('words').records.has(0)&&readDraft(words).stamps[0]===5200,'incompatible draft retained when interval shortens');
+ continueDraft(words);check(field().readOnly&&field().value.includes('00:05.20'),'manual recovery for unmatched timestamps');closeSheet();
+ loadLyrics(base,0);check(lineKey(0)===line,'reopening original rematches records');
+ loadLyrics('[00:05]First line\n'+base,0);check(!lineKey(0)&&!lineKey(1),'ambiguous duplicate cannot claim prior text');
+ editLine(1);type('Second copy');closeSheet();check(lineKey(1)!==line&&!lineKey(0)&&readDraft(line).text===first,'identical cues have separate draft slots');
+ clearDrafts(id);check(oldKeys.every(k=>!readDraft(k)),'explicit cleanup includes all generations');
+ for(const ext of ['srt','vtt']){
+  loadLyrics(files['02-invalid.'+ext],0);
+  const issue=inspectStudio(doc,0,82000)[0];check(issue.i===-1&&issue.at===null,'invalid '+ext+' cue has no fabricated seek target');
+  reviewPanel(true);const before=time;box.querySelector('.reviewItem button').click();await sleep(110);
+  check(sheetType==='raw'&&time===before&&field().value.slice(field().selectionStart,field().selectionEnd).includes('Invalid end'),'select bad '+ext+' block in source');
+  if(ext==='srt')await shot('warning');closeSheet()
+ }
+ const reversed=parseLyrics('1\n00:00:06,000 --> 00:00:08,000\nLate\n\n2\n00:00:01,000 --> 00:00:03,000\nEarly');
+ check(inspectStudio(reversed,0,82000).some(x=>x.at===1000&&x.msg.includes('이전보다')),'valid out-of-order warning maps to source block');
+ loadLyrics(files['03-paired.lrc'],0);timelinePanel(0,0);
+ box.querySelector('[aria-label="이 줄 종료 (선택)"]').value='00:06.00';press('변경 미리보기');press('변경 적용');closeSheet();
+ check(doc.rows[0].until===6000&&rowText(doc.rows[0])==='First||첫 줄'&&!doc.rows[0].text.includes('00:09'),'edit a shared language boundary');
+ timelinePanel(0,0);await shot('shorter');closeSheet();
+ loadLyrics(files['04-precision.lrc'],0);check(doc.groups===1&&timingLines(doc).length===1&&!diagnose(doc,0,lengthMs).messages.length,'equivalent end precision folded');
+ check(!parseLyrics(files['04-precision.lrc'].replace('03.000','03.001')).groups,'different ends remain independent');
+ openEditor();await shot('precision');closeSheet();
+ for(const ext of ['SRT','WebVTT']){
+  saved='';loadLyrics(files['07-offset.lrc'],-3500);formats();menu(ext+' ·');
+  check(box.textContent.includes('1줄이 제외')&&box.textContent.includes('1줄의 시작')&&!saved,'warn before trimming '+ext);
+  if(ext==='SRT')await shot('trim');press('취소');check(!saved,'cancel clipping '+ext);
+  formats();menu(ext+' ·');press('확인');check(parseLyrics(saved).rows.map(rowText).join('/')==='Next/Last','confirm partial export '+ext);
+ }
+ loadLyrics(files['08-duration.srt'],0);const out=inspectStudio(doc,0,82000);
+ check(out.some(x=>x.i===0&&x.msg.includes('종료 시각')),'report subtitle beyond track length');
+ reviewPanel(true);await shot('duration');closeSheet();
+ check(!diagnose(parseLyrics(files['08-duration.srt'].replace('01:30','01:22')),0,82000).messages.length,'end at track boundary allowed');
+ for(const ext of ['lrc','srt']){
+  loadLyrics(files['09-shift.'+ext],0);rangePanel(0);
+  const inputs=box.querySelectorAll('input');inputs[1].value=1;inputs[2].value=2000;inputs[1].oninput();$('toast').hidden=true;press('보정 미리보기');
+  check(sheetType==='range'&&!$('toast').hidden&&$('toast').textContent.includes('겹치'),'reject new same-voice overlap '+ext);
+  if(ext==='lrc')await snap('overlap366');closeSheet();
+  check(parseLyrics(intervalChange(doc,0,0,1000,'*',0,82000)).rows[0].start===2000,'touching boundary legal '+ext);
+ }
+ const duet=parseLyrics('[00:01]A: One<00:04>\n[00:02]B: Two<00:06>');
+ check(parseLyrics(intervalChange(duet,0,0,500,'A',0,82000)).rows[0].until===4500,'independent duet preserved');
+ const [a,b,c]=['First Dawn','Second Dawn','Current'].map((title,i)=>({id:('e'+i).repeat(16),title,file:title+'.flac',artist:'Alpha',folder:'Music',album:'Daybreak',duration:83000}));
+ const old={...a,id:'ef'.repeat(16),sameAs:a.id,folder:'내장 저장소/Music'};
+ const init=items=>{Object.assign(data,{id:c.id,at:1000,duration:c.duration,queue:[c.id],linear:[c.id],playing:false,shuffled:false});window.receive('catalog',{tracks:[...tracks,...items],state:{...data}});goTab(0)};
+ chooseView('library');switchLibrary(false);init([old,a,b,c]);changeLibraryView({hidden:[],aliases:[],orders:[]});
+ const input={name:'Mix.m3u8',text:files['06-names.m3u8']};
+ check(parsePlaylist(input).ids.join()===[a.id,b.id].join(),'same-file M3U entries resolved to representative');
+ importList(input);await shot('import');press('취소');
+ check(parsePlaylist({name:'Mine',text:'#SYNCNOTE-ID:'+old.id+'\n'+a.file}).ids[0]===old.id,'explicit M3U ID keeps prior lyrics');
+ init([a,old,b,c,{...a,id:'fa'.repeat(16),folder:'Other'}]);
+ check(parsePlaylist(input).missed===1&&parsePlaylist(input).ids[0]===b.id,'genuinely ambiguous filename still skipped');
+ init([a,b,c,old]);saveList(null,'Mix 366',[old.id]);const list=lists.at(-1);openListPage(list);
+ check(!$('shelf').querySelector('[aria-label="First Dawn 추가"]')&&displayed[0]===old,'old registration retained without redundant recommendation');
+ addLocalSongs(list);check(!box.textContent.includes(a.title)&&box.textContent.includes(b.title),'already present recording excluded from picker');closeSheet();
+ check(appendRecordings([old.id],[a.id,b.id]).join()===[old.id,b.id].join(),'batch addition keeps first lyric identity');
+ enqueueMatches([old,a],'end');check(queue.join()===[c.id,old.id].join(),'queue contains one recording');
+ patchList(list,{ids:[old.id,b.id]});hideSelection([a]);press('확인');openListPage(list);listMenu(list);
+ check(displayed.length===1&&displayed[0]===b&&box.textContent.includes('표시 1곡 · 전체 2곡'),'visible and total counts with excluded alias');
+ await shot('counts');closeSheet();hideSelection([a],false);openListPage(list);check(displayed.length===2&&list.ids[0]===old.id,'restoring song keeps original list membership');
+}
+async function regression367(check,snap){
+ const files={"01-before.lrc":"[00:01]Old lyrics\n[00:04]Next line","01-after.lrc":"[00:02]New lyrics\n[00:05]End","02-mark.lrc":"[00:01.00]First line\n[00:09.00]Second line\n[00:15.00]Third line","03-overlap.lrc":"[00:01]Long<00:08>\n[00:02]Short<00:03>\n[00:09]Later<00:12>","03-overlap.srt":"1\n00:00:01,000 --> 00:00:08,000\nLong\n\n2\n00:00:02,000 --> 00:00:03,000\nShort\n\n3\n00:00:09,000 --> 00:00:12,000\nLater","05-nfc.lrc":"[00:01]가나다\n[00:04]Next","05-nfd.lrc":"[00:01]가나다\n[00:04]Next","08-literal.vtt":"WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nUse &lt;i&gt; and &lt;/i&gt; here\n\n00:00:05.000 --> 00:00:07.000\nEnd","09-layers.lrc":"[00:01]One||Only reading||\n[00:05]Two||Full reading||Translation"};
+ const box=$('content'),field=()=>box.querySelector('textarea');
+ const type=v=>{field().value=v;field().oninput()};
+ const press=s=>[...box.querySelectorAll('button')].find(b=>b.textContent===s).click();
+ const menu=s=>[...box.querySelectorAll('button')].find(b=>b.textContent.includes(s)).click();
+ const [a,b,c]=['First Dawn','Second Dawn','Current'].map((title,i)=>({id:('b'+i).repeat(16),title,file:title+'.flac',artist:'Alpha',folder:'Music',album:'Daybreak',lyrics:true,duration:83000}));
+ const old={...a,id:'bf'.repeat(16),sameAs:a.id,folder:'내장 저장소/Music'};
+ const init=items=>{Object.assign(data,{id:c.id,at:1000,duration:c.duration,queue:[c.id],linear:[c.id],playing:false,shuffled:false});window.receive('catalog',{tracks:[...tracks,...items],state:{...data}});goTab(0)};
+ chooseView('library');switchLibrary(false);init([old,a,b,c]);changeLibraryView({hidden:[],aliases:[],orders:[]});
+ closeSheet();clearDrafts(id);forget('review.'+id);chooseView('player');changeMode('lyric');
+ const playAt=at=>{Object.assign(data,{at,playing:false});window.receive('state',{...data});paint(true)};
+ const first=files['01-before.lrc'],next=files['01-after.lrc'];
+ loadLyrics(first,0);editLine(0);type('Edited line');closeSheet();
+ wordEditor(0);data.at=1200;press('시간 찍기');closeSheet();
+ for(const s of ['Draft one\nMore','Draft two\nMore']){
+  rawEditor();type(s);press('시간 찍기');data.at=1300;press('현재 시간 찍기');closeSheet();
+ }
+ const keys=()=>draftList().filter(k=>k.split('.')[1]===id);
+ const snapshot=()=>keys().map(k=>JSON.stringify(readDraft(k))).sort().join();
+ const before=snapshot();check(keys().length===5,'five draft sessions before linking');
+ pickLyrics(song);press('확인');window.receive('lyrics',{id,text:next,replace:true});
+ check(doc.raw===next&&snapshot()===before,'replace file keeps five unchanged drafts');
+ const archive=keys().find(k=>k.startsWith('draft.'+id+'.'));
+ check(archive&&values()[archive]==='Draft two\nMore'&&validBackup(values()),'archived raw included in validated backup');
+ rawEditor();check(field().value===next,'new file opens without stale raw draft');closeSheet();
+ restoreEdit();closeSheet();check(doc.raw===first&&before===snapshot(),'undo link retains five valid drafts');
+ rawEditor();type('New work');closeSheet();continueDraft(archive);
+ check(field().value==='Draft two\nMore','archived raw opens separately');type('Changed');closeSheet();
+ check(readDraft(archive)==='Changed'&&readDraft('draft.'+id)==='New work','editing archive leaves another draft intact');
+ clearDrafts(id);check(!keys().length,'permanent track cleanup includes raw archives');
+ saveDraft('draft.'+b.id,'Other work');window.receive('lyrics',{id:b.id,text:next,replace:true});
+ check(draftList().some(k=>k.startsWith('draft.'+b.id+'.')&&readDraft(k)==='Other work')&&!keys().length,'archive belongs to linked track');clearDrafts(b.id);
+ loadLyrics(files['02-mark.lrc'],0);playAt(7300);reviewPanel();$('flagMoment').click();
+ box.querySelector('.reviewItem [aria-label="줄 편집"]').click();
+ check(box.querySelector('.linePicker').value==='0'&&nearestReview(9000)===1,'review selects highlighted cue until next start');closeSheet();
+ for(const ext of ['lrc','srt','vtt']){
+  const source=ext==='vtt'?'WEBVTT\n\n'+files['03-overlap.srt'].replaceAll(',','.'):files['03-overlap.'+ext];
+  loadLyrics(source,0);check(nearestReview(7500)===0,ext+' long cue resumes in review');
+  for(const [i,j,ms] of [[2,2,-2000],[0,1,2000]]){
+   let blocked=false;try{intervalChange(doc,i,j,ms,'*',0,82000)}catch(e){blocked=e.message.includes('겹치')}
+   check(blocked,ext+' non-adjacent collision '+ms);
+  }
+  check(parseLyrics(intervalChange(doc,2,2,-1000,'*',0,82000)).rows[2].start===8000,ext+' exact end is legal');
+  check(parseLyrics(intervalChange(doc,0,2,500,'*',0,82000)).rows.length===3,ext+' move existing overlaps together');
+ }
+ chooseView('library');goTab(0);commitOrder([c.id,old.id,b.id]);
+ trackMenu(a);menu('대기열에 추가');check(queue.join()===[c.id,b.id,old.id].join(),'single add moves previous registration without duplicates');
+ trackMenu(a);menu('다음에 재생');check(queue.join()===[c.id,old.id,b.id].join(),'single next keeps queued lyric identity');
+ const aliasCurrent={...c,id:'bc'.repeat(16),sameAs:c.id};init([a,old,b,c,aliasCurrent]);trackMenu(aliasCurrent);
+ check(!box.textContent.includes('대기열에 추가')&&!box.textContent.includes('다음에 재생'),'current recording cannot queue itself');closeSheet();
+ const original=[old.id,a.id,b.id];saveList(null,'Archive 367',original);exportList(lists.at(-1));
+ importList({name:'archive.m3u8',text:m3u});press('확인');
+ check(lists.at(-1).ids.join()===original.join(),'M3U roundtrip exact registrations and order');
+ check(parsePlaylist({name:'ordinary',text:a.file+'\n'+a.file}).ids.join()===a.id,'plain paths still deduplicate');
+ closeSheet();chooseView('player');changeMode('lyric');prefs.readingIds=[];prefs.layerView={mask:3,lead:0};
+ const nfd='가나다'.normalize('NFD');
+ for(const [s,n] of [[nfd,3],['Cafe\u0301',4],['A👨‍👩‍👧B',3],['각'.normalize('NFD'),1]]){
+  check(lyricUnits(s).length===n&&lyricUnits(s,null).length===n&&lyricUnits(s).join('')===s,'grapheme units and fallback '+s);
+ }
+ check(splitSuggestion(nfd,1000).map(s=>s.normalize('NFC')).join()==='가나,다','split at complete Hangul syllable');
+ loadLyrics(files['05-nfd.lrc'],0);wordEditor(0);
+ for(const at of [1200,2200,3200]){data.at=at;press('시간 찍기')}
+ menu('단어 시간 적용');check(sheetType==='edit'&&rowText(doc.rows[0])===nfd,'three taps apply original NFD spelling');closeSheet();
+ for(const query of ['가나다',nfd]){
+  loadLyrics(files[query===nfd?'05-nfc.lrc':'05-nfd.lrc'],0);
+  lyricFinder();const q=box.querySelector('input');q.value=query;q.oninput();
+  check(box.textContent.includes('현재 곡 · 1줄'),'current lyrics canonical match '+query);closeSheet();
+  chooseOccurrence(song,query,[song]);check(box.textContent.includes('1줄'),'hit selection canonical match '+query);closeSheet();
+ }
+ loadLyrics(files['08-literal.vtt'],0);formats();menu('SRT ·');const sub=parseLyrics(saved);
+ check(sub.rows[0].text==='Use <i> and </i> here','escaped VTT italics remain literal in SRT');
+ const revised=editRow(sub,0,1000,'R&B &lt; <b> ||Title');
+ check(revised.rows[0].text==='R&B &lt; <b>||Title','SRT edit escapes literal markup once');
+ check(parseLyrics(replaceText(sub,'Use','Try').raw).rows[0].text==='Try <i> and </i> here','SRT replacement retains escaped tags');
+ check(cueBody('<i>Hello</i> &lt;i&gt;',false)==='Hello <i>','actual and escaped italic markup');
+ for(const format of ['srt','vtt']){
+  loadLyrics(files['09-layers.lrc'],0);formats();menu(format==='srt'?'SRT ·':'WebVTT ·');loadLyrics(saved,0);
+  check(visibleLayers(doc.rows[0])[1]?.value==='Only reading'&&layersOf(doc.rows[1])[2]==='Translation',format+' retains reading and translation');
+  const mixed=parseLyrics('[00:01]One||Read\n[00:02]Two||||Translated');
+  const out=parseLyrics(subtitles(mixed,0,82000,format,{},true));
+  check(layersOf(out.rows[0]).join()==='One,Read,'&&layersOf(out.rows[1]).join()==='Two,,Translated',format+' preserves both missing layer positions');
+ }
+ closeSheet();
+}
+async function regression368(check){
+ const files={"03-overlap.lrc":"[00:01]Long<00:08>\n[00:02]Short<00:03>\n[00:09]Later<00:12>","03-overlap.srt":"1\n00:00:01,000 --> 00:00:08,000\nLong\n\n2\n00:00:02,000 --> 00:00:03,000\nShort\n\n3\n00:00:09,000 --> 00:00:12,000\nLater","05-nfc.lrc":"[00:01]가나다\n[00:04]Next","05-nfd.lrc":"[00:01]가나다\n[00:04]Next","paired.lrc":"[00:01]Hello\n[00:01]가나다\n[00:05]End","paired-nfd.lrc":"[00:01]Hello\n[00:01]가나다\n[00:05]End","literal.srt":"1\n00:00:01,000 --> 00:00:04,000\n[00:30] Test\n\n2\n00:00:05,000 --> 00:00:08,000\nNext","tags.lrc":"[00:01]<00:01>가<00:02>나<00:03>다<00:04>라<00:05>\n[00:06]Next","words.lrc":"[00:01]가나다라<00:05>\n[00:06]Next","layers.srt":"1\n00:00:01,000 --> 00:00:04,000\nOne\nRead\nMeaning\n\n2\n00:00:04,000 --> 00:00:08,000\nTwo\nReading\nTranslation\n\n","layers.vtt":"WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nOne\nRead\nMeaning\n\n00:00:04.000 --> 00:00:08.000\nTwo\nReading\nTranslation\n\n","route.lrc":"[offset:-100]\n[00:01]First line\n[00:05]Second line\n[00:08]Third line"};
+ const box=$('content'),field=()=>box.querySelector('textarea');
+ const type=v=>{field().value=v;field().oninput()};
+ const press=s=>[...box.querySelectorAll('button')].find(b=>b.textContent===s).click();
+ const menu=s=>[...box.querySelectorAll('button')].find(b=>b.textContent.includes(s)).click();
+ const [a,b,c]=['First 368','Second 368','Current'].map((title,i)=>({id:('f'+i).repeat(16),title,file:title+'.flac',artist:'Alpha',folder:'Music',album:'Daybreak',lyrics:true,duration:83000}));
+ const old={...a,id:'fd'.repeat(16),sameAs:a.id,folder:'내장 저장소/Music'};
+ const init=items=>{Object.assign(data,{id:c.id,at:1000,duration:c.duration,queue:[c.id],linear:[c.id],playing:false,shuffled:false});window.receive('catalog',{tracks:[...tracks,...items],state:{...data}});goTab(0)};
+ chooseView('library');switchLibrary(false);init([old,a,b,c]);changeLibraryView({hidden:[],aliases:[],orders:[]});
+
+ const setPlay=props=>{Object.assign(data,props);window.receive('state',{...data})};
+ const start=()=>{closeSheet();clearDrafts(id);chooseView('player');changeMode('lyric')};
+ start();prefs.readingIds=[];prefs.layerView={mask:3,lead:0};
+ const device='a'.repeat(32);
+ for(const [adjust,rate] of [[0,1],[200,1],[200,1.5],[-200,1],[-150,0.5]]){
+  const name=adjust+'ms '+rate+'x',shift=Math.round(adjust*rate);
+  routes[device]=adjust;setPlay({route:device,at:2150,speed:rate,playing:false,a:-1,b:-1});
+  loadLyrics(files['route.lrc'],50);$('lines').children[1].click();
+  check(time===5150+shift&&active===1,'lyric seeks '+name);
+  openEditor();$('editRows').children[1].querySelector('.stamp').click();
+  check(time===5150+shift&&active===1&&$('editorTime').textContent==='00:05.15','editor seeks '+name);closeSheet();
+  clearDrafts(id);wordEditor(1);data.at=5500+shift;press('시간 찍기');box.querySelector('.tokens button').click();
+  check(time===5500+shift&&displayTime(time)===5500,'word seeking inverts capture '+name);closeSheet();
+  setPlay({at:6500+shift});editLine(1);press('현재 시각');const clockValue=box.querySelector('input').value;closeSheet();
+  structure(1);press('현재 시각');
+  check(clockValue==='00:06.50'&&box.querySelector('[aria-label="뒷줄 시작 시각"]').value===clockValue,'split uses display clock '+name);
+  press('두 줄로 나누기');check(doc.rows[2].start===6350&&time===5150+shift,'saved split excludes device delay '+name);closeSheet();
+ }
+ setPlay({route:'',playing:false,at:1000,speed:1,a:-1,b:-1});delete routes[device];
+ for(const ext of ['srt','vtt']){
+  const raw=files['layers.'+ext];
+  for(const [value,scope,i,target] of [['One','main',0,'||Read||Meaning'],['Translation','translation',1,'Two||Reading||'],['Read','both',0,'One||||Meaning']]){
+   start();loadLyrics(raw,0);replacePanel();box.querySelector('input').value=value;box.querySelector('select').value=scope;
+   press('전체 미리보기');press('변경 적용');
+   check(doc.rows[i].text===target&&!doc.notes.length,ext+' editing preserves slots '+value);
+   closeSheet();saved='';formats();menu(ext==='srt'?'SRT ·':'WebVTT ·');
+   const result=parseLyrics(saved);
+   check(!result.notes.length&&result.rows.length===2&&result.rows[i].text===target&&result.rows[1].start===4000&&result.rows[1].end===8000,ext+' reimport after removal '+value);
+   restoreEdit();check(doc.rows[0].text==='One||Read||Meaning'&&doc.rows[1].text==='Two||Reading||Translation',ext+' undo removal '+value);closeSheet();
+  }
+  const tagged=parseLyrics(raw.replace('One','<i>One</i>'));
+  const kept=replaceText(tagged,'One','','main');
+  check(parseLyrics(kept.raw).rows[0].text==='||Read||Meaning',ext+' empty italic markup keeps languages');
+  let blocked=false;try{replaceText(parseLyrics(raw.replace('One\nRead\nMeaning','Solo')),'Solo','')}catch{blocked=true}
+  check(blocked,ext+' reject empty whole cue');
+ }
+ for(const ext of ['lrc','srt','vtt']){
+  const raw=ext==='vtt'?'WEBVTT\n\n'+files['03-overlap.srt'].replaceAll(',','.'):files['03-overlap.'+ext];
+  start();loadLyrics(raw,0);editLine(2);const stamp=box.querySelector('input');stamp.value='00:07.00';stamp.oninput();press('이 줄에 적용');
+  check(sheetType==='line'&&doc.raw===raw&&!!lineKey(2),ext+' nested overlap leaves edit and draft intact');closeSheet();
+  check(dragLimits(doc,2,0,82000)[0]===8000,ext+' waveform honors earlier long cue');
+  tapEditor(raw);
+  for(const ms of [1000,2000,7000]){data.at=ms;press('현재 시간 찍기')}
+  press('모두 찍고 편집본에 적용');
+  check(sheetType==='tap'&&doc.raw===raw&&readDraft('tap.'+id).stamps[2]===7000,ext+' reject new overlap without losing taps');
+  press('되돌리기');data.at=8000;press('현재 시간 찍기');press('모두 찍고 편집본에 적용');
+  check(doc.rows[2].start===8000&&paintsAt(doc,7500).join()==='0'&&paintsAt(doc,8000).join()==='2',ext+' adjacent boundary and retry accepted');closeSheet();
+ }
+ const srt=parseLyrics(files['literal.srt']);
+ for(const raw of [editableSubtitles(srt),exportLyrics(srt,0)]){
+  const result=parseLyrics(raw),lyrics=result.rows.filter(r=>rowText(r));
+  check(lyrics.length===2&&rowText(lyrics[0])==='[00:30] Test'&&lyrics[0].until===4000&&!result.rows.some(r=>r.start===30000),'bracket text stays literal '+(raw.includes('\r')?'export':'edit'));
+  check(parseLyrics(subtitles(result,0,82000,'srt')).rows[0].text==='[00:30] Test','bracket text back to subtitles');
+ }
+ for(const name of ['paired.lrc','paired-nfd.lrc']){
+  const d=parseLyrics(files[name]);check(d.groups===1&&d.rows.length===2&&!diagnose(d,0,82000).messages.length,'pair languages '+name);
+  check(parseLyrics(replaceText(d,'가나다','번역','translation').raw).rows[0].text==='Hello||번역','replace paired '+name);
+ }
+ const nfd='가나다'.normalize('NFD'),mixed=parseLyrics('[00:01]'+nfd+' '+nfd+'||'+nfd);
+ const changed=replaceText(mixed,'가나다','수정','main',true);
+ check(changed.count===1&&changed.raw==='[00:01]수정 '+nfd+'||'+nfd,'replace one while retaining NFD elsewhere');
+ check(replaceText(parseLyrics(files['05-nfc.lrc']),nfd,'번역').count===1,'NFD needle NFC source');
+ for(const name of ['tags.lrc','words.lrc']){
+  start();loadLyrics(files[name],0);structure(0);press('두 줄로 나누기');
+  check(doc.rows.map(rowText).join()==='가나,다라,Next'&&doc.rows[1].until===5000,'split keeps syllables and end '+name);
+  if(name==='tags.lrc')check(doc.raw.includes('<00:01>가<00:02>나')&&doc.raw.includes('<00:03>다<00:04>라'),'split retains timing tags');
+  closeSheet();
+ }
+ check(splitSuggestion('<00:01>one <00:02>two <00:03>three <00:04>four',1000).map(plain).join()==='one two,three four','split preserves existing spaces');
+ chooseView('library');goTab(0);commitOrder([c.id,old.id,b.id]);
+ const tray=node('div');$('shelf').append(tray);swipeTray(tray,a);tray.querySelector('button').click();
+ check(queue.join()===[c.id,old.id,b.id].join(),'swipe preserves queued recording and lyric ID');
+ marks[a.id]=[{at:1500,name:'Bookmark 368',note:'Test'}];findMarks();menu('Bookmark 368');
+ check(id===a.id&&time===1500&&queue.join()===[a.id,c.id,b.id].join(),'bookmark opens chosen registration only once');closeSheet();
+ swipeTray(tray,old);check(tray.querySelector('button').disabled,'cannot swipe current alias into queue');clearTray();
+}
+async function regression369(check){
+ const files={"duet.lrc":"[00:01]A: First phrase<00:08>\n[00:02]B: Reply<00:03>\n[00:09]Next","merge.lrc":"[00:01]First<00:08>\n[00:02]Second<00:03>\n[00:09]Next","mergeGap.lrc":"[00:01]First<00:02>\n[00:05]Second<00:08>\n[00:09]Next","paired.srt":"1\n00:00:01,000 --> 00:00:03,000\nOne\nRead\nMeaning\n\n2\n00:00:07,000 --> 00:00:10,000\nTwo\nReading\nTranslation\n\n","route.lrc":"[offset:-100]\n[00:01]First line\n[00:05]Second line\n[00:08]Third line","layers.lrc":"[00:01]First||First reading||첫째\n[00:04]Second||Second reading||둘째\n[00:09]Last","raw.lrc":"[00:01]First line\n[00:05]Second line\n[00:08]Third line","end.lrc":"[00:01]First<00:03>\n[00:07]Second<00:10>","title.lrc":"[00:01][Chorus] Sample\n[00:05]Next","label.srt":"1\n00:00:01,000 --> 00:00:04,000\n[00:30] Sample\n\n2\n00:00:05,000 --> 00:00:08,000\nNext","symbol.srt":"1\n00:00:01,000 --> 00:00:04,000\n[00:30]\n\n2\n00:00:05,000 --> 00:00:08,000\nNext"};
+ const box=$('content'),field=()=>box.querySelector('textarea');
+ const type=v=>{field().value=v;field().oninput()};
+ const press=s=>[...box.querySelectorAll('button')].find(b=>b.textContent===s).click();
+ const menu=s=>[...box.querySelectorAll('button')].find(b=>b.textContent.includes(s)).click();
+ const [a,b,c]=['First 369','Second 369','Current'].map((title,i)=>({id:('c'+i).repeat(16),title,file:title+'.flac',artist:'Alpha',folder:'Music',album:'Daybreak',lyrics:true,duration:83000}));
+ const old={...a,id:'ce'.repeat(16),sameAs:a.id,folder:'내장 저장소/Music'};
+ const init=items=>{Object.assign(data,{id:c.id,at:1000,duration:c.duration,queue:[c.id],linear:[c.id],playing:false,shuffled:false});window.receive('catalog',{tracks:[...tracks,...items],state:{...data}});goTab(0)};
+ chooseView('library');switchLibrary(false);init([old,a,b,c]);changeLibraryView({hidden:[],aliases:[],orders:[]});
+
+ const setPlay=props=>{Object.assign(data,props);window.receive('state',{...data})};
+ const start=()=>{closeSheet();clearDrafts(id);chooseView('player');changeMode('lyric')};
+ start();prefs.readingIds=[];prefs.layerView={mask:7,lead:0};
+ const setup=(key,at=1500)=>{closeSheet();clearDrafts(id);setPlay({at,playing:false,speed:1,route:'',duration:82000,a:-1,b:-1});loadLyrics(files[key]||key,0);paint(true)};
+ for(const key of ['merge.lrc','mergeGap.lrc']){
+  setup(key);structure(0);menu('원래 줄과 다음 줄 합치기');press('확인');closeSheet();
+  check(doc.rows.length===2&&doc.rows[0].until===8000&&rowText(doc.rows[0])==='First Second'&&!diagnose(doc,0,82000).messages.length,key+' keeps the outer end and orders markers');
+  if(key==='mergeGap.lrc')check(doc.raw.includes('<00:02.00><00:05.00>'),'retains gap between phrases');
+  saved='';formats();menu('TTML ·');check(saved.includes('00:00:08.000'),key+' exports TTML');
+ }
+ setup('duet.lrc',3600);structure(0);press('두 줄로 나누기');closeSheet();
+ check(doc.rows.map(r=>r.start).join()==='1000,2000,4500,9000'&&doc.rows[0].until===4500&&doc.rows[2].until===8000,'split sorts alternating parts and preserves both ends');
+ check(paintsAt(doc,2500).join()==='0,1'&&paintsAt(doc,3600).join()==='0','duet lead remains visible after reply');
+ setup('raw.lrc');editLine(0);type('[00:30] New text');press('이 줄에 적용');
+ check(doc.rows.length===3&&rowText(doc.rows[0])==='[00:30] New text'&&doc.rows[0].start===1000,'leading timestamp is literal in line editor');
+ restoreEdit();check(doc.raw===files['raw.lrc'],'undo literal edit');
+ setup('paired.srt');replacePanel();box.querySelector('input').value='One';box.querySelector('select').value='main';press('전체 미리보기');press('변경 적용');closeSheet();
+ saved='';formats();menu('TTML ·');check(saved.includes('00:00:03.000'),'TTML records end after main text removal');
+ setup(saved,4500);check(doc.rows[0].until===3000&&active===-1&&rowText(doc.rows[0])==='||Read||Meaning','empty original retains gap and language slots');
+ saved='';formats();menu('SRT ·');check(parseLyrics(saved).rows[0].end===3000,'TTML to SRT retains end');
+ for(const key of ['paired.srt','end.lrc']){
+  setup(key);tapEditor(files[key]);for(const at of [1000,80000]){data.at=at;press('현재 시간 찍기')}
+  press('모두 찍고 편집본에 적용');
+  check(sheetType==='tap'&&doc.raw===files[key]&&draftList().includes('tap.'+id),key+' rejects overflow without losing stamps');
+  press('되돌리기');data.at=79000;press('현재 시간 찍기');press('모두 찍고 편집본에 적용');
+  check(sheetType==='edit'&&doc.rows[1].start===79000&&(doc.rows[1].until??doc.rows[1].end)===82000&&!draftList().includes('tap.'+id),key+' retry accepts exact track boundary');
+ }
+ setup('layers.lrc');timelinePanel(0,2);const stamp=box.querySelector('[aria-label="트랙 시작"]');stamp.value='00:06.00';press('변경 미리보기');
+ check(sheetType==='timeline'&&stamp.isConnected&&stamp.value==='00:06.00'&&doc.raw===files['layers.lrc'],'late translation leaves input intact');
+ stamp.value='00:02.00';press('변경 미리보기');press('변경 적용');check(doc.raw.includes('<00:02.00>첫째'),'corrected translation saves');
+ const device='d'.repeat(32),post=window.Android.post;let loop;
+ window.Android.post=raw=>{const v=JSON.parse(raw);if(v.op==='loop')loop=v;post(raw)};
+ try{
+  for(const adj of [0,200,-200]){
+   setup('route.lrc');routes[device]=adj;setPlay({speed:1.5,route:device});loadLyrics(files['route.lrc'],50);
+   $('lines').children[1].click();const tap=time;lineLoop(1);press('구간 재생');
+   check(loop.a===tap&&tap===5150+adj*1.5&&loop.b===tap+3000,'seek and loop match '+adj);
+   lineLoop(1);menu('이 구간으로 연습 설정');const f=box.querySelectorAll('input');
+   check(f[1].value===clock(tap,true)&&f[2].value===clock(tap+3000,true),'practice uses media time '+adj);closeSheet();
+   lineLoop(2);press('구간 재생');check(loop.b===82000,'final implicit interval ends at duration '+adj);
+  }
+ }finally{window.Android.post=post;delete routes[device]}
+ for(const [key,from] of [['title.lrc','Chorus'],['label.srt','00:30']]){
+  setup(key);replacePanel();const [s,v]=box.querySelectorAll('input');s.value=from;v.value='Changed';press('전체 미리보기');press('변경 적용');
+  check(doc.rows.length===2&&doc.rows[0].start===1000&&rowText(doc.rows[0])==='[Changed] Sample',key+' replaces bracket text only');
+ }
+ setup('symbol.srt');wordEditor(0);press('확인');
+ check(wordUnits(doc.rows[0]).join('')==='[00:30]'&&box.querySelectorAll('.tokens button').length===7,'no invisible timing unit');
+ for(let i=0;i<7;i++){data.at=1100+i*200;press('시간 찍기')}
+ press('단어 시간 적용');check(sheetType==='edit'&&rowText(doc.rows[0])==='[00:30]'&&!doc.notes.length,'seven visible units apply and retain literal');
+ setup('raw.lrc');const before=doc.raw,history=undo.length,stored=localStorage.getItem('edit.'+id);
+ check(!setEdit(before,0,{expected:4})&&!setEdit(before,0,{taps:2})&&!setEdit(before,NaN),'common check rejects wrong counts and invalid offsets');
+ const bad='[00:01]<00:05>Bad<00:03>time\n[00:09]Next';
+ rawEditor();type(bad);press('적용');
+ check(doc.raw===before&&history===undo.length&&localStorage.getItem('edit.'+id)===stored,'failed save preserves storage and undo');
+ check(field()?.value===bad&&readDraft('draft.'+id)===bad,'rejected raw edit keeps draft and input');
+ setup(bad);check(setEdit(bad.replace('Next','Fixed'),0),'other rows can be fixed in a malformed import');
+ check(setEdit(doc.raw,100),'offset does not create a new word ordering fault');
+ check(!setEdit(doc.raw,79000),'offset may not introduce new duration errors');
+ check(!setEdit(doc.raw.replace('Fixed','<00:15>Other<00:12>bad'),0),'existing error does not hide a second fault');
+ closeSheet();chooseView('library');goTab(0);commitOrder([c.id,old.id,b.id]);marks[a.id]=[{at:1500,name:'Bookmark 369',note:'Test'}];
+ findMarks();menu('Bookmark 369');openQueue();menu('대기열 변경 취소');
+ check(id===a.id&&time===1500&&queue.join()===[c.id,a.id,b.id].join(),'undo restores original slot without duplicating current recording');closeSheet();
+}
+async function regression370(check){
+ const files={"repeat.lrc":"[00:01][00:09]First line\n[00:05]Middle\n[00:13]Last","malformed.srt":"1\n00:00:01,000 --> 00:00:03,000\nOne\n\n2\n00:00:05,000 --> 00:00:08,000\nTwo\n\n3\n00:00:09,000 --> 00:00:08,000\nThree","implicit.lrc":"[00:01]First||Read||Meaning\n[00:05]Second\n[00:09]Third","word.lrc":"[00:01]First phrase\n[00:05]Second line\n[00:09]Third","end.srt":"1\n00:01:15,000 --> 00:01:22,000\nFinal line","mixed.lrc":"[00:01]First <00:02>word<00:05>||번역\n[00:07]Next","mixed2.lrc":"[00:01]<00:01>First <00:02>word<00:05>||번역\n[00:07]Next","missing.lrc":"[00:01]<00:04>||읽기||의미\n[00:06]Second","cues.srt":"1\n00:00:01,000 --> 00:00:05,000\nOne\n\n2\n00:00:05,000 --> 00:00:08,000\nTwo","brackets.lrc":"[00:01]Alpha <demo> line\n[00:05]Second","three.lrc":"[00:01]A: One<00:03>\n[00:01]B: Two<00:04>\n[00:01]A: Three<00:05>\n[00:06]Last","tight.lrc":"[00:01]First <00:01.01>second<00:05>\n[00:05]Next"};
+ const box=$('content'),field=()=>box.querySelector('textarea');
+ const type=v=>{field().value=v;field().oninput()};
+ const press=s=>[...box.querySelectorAll('button')].find(b=>b.textContent===s).click();
+ const menu=s=>[...box.querySelectorAll('button')].find(b=>b.textContent.includes(s)).click();
+ const setPlay=props=>{Object.assign(data,props);window.receive('state',{...data})};
+ const start=()=>{closeSheet();clearDrafts(id);chooseView('player');changeMode('lyric')};
+ start();prefs.readingIds=[];prefs.layerView={mask:7,lead:0};
+ const setup=(key,at=1500)=>{closeSheet();clearDrafts(id);setPlay({at,playing:false,speed:1,route:'',duration:82000,a:-1,b:-1});loadLyrics(files[key]||key,0);paint(true)};
+ const inputs=()=>Array.from(box.querySelectorAll('input')),values=()=>inputs().map(f=>f.value);
+ const rawApply=value=>{rawEditor();type(value);press('적용')};
+ const xml=()=>{closeSheet();saved='';formats();menu('TTML ·');return saved};
+ const rejected=fn=>{try{fn();return false}catch{return true}};
+ setup('word.lrc');rangePanel(0);
+ inputs().forEach((f,i)=>f.value=[2,2,470][i]);press('보정 미리보기');press('돌아가기');
+ check(values().join()==='2,2,470','preview back keeps row range and shift');
+ inputs()[2].value=480;press('보정 미리보기');press('변경 적용');
+ check(doc.rows.map(r=>r.start).join()==='1000,5480,9000','only the selected row moves on second preview');
+ setup('implicit.lrc');timelinePanel(0,2);inputs().forEach((f,i)=>f.value=['My correction','00:02.00','00:04.00'][i]);
+ box.querySelector('[aria-label="화자"]').value='B';press('변경 미리보기');press('돌아가기');
+ check(values().join()==='My correction,00:02.00,00:04.00'&&box.querySelector('[aria-label="화자"]').value==='B','preview back retains text, start, end and voice');
+ press('변경 미리보기');press('변경 적용');check(doc.raw.includes('My correction')&&doc.rows[0].until===4000,'restored timeline fields can be applied');
+ for(const fmt of ['srt','vtt']){
+  const base=files['malformed.srt'],swap=base.replace('05,000 -->','09,000 -->').replace('08,000\nThree','10,000\nThree');
+  const wrap=v=>fmt==='srt'?v:'WEBVTT\n\n'+v.replaceAll(',','.');
+  setup(wrap(base));const previous=doc.raw,history=undo.length;
+  rawApply(wrap(swap));
+  check(sheetType==='raw'&&doc.raw===previous&&undo.length===history&&readDraft('draft.'+id)===wrap(swap),fmt+' new broken cue cannot replace an old fault');
+  type(wrap(base.replace('08,000\nThree','10,000\nThree')));press('적용');
+  check(doc.rows.length===3&&doc.rows[1].text==='Two'&&!doc.notes.length,fmt+' repair retains all cues');
+  const separate=wrap(files['cues.srt']),overlap=wrap(files['cues.srt'].replace('05,000 -->','04,000 -->'));
+  setup(separate);rawApply(overlap);
+  check(sheetType==='raw'&&doc.raw===separate,fmt+' raw editor blocks new overlap');
+  setup(overlap);rawApply(overlap.replace('Two','Retained'));
+  check(sheetType==='edit'&&doc.rows[1].text==='Retained',fmt+' existing overlap allows text fixes');
+ }
+ for(const i of [0,2]){
+  setup('repeat.lrc');editLine(i);type('Revised');press('이 줄에 적용');
+  check(doc.rows[i].text==='Revised'&&doc.rows[2-i].text==='First line'&&doc.rows.map(r=>r.start).join()==='1000,5000,9000,13000'&&!doc.notes.length,'repeated line individual edit '+i);
+ }
+ setup('repeat.lrc');wordEditor(0);for(const at of [1100,2400]){data.at=at;press('시간 찍기')}press('단어 시간 적용');
+ check(sheetType==='edit'&&doc.rows[0].text.includes('<00:02.40>')&&doc.rows[2].text==='First line','word edit expands repeated timestamps in chronological order');
+ for(const key of ['mixed.lrc','mixed2.lrc']){
+  setup(key);timelinePanel(0);inputs()[1].value='00:01.50';press('변경 미리보기');press('변경 적용');
+  check(doc.raw.includes('<00:02.50>word')&&doc.rows[0].until===5000,key+' entire selected layer moves');
+  check(parseLyrics(xml()).rows[0].text.includes('<00:02.50>word'),key+' timing survives TTML');
+ }
+ setup('tight.lrc');tapEditor(doc.raw);
+ for(const at of [1000,1300]){data.at=at;press('현재 시간 찍기')}press('모두 찍고 편집본에 적용');
+ check(doc.rows[0].text.includes('<00:01.001>')&&doc.rows[0].until===1300,'compression retains at least 1 ms for each word');
+ check(parseLyrics(xml()).rows[0].text.includes('<00:01.001>'),'compressed time survives TTML');
+ const tiny=parseLyrics(files['tight.lrc']);
+ check(rejected(()=>applyTaps(tiny,timingLines(tiny),[1000,1001])),'impossible compression is rejected before rounding');
+ for(const phrase of ['First<00:01>second','First<00:02>second<00:02>third','First||Read||Meaning<00:07>']){
+  setup('implicit.lrc');const raw='[00:01]'+phrase+'\n[00:05]Next';
+  rawApply(raw);check(sheetType==='raw'&&doc.raw===files['implicit.lrc'],'reject invalid raw spans '+phrase);
+  const d=parseLyrics(raw);
+  check(diagnose(d,0,82000).bad.has(0)&&rejected(()=>exportTTML(d,0,82000)),'editor and TTML agree '+phrase);
+ }
+ setup('implicit.lrc');timelinePanel(0,2);inputs()[0].value='Meaning<00:07>';press('변경 미리보기');
+ check(sheetType==='timeline'&&inputs()[0].value==='Meaning<00:07>','late translation end rejected with fields intact');
+ inputs()[0].value='Meaning<00:05>';press('변경 미리보기');press('변경 적용');
+ check(xml().includes('Meaning'),'translation may end at next line');
+ setup('missing.lrc');timelinePanel(0);check(values().join()===',00:01.00,00:04.00','empty primary uses row start');
+ inputs()[0].value='One';press('변경 미리보기');press('변경 적용');
+ check(doc.rows[0].start===1000&&doc.rows[0].until===4000&&rowText(doc.rows[0])==='One||읽기||의미','primary restored without moving other tracks');
+ const three=files['three.lrc'].split('\n'),last=three.pop();
+ for(const order of [[0,1,2],[0,2,1],[1,0,2]]){
+  const raw=[...order.map(i=>three[i]),last].join('\n');
+  check(diagnose(parseLyrics(raw),0,82000).bad.size===2,'duet detects same part in any order '+order);
+ }
+ check(!diagnose(parseLyrics(three.slice(0,2).join('\n')),0,82000).bad.size,'distinct duet voices are valid');
+ setup('end.srt');saved='';formats();menu('LRC ·');const d=parseLyrics(saved);
+ check(d.rows.length===2&&d.rows[1].start===82000&&!diagnose(d,0,82000).messages.length,'LRC clear marker at duration is valid');
+ check(parseLyrics(exportTTML(d,0,82000)).rows[0].until===82000,'clear marker does not extend TTML');
+ check(diagnose(parseLyrics('[01:22]word'),0,82000).bad.has(0)&&diagnose(parseLyrics('[01:22.01]'),0,82000).bad.has(0),'text at duration and late empty marker still fail');
+ setup('brackets.lrc');replacePanel();inputs()[0].value='demo';inputs()[1].value='sample';press('전체 미리보기');press('변경 적용');
+ check(doc.rows[0].text==='Alpha <sample> line'&&parseLyrics(xml()).rows[0].text.includes('<sample>'),'angle text replace and TTML round trip');
+ check(!replaceText(parseLyrics('[00:01]First <00:02>next'),'00:02','Changed').count,'actual word tags are protected');closeSheet();
+}
 async function test(){
  try{
  const $=id=>document.getElementById(id),press=id=>$(id).click();
@@ -53,7 +735,7 @@ async function test(){
  $('tabs').children[0].click();press('find');$('query').value='파동';$('query').oninput();ok($('shelf').querySelectorAll('.row').length===1,'query');press('clear');
  press('miniOpen');ok(mode==='lyric','mini opens synced lyrics');press('lyricMode');ok(mode==='cover','lyrics button toggles artwork');press('play');ok(data.playing,'play command');await snap('player');
  press('lyricMode');await sleep(120);ok($('lines').querySelectorAll('button.active .sung').length===2,'per word timing');await snap('lyrics');
- ok($('duration').textContent==='−1:03'&&!$('quality').hidden,'remaining time and format badge');
+ ok($('duration').textContent==='−1:04'&&!$('quality').hidden,'remaining time and format badge');
  {
  const field=$('backdrop'),pixels=()=>field.getContext('2d').getImageData(0,0,field.width,field.height).data;
  const differs=(a,b)=>a.some((v,i)=>v!==b[i]);
@@ -165,6 +847,12 @@ async function test(){
  const seekTop=$('seek').getBoundingClientRect().top;
  press('queue');ok(mode==='queue'&&$('stageQueue').offsetHeight&&$('nextTracks').children.length===5,'next tracks in player');
  ok($('seek').getBoundingClientRect().top===seekTop&&$('backdrop').dataset.scene==='queue','queue preserves transport');
+ press('queueAuto');ok(window.lastContinuation?.ids?.length===6&&!autoContinue,'queue auto requests a local pool and waits for service');
+ window.receive('state',{...data,repeat:0,continuation:true});
+ ok($('queueAuto').getAttribute('aria-pressed')==='true'&&queueEstimate()==='자동 재생 켬','queue displays local continuation without a false end time');
+ press('queueAuto');ok(!window.lastContinuation.ids,'clear continuation request');
+ window.receive('state',{...data});
+ ok(!autoContinue&&$('queueAuto').getAttribute('aria-pressed')==='false','queue auto reflects service reset');
  await snap('queue');ok(!$('translate').offsetWidth&&$('queueManage').offsetHeight,'lyrics tools hidden in queue');press('queueManage');ok($('content').querySelectorAll('.row').length===6,'queue management');press('close');
  press('queue');ok(mode==='lyric'&&$('backdrop').dataset.scene==='lyric','return to lyrics');
  press('coverMode');await sleep(430);
@@ -196,8 +884,22 @@ async function test(){
  ok(retimed.sub&&retimed.rows[0].start===2600&&retimed.rows[0].end===3000&&retimed.rows[1].end===4000,'retiming keeps SRT cues and avoids overlap');
  let invalid=false;try{editRow(edited,0,2200,'invalid')}catch(e){invalid=true}
  ok(invalid,'reject invalid subtitle start');
- const vtt=editRow(parseLyrics('WEBVTT\n\nA\n00:01.000 --> 00:03.000 align:start\n<i>one</i>\ntwo'),0,1400,'one two');
+ const originalVtt=parseLyrics('WEBVTT\n\nA\n00:01.000 --> 00:03.000 align:start\n<i>one</i>\ntwo');
+ const vtt=editRow(originalVtt,0,1400,originalVtt.rows[0].text);
  ok(vtt.sub&&vtt.raw.includes('align:start')&&vtt.raw.includes('<i>one</i>\ntwo'),'preserve VTT cue settings and formatting');
+ {
+  for(const [label,raw] of [['SRT',srt.replace(' --> ','-->')],['VTT',originalVtt.raw.replace(' --> ','-->')]]){
+   const d=parseLyrics(raw),edited=editRow(d,0,1500,d.rows[0].text);
+   ok(edited.rows.length===d.rows.length&&edited.rows[0].start===1500&&edited.rows[0].end===d.rows[0].end&&!edited.notes.length,label+' no-space arrow keeps end and cue count');
+  }
+  const exported=subtitles(parseLyrics('[00:01.00]R&B <demo> || caption\n[00:03.00]Next'),0,10000,'vtt');
+  const round=parseLyrics(exported);
+  ok(round.rows[0].text==='R&B <demo>||caption'&&subtitles(round,0,10000,'vtt')===exported,'VTT literal symbols and translation round trip');
+  const revised=editRow(round,0,1300,'A & B <C>||두 번째');
+  ok(revised.raw.includes('A &amp; B &lt;C&gt;\n두 번째')&&revised.rows[0].text==='A & B <C>||두 번째','editing VTT text escapes once and restores line breaks');
+  ok(parseLyrics(replaceText(round,'caption','A & B','translation').raw).rows[0].text==='R&B <demo>||A & B','VTT replace respects translation and escapes');
+  ok(decodeCue('&amp;lt;')==='&lt;','VTT entities decode once');
+ }
  ok(timingLines(parseLyrics('[ar:artist]\n[00:01]one\nuntimed\n[00:04]three')).join('/')==='one/untimed/three','mixed timestamp and text input');
  ok(diagnose(parseLyrics('[00:01.00]<00:01.00>One <00:06.00>Two\n[00:03.00]three'),0,30000).bad.has(0),'word after next line');
  ok(diagnose(parseLyrics('[00:01.00]<00:04.00>One <00:01.00>Two'),0,3000).messages.length===2,'word order and track length');
@@ -220,6 +922,16 @@ async function test(){
  const loadedList=parsePlaylist({text:m3u,name:'file.m3u8'});
  ok(loadedList.name==='나의 음악'&&loadedList.ids.join(',')==='d1,d2,d0','UTF-8 M3U8 export and parse preserves order');
  ok(parsePlaylist({name:'x',text:'여름의 끝\nnot-in-library'}).missed===1,'unknown playlist entry skipped');
+ {
+  const t=tracks[0],prior=t.file;
+  t.file='#intro.flac';exportList({name:'Hash',ids:['d0','d1']});
+  const read=text=>parsePlaylist({name:'demo.m3u8',text});
+  ok(m3u.includes('\r\n./#intro.flac\r\n')&&read(m3u).ids.join()==='d0,d1','escape M3U8 hash filename');
+  ok(read(m3u.replace('./#intro','#intro')).ids.join()==='d0,d1','recover older hash exports');
+  ok(read('#SYNCNOTE-ID:gone\n#missing.flac\n#EXTINF:2,Song\n#SYNCNOTE-ID:d1\ntrack').missed===1,'report skipped legacy hash entry');
+  ok(read('#comment\n#SYNCNOTE-ID:gone').missed===1,'report orphan playlist ID');
+  if(prior===undefined)delete t.file;else t.file=prior;
+ }
  soundPanel();$('content').querySelectorAll('.group')[1].children[1].click();
  ok(soundSent.eq&&soundSent.bands[0]===5,'bass EQ preset');
  $('content').querySelector('.group').children[2].click();ok(soundSent.fade===4,'crossfade duration');
@@ -454,7 +1166,9 @@ async function test(){
   const sample=parseLyrics(input);
   ok(sample.groups===2&&sample.rows.length===3&&sample.raw===input&&!diagnose(sample,0,8000).messages.length,'bilingual timestamp pairs');
   ok(parseLyrics(exportLyrics(sample,0)).groups===2,'paired timestamps round trip');
-  ok(timingLines(sample).length===3&&editRow(sample,0,1550,sample.rows[0].text).rows.length===3,'paired cue edits stay linked');
+  ok(timingLines(sample).length===2&&editRow(sample,0,1550,sample.rows[0].text).rows.length===3,'paired cue edits keep the end marker without another tap');
+  const retapped=parseLyrics(applyTaps(sample,timingLines(sample),[1500,5500]));
+  ok(retapped.rows.length===3&&retapped.rows[2].start===6500&&!retapped.rows[2].text&&rowText(retapped.rows[0])==='こんにちは||안녕하세요','paired cues retain translated text and gap duration');
   ok(parseLyrics(replaceText(sample,'안녕하세요','첫 줄','translation').raw).rows[0].text==='こんにちは||첫 줄','paired translation replace');
   ok(!parseLyrics('[00:01]A: 일본어\n[00:01]B: 日本語').groups,'duet kept separate');
   ok(!parseLyrics('[00:01]첫 줄\n[00:01]둘째 줄').groups,'same language duplicate retained');
@@ -1059,6 +1773,14 @@ async function test(){
   ok(edgeTail.ms===0&&edgeTail.unknown===1,'missing track not counted as upcoming time');
   ok(durationLabel(3661000)==='1:01:01'&&durationLabel(61001)==='1:02','duration format rolls minutes and hours');
   const stateAt=overrides=>window.receive('state',{...data,queue:[a.id],shuffled:false,...overrides});
+  for(const [left,label] of [[63550,'1:04'],[63000,'1:03'],[60001,'1:01'],[59999,'1:00'],[1000,'0:01'],[1,'0:01'],[0,'0:00']]){
+   stateAt({at:90000-left,duration:90000,speed:1});paint(true);
+   ok($('duration').textContent==='−'+label&&queueEstimate()==='약 '+label+' 남음','consistent remaining '+left);
+  }
+  stateAt({});openQueue();previewSeek(26450,1);
+  ok($('duration').textContent==='−1:04'&&$('manageTime').textContent.includes('1:04'),'same countdown while dragging');
+  abortScrub();paint(true);
+  ok($('duration').textContent==='−1:15'&&$('manageTime').textContent.includes('1:15'),'countdowns reset after cancelled drag');closeSheet();
   stateAt({speed:1.5});ok(queueEstimate().includes('0:50'),'remaining at 1.5x');
   stateAt({timer:20000});ok(queueEstimate().includes('취침까지 0:20'),'sleep timer caps remaining estimate');
   stateAt({repeat:2});ok(queueEstimate()==='한 곡 반복 중','repeat one has no false finish');
@@ -1224,9 +1946,9 @@ async function test(){
   ok(['miniMix','miniPrev','miniPlay','miniNext','miniRepeat','miniOpen','miniMore','miniLyrics','miniQueue'].every(k=>bounds(k).width>=40)&&bounds('miniOpen').width>190,'tablet transport and title fit');
   await snap('tall31home');
   ok(featureCount()===3&&bounds('miniOpen').width>240,'portrait shows three full featured cards');
-  press('dest-library');ok(shelf.querySelectorAll('.libraryRows button').length===8,'library categories available');
+  press('dest-library');ok(shelf.querySelectorAll('.libraryRows button').length===9,'library categories available');
   press('musicQuick');const firstCategory=$('content').querySelector('.navSwitch');
-  firstCategory.click();ok(shelf.querySelectorAll('.libraryRows button').length===7&&validPersonal(prefs),'hide music category independently');
+  firstCategory.click();ok(shelf.querySelectorAll('.libraryRows button').length===8&&validPersonal(prefs),'hide music category independently');
   $('content').querySelector('[aria-label="앨범 위로"]').click();
   ok(shelf.querySelector('.libraryRows button').textContent==='앨범','move music library category');
   [...$('content').querySelectorAll('button')].find(b=>b.textContent==='기본 순서로 복원').click();closeSheet();
@@ -1256,7 +1978,9 @@ async function test(){
   const freshLabel=$('dest-fresh').lastChild;
   ok(freshLabel.scrollWidth<=freshLabel.clientWidth+1,'new music label fits 320px');
   ok(bounds('musicNav').width<=innerWidth&&bounds('miniOpen').width>120&&shelf.scrollWidth<=shelf.clientWidth+1,'compact search and mini fit');
-  press('dest-library');shelf.querySelectorAll('.libraryRows button')[3].click();await snap('tiny31songs');
+  press('dest-library');ok(tab===1&&!inside&&shelf.querySelector('.albumTile'),'return to album grid after other destinations');
+  press('dest-library');ok(inside?.hub==='library','repeat current library tab returns to library root');
+  shelf.querySelectorAll('.libraryRows button')[3].click();await snap('tiny31songs');
   ok($('bar').scrollWidth<=$('bar').clientWidth+1,'320px song toolbar fits');
   press('miniOpen');changeMode('lyric');await snap('phoneLyrics310');
   ok(bounds('lines').height>200&&bounds('play').width>44&&bounds('more').right<=innerWidth,'lyric player controls fit phone');
@@ -1319,8 +2043,314 @@ async function test(){
   ok(tmpList.ids.length===6&&tmpList.ids.join()===preview.queue.join(),'batch add preserves order and avoids duplicates');
   collectionList(catalog32);ok($('content').lastChild.disabled,'already added tracks cannot duplicate');closeSheet();
   window.receive('catalog',{tracks,state:{...preview}});
+  {
+   chooseView('library');press('dest-home');$('toast').hidden=true;await snap('y704Start330');
+   press('musicSide');await snap('y704Drawer330');
+   ok($('sideVeil').querySelectorAll('.action').length===7,'drawer has five destinations and two local commands');
+   $('sideVeil').querySelectorAll('.action')[1].click();await snap('y704New330');
+   ok(!$('sideVeil')&&shelf.querySelectorAll('.stories .story').length===6,'new music shows six album banners');
+   ok(shelf.querySelectorAll('.smallTrack').length===6,'compact songs on new music page');
+   press('dest-radio');await snap('y704Station330');
+   ok(shelf.querySelector('.stationStrip .station')&&shelf.querySelector('.stationInfo'),'local station panels');
+   shelf.querySelector('.artistStation .musicTile').click();
+   ok(sheetType==='stationView'&&$('content').querySelectorAll('.row').length===6,'artist station opens local preview before playing');closeSheet();
+   await snap('tall31Radio330');
+   const columns=selector=>getComputedStyle(shelf.querySelector(selector)).gridTemplateColumns.split(' ').length;
+   ok(shelf.querySelectorAll('.stationLogo').length>=4&&shelf.querySelector('.stationLogo').offsetWidth<innerWidth*.15,'compact station logos in tablet portrait');
+   press('dest-search');await snap('tall31Search330');ok(columns('.genres .musicRail')===4,'four portrait browse columns');
+   press('dest-library');if(!inside?.hub)press('dest-library');await snap('tall31Recent330');ok(columns('.recentlyAdded .musicRail')===4,'four portrait recent album columns');
+   await snap('y704Recent330');ok(columns('.recentlyAdded .musicRail')===6,'six landscape recent album columns');
+   press('dest-radio');
+   shelf.querySelector('.stationInfo').click();ok(inside.ids.length===6&&tab===4,'station preview opens collection');
+   press('musicBack');ok(inside.hub==='radio','return to running order of stations');
+   songStation(tracks[0]);ok($('content').querySelectorAll('.row').length===6,'track station seed and local pool');closeSheet();
+   shareSummary('song',tracks[0]);menuPick('공유 앱 선택');ok(window.share33===tracks[0].title+' · '+tracks[0].artist+' · '+tracks[0].album,'share passes only display text after preview');
+   const demo33={name:'산책할 때',ids:['d1','d3','d4']};
+   lists.splice(0,lists.length,demo33,...tracks.map((t,i)=>({name:'모음 '+i,ids:[t.id]})));rules.length=0;
+   goTab(3);$('toast').hidden=true;await snap('y704List330');
+   ok(shelf.querySelectorAll('.mixTile').length===8&&bounds('musicNew').width>36,'favorites plus seven playlist tiles');
+   $('localQuery').value='ㅅㅊ';$('localQuery').oninput();
+   ok(shelf.querySelectorAll('.mixTile').length===1,'initial search in playlist grid');
+   shelf.querySelector('.mixTile .musicTile').click();await snap('y704Mix330');
+   ok(shelf.querySelector('.mixHero')&&shelf.querySelectorAll('.row').length===3&&fits(shelf),'playlist hero with tracks');
+   const suggestion=()=>shelf.querySelector('.suggestedRow .smallTrack').textContent;
+   const suggestedFirst=suggestion();shelf.querySelector('.suggestedSongs header button').click();
+   ok(shelf.querySelectorAll('.suggestedRow').length===3&&suggestedFirst!==suggestion(),'playlist suggestions rotate without adding songs');
+   shelf.scrollTop=shelf.scrollHeight;await snap('y704Suggest330');shelf.scrollTop=0;
+   shelf.querySelector('.mixInfo .group button:last-child').click();await snap('y704AddSongs330');
+   ok(sheetType==='addLocalSongs'&&$('content').querySelectorAll('.pickLocal').length===3,'exclude tracks already in selected playlist');
+   $('content').querySelector('.pickLocal').click();$('content').querySelector('.accent').click();
+   ok(demo33.ids.length===4&&demo33.ids.at(-1)==='d0','append selected tracks preserves playlist order');
+   press('musicMore');menuPick('정렬');menuPick('역순');menuPick('확인');
+   ok(demo33.ids[0]==='d0'&&demo33.ids[3]==='d1','save playlist sort after confirmation');
+   shelf.querySelector('.suggestedRow button:last-child').click();
+   ok(demo33.ids.length===5&&new Set(demo33.ids).size===5&&shelf.querySelectorAll('.suggestedRow').length===1,'append suggested track once and update candidates');
+   press('musicBack');ok(listBrowser()&&$('localQuery').value==='ㅅㅊ','return to playlist query');press('localClear');
+   press('musicQuick');menuPick('목록');ok(shelf.classList.contains('lines'),'playlist list mode');
+   press('musicQuick');menuPick('격자');$('toast').hidden=true;await snap('tiny31Playlists330');ok(fits(shelf)&&fits($('musicTop')),'small playlist grid and toolbar');
+   press('dest-fresh');await snap('phoneNew330');ok(fits(shelf),'new music stories fit phone');
+   press('dest-radio');await snap('phoneRadio330');ok(fits(shelf),'radio fits phone');
+   goTab(1);$('toast').hidden=true;await snap('y704Albums330');
+   const header33=shelf.querySelector('.browserHead'),play33=header33.querySelector('button');
+   ok(play33.getBoundingClientRect().width<200&&fits(header33),'album controls fit beside count');
+   press('musicMore');menuPick('제목');ok(shelf.querySelector('.sortLetter'),'album letter sections');
+   goTab(0);press('musicMore');menuPick('최근 추가된 항목');ok(!shelf.querySelector('.sortLetter')&&displayed[0].id==='d5','newest songs first');
+   goTab(1);ok(shelf.querySelector('.sortLetter')&&musicOrderFor('albums')==='title','album order independent');
+   goTab(0);press('musicMore');menuPick('제목');ok(shelf.querySelector('.sortLetter'),'song letter sections');
+   const large=Array.from({length:420},(_,i)=>({...tracks[i%6],title:(i<210?'가':'나')+i}));
+   const probe=node('div');numberedSongs(probe,large,0);
+   ok(probe.querySelectorAll('.row').length<100&&probe.querySelector('.sortLetter'),'virtualized grouped songs');
+   press('dest-search');rememberTerm('여름');$('query').focus();
+   // The background WebView may not receive native window focus.
+   if(!document.hasFocus())$('query').dispatchEvent(new FocusEvent('focus'));
+   await snap('y704Search330');
+   ok(shelf.querySelector('.historyTerms'),'search focus reveals recent queries');
+   rememberTerm('회귀검사35');previousSearches();
+   ok(shelf.querySelector('.historyTerms button').textContent==='회귀검사35','history dialog and suggestions share current entries');
+   $('content').querySelector('.row button:last-child').click();closeSheet();
+   ok(!shelf.querySelector('.historyTerms').textContent.includes('회귀검사35')&&shelf.querySelector('.historyTerms button').textContent==='여름','removing one history item refreshes visible suggestions');
+   shelf.querySelector('.historyTerms button').click();ok($('query').value==='여름'&&shelf.querySelector('.searchHit'),'repeat query from history');
+   $('query').value='';$('query').oninput();
+   shelf.querySelectorAll('.browseTile')[1].click();await snap('y704Chart330');
+   ok(inside.discovery==='chart'&&shelf.querySelector('.ranking')&&!$('musicBack').hidden,'chart navigation and ranking');
+   press('dest-radio');press('dest-search');
+   ok(inside?.discovery==='chart'&&shelf.querySelector('.ranking'),'restore chart after radio');
+   press('musicBack');ok(!$('searchbox').hidden&&!inside,'back from chart returns to search');
+   openBrowsePage('genre','데모 음악','데모 음악');ok(shelf.querySelector('.story')&&shelf.querySelector('.songMatrix'),'genre page contains albums and songs');
+   press('musicBack');press('dest-home')
+
+   const example={...tracks[0],artist:'Test',album:'Example',genre:'Pop'};
+   const rb=relatedRecords(example,[example,{...example,album:'Example (2020 Remastered)'},{...example,album:'Example [Deluxe Edition]'},{...example,album:'Example (Part 2)'},{...example,artist:'Other'},{...example,artist:'Other',album:'More'},{...example,artist:'Unavailable',missing:true}]);
+   ok(rb.version.length===2&&rb.other.length===1&&rb.peers.length===1,'only explicit edition suffixes group albums and artists deduplicate');
+   ok(editionBase('One [리마스터 2009]')==='one'&&editionBase('One (Live)')==='one (live)','preserve meaningful album subtitles');
+   const oldOrder=['album','list','artist','song','star','folder','genre','explore'];
+   ok(validPersonal({musicOrder:oldOrder})&&!validPersonal({musicOrder:['picks',...oldOrder.slice(1)]}),'keep complete pre-3.4 library orders without accepting missing legacy categories');
+   const currentOrder=prefs.musicOrder;prefs.musicOrder=oldOrder;
+   ok(musicRows().map(r=>r[0]).join()===[...oldOrder,'picks'].join()&&oldOrder.length===8,'preserve previous category positions and append new mixes');
+   prefs.musicOrder=currentOrder;
+   const fakeStats={'count.d0':9,'last.d0':200,'count.d1':3,'last.d1':100,'count.d3':1,'last.d3':300};
+   const chosen34=makeMixes([...tracks,{...tracks[0],id:'d6',missing:true},{...tracks[1],id:'d7',temporary:true}],fakeStats);
+   ok(chosen34.rotation.map(t=>t.id).join()==='d0,d1,d3'&&chosen34.rewind[0].id==='d1','frequent and rediscovery mixes use different history order');
+   ok(chosen34.discover.length===3&&chosen34.discover.every(t=>!fakeStats['count.'+t.id]),'unplayed recommendations exclude missing and temporary songs');
+   const dated=['2026-12-25 11:17 d1','2026-12-25 11:15 d0','2026-12-24 11:15 d0','2026-11-12 16:29 d2','2025-04-01 16:20 d2','bad','2026-12-25 11:00 removed','2026-13-13 18:12 d5'];
+   const roll=replayData(dated,tracks,'2026-12');
+   ok(roll.plays===3&&roll.days===2&&roll.songs[0].n===2&&roll.artists.length===2&&roll.albums.length===2,'replay aggregates by local calendar and eligible library');
+   ok(replayData(dated,tracks,'all').plays===5&&replayData(dated,tracks,'2025').plays===1&&replayData(dated,[],'all').plays===0,'replay switches years and excludes unrelated libraries');
+   const oldLikes=[...likes];likes.clear();likes.add('d0');likes.add('d3');
+   press('dest-home');window.receive('statistics',fakeStats);await snap('y704Mixes340');
+   ok(shelf.querySelector('.madeRail button[data-kind=replay]'),'home links directly to replay');
+   press('dest-library');if(inside?.hub!=='library')press('dest-library');[...shelf.querySelectorAll('.libraryRows button')].find(b=>b.textContent===mixNames.picks).click();
+   window.receive('statistics',fakeStats);await snap('y704Picks340');
+   ok(inside.curated==='picks'&&shelf.querySelectorAll('.mixCard').length===6&&fits(shelf),'all six personalized destinations visible');
+   press('dest-radio');press('dest-library');
+   ok(inside?.curated==='picks'&&shelf.querySelectorAll('.mixCard').length===6,'restore picks after radio');
+   shelf.querySelector('[data-kind=replay]').click();window.receive('replayLog',dated);
+   await snap('y704Replay340');ok(inside.period==='2026'&&displayed.length===3&&fits(shelf),'newest year opens without mixing all time totals');
+   const picker34=shelf.querySelector('select');picker34.value='2026-12';picker34.onchange();
+   ok(displayed.length===2&&displayed[0].id==='d0'&&shelf.querySelector('.replayMetrics strong').textContent==='3','month selection revises replay order and counters');
+   await snap('tall31Replay340');ok(fits(shelf)&&fits(shelf.querySelector('.replayHero')),'replay fits tablet portrait');
+   await snap('tiny31Replay340');ok(fits(shelf)&&fits(shelf.querySelector('.replayHero')),'replay fits compact phone');
+   shelf.querySelector('.circleMix .musicTile').click();press('musicBack');
+   ok(inside.period==='2026-12'&&displayed.length===2,'replay month survives artist detail');
+   press('musicBack');ok(inside.curated==='picks','back to personalized landing');
+   shelf.querySelector('[data-kind=favorites]').click();await snap('y704Favorites340');
+   ok(displayed.length===2&&fits(shelf)&&!$('localFind').hidden,'favorites use playlist layout and local search');
+   $('localQuery').value=tracks[0].title;$('localQuery').oninput();
+   ok(displayed.length===1&&displayed[0].id==='d0','mix search narrows the play pool');press('localClear');
+   press('musicMore');menuPick('플레이리스트 정보 공유');
+   ok(sheetType==='shareSummary'&&$('content').textContent.includes(tracks[3].title),'playlist share has a text-only preview');closeSheet();
+   press('musicBack');shelf.querySelector('[data-kind=rotation]').click();await snap('tiny31Mix340');
+   ok(fits(shelf)&&displayed[0].id==='d0','compact mix retains order');
+   ok(shelf.querySelector('.mixHero .group').getBoundingClientRect().bottom<bounds('mini').top,'compact mix buttons clear the mini player');
+   window.receive('statistics',{'count.d2':10,'last.d2':300});
+   ok(displayed.length===1&&displayed[0].id==='d2','late statistics refresh restored mix contents');
+   press('musicBack');press('musicBack');ok(inside?.hub==='library','back from mixes returns to library');
+   openCurated('replay');window.receive('replayLog',[]);ok(!displayed.length&&shelf.querySelector('.empty'),'no invented replay after empty history');
+   press('dest-home');window.receive('replayLog',dated);ok(!inside&&tab===5,'late history cannot navigate away from home');
+   likes.clear();for(const key of oldLikes)likes.add(key);
+   press('dest-home')
+   // Real touch paths also exercise interruption, cancellation and motion off.
+   prefs.transitions='normal';prefs.gestures=true;applyPrefs();chooseView('library');musicGo('library');
+   const touch=(el,kind,x,y)=>el.dispatchEvent(new PointerEvent('pointer'+kind,{pointerId:15,pointerType:'touch',isPrimary:true,bubbles:true,cancelable:true,clientX:x,clientY:y}));
+   const mini=$('miniOpen'),cover=$('cover'),header=$('sheet').querySelector('header');
+   for(const el of [mini,cover,header,$('sheet')])el.setPointerCapture=()=>{};
+   press('dest-radio');press('dest-library');
+   ok(inside.hub==='library'&&document.querySelectorAll('.selectionGlide').length===1,'rapid navigation has one moving indicator');
+   await sleep(380);ok(!document.querySelector('.selectionGlide'),'tab indicator settles');
+   shelf.querySelectorAll('.libraryRows button')[2].click();
+   $('localQuery').value='여름';$('localQuery').oninput();press('dest-radio');press('dest-library');
+   ok(tab===1&&$('localQuery').value==='여름','album query survives tab round trip');
+   press('localClear');press('musicQuick');
+   ok(sheetType==='shelfOptions'&&menuEffects.length===2,'filter slides over a dimmed surface');
+   touch(header,'down',100,100);touch(header,'move',100,218);touch(header,'cancel',100,218);
+   ok(!$('shade').hidden&&!menuDrag,'cancelled filter drag stays open');
+   touch(header,'down',100,100);touch(header,'move',100,218);touch(header,'up',100,218);
+   ok($('shade').hidden&&$('shade').inert&&!sheetType,'filter drag dismisses with no live controls');
+   press('musicQuick');ok(sheetType==='shelfOptions'&&!$('shade').inert&&$('content').querySelectorAll('button').length===2,'immediate reopen cancels outgoing menu');
+   closeSheet();await sleep(350);ok(!menuEffects.length&&!$('content').childElementCount&&!$('shade').inert,'menu cleans up after dismissal');
+   press('dest-home');shelf.scrollTop=106;const storedTop=shelf.scrollTop;
+   press('dest-library');press('dest-home');ok(storedTop>0&&Math.abs(shelf.scrollTop-storedTop)<2,'home position survives tab round trip');
+   lastPane='cover';lastKey=id;press('miniOpen');
+   ok(view==='player'&&lib.inert&&glideEffects.length&&$('library').hidden,'tap keeps inert library behind moving player');
+   chooseView('library');press('miniOpen');await sleep(410);
+   ok(view==='player'&&!lib.inert&&!glideEffects.length&&!document.querySelector('.flight'),'rapid open close open clears visual layers');
+   const wasPlaying=playing;
+   touch(cover,'down',160,110);touch(cover,'move',160,134);await sleep(190);touch(cover,'up',160,134);
+   ok(view==='player'&&playing===wasPlaying,'small slow displacement returns to the open cover');
+   touch(cover,'down',160,110);touch(cover,'move',160,290);touch(cover,'move',160,118);touch(cover,'up',160,118);
+   ok(view==='player'&&playing===wasPlaying,'reverse drag leaves playback untouched');
+   touch(cover,'down',160,110);touch(cover,'move',160,159);await sleep(190);touch(cover,'up',160,159);
+   ok(view==='library'&&playing===wasPlaying&&$('player').inert,'cover pull folds instead of toggling playback');
+   await sleep(380);
+   touch(mini,'down',210,510);touch(mini,'move',210,340);touch(mini,'cancel',210,340);
+   ok(view==='library'&&!document.body.classList.contains('dragPane'),'cancelled mini drag returns to library');
+   prefs.transitions='off';syncMotion();
+   ok(!glideEffects.length&&!$('player').inert&&!document.body.classList.contains('gliding'),'turning motion off releases transient surfaces');
+   touch(mini,'down',210,510);touch(mini,'move',210,340);touch(mini,'up',210,340);
+   ok(mode==='cover'&&view==='player'&&!glideEffects.length,'drag and tap agree with motion off');
+   chooseView('library');albumFilterPanel();closeSheet();
+   ok(!menuEffects.length&&$('shade').hidden&&!$('shade').inert,'reduced motion dismisses menu immediately');
+   prefs.transitions='normal';prefs.stillCover=false;prefs.hideTransport=true;applyPrefs();
+   await snap('y704Home360');goTab(1);await sleep(250);
+   const albumButton=shelf.querySelector('.albumTile button');
+   touch(albumButton,'down',80,170);touch(albumButton,'move',80,205);touch(albumButton,'up',80,205);await sleep(510);
+   ok(!sheetType&&!albumButton.classList.contains('holdHint'),'moving through grid cancels the long press');
+   touch(albumButton,'down',80,170);await sleep(500);touch(albumButton,'up',80,170);albumButton.click();
+   ok(sheetType==='nowMenu'&&!inside&&$('content').querySelector('.songBadge'),'holding an album opens exactly its menu without navigation');
+   const badge=$('content').querySelector('.songBadge');
+   touch(badge,'down',80,80);touch(badge,'move',80,190);touch(badge,'up',80,190);
+   ok(!sheetType&&$('shade').hidden,'pulling the badge dismisses the album menu');await sleep(300);
+   albumButton.click();ok(inside.detail==='album'&&document.querySelector('.recordFlight'),'shared album cover on opening');
+   await sleep(370);ok(!document.querySelector('.recordFlight'),'cover settles without a duplicate');
+   press('musicBack');ok(!inside&&document.querySelector('.recordFlight'),'cover returns to originating album');
+   await sleep(340);ok(!albumFlight,'return transition released');
+   Object.assign(data,preview);window.receive('catalog',{tracks,state:{...preview}});
+   await snap('phoneLyric360');chooseView('player');changeMode('lyric');loadLyrics(source,0);await sleep(460);paint(true);
+   const lines=$('lines'),beforeFollow=lines.scrollTop;
+   lines.dispatchEvent(new Event('touchstart'));lines.dispatchEvent(new Event('touchmove'));lines.scrollTop=lines.scrollHeight;
+   ok(hold&&!$('follow').hidden&&$('player').classList.contains('scanning'),'scroll reserves more lyric space');
+   lines.dispatchEvent(new Event('touchend'));press('follow');
+   ok(!hold&&followFrame&&$('follow').hidden,'return to current lyric animates from the manual position');
+   lines.dispatchEvent(new WheelEvent('wheel'));ok(hold&&!followFrame,'a fresh scroll interrupts automatic return');
+   press('follow');await sleep(580);
+   ok(!hold&&!followFrame&&Math.abs(lines.scrollTop-beforeFollow)<3,'current lyric lands at its previous anchor');
+   changeMode('queue');await sleep(470);
+   const initialOrder=queue.slice(),root36=$('nextTracks');
+   await snap('queueStart360');
+   const row36=root36.querySelector('.upRow'),knob=row36.lastElementChild,rect=knob.getBoundingClientRect();
+   knob.setPointerCapture=()=>{};
+   const grab=()=>{touch(knob,'down',rect.x,rect.y);touch(knob,'move',rect.x,rect.y+row36.offsetHeight)};
+   grab();ok(queue.join()===initialOrder.join()&&row36.nextElementSibling.style.transform.includes('translateY(-'),'drag preview opens a gap without changing playback order');
+   touch(knob,'cancel',rect.x,rect.y);ok(!queueDrag&&!root36.querySelector('.moving')&&queue.join()===initialOrder.join(),'cancelled reorder restores all rows');
+   grab();drawQueue(true);
+   const oldRepeat=repeat;repeat=1;drawQueue(true);
+   ok($('queueRepeat').classList.contains('lit')&&$('queueRepeat').getAttribute('aria-label')==='전체 반복','repeat updates without interrupting a drag');
+   repeat=oldRepeat;drawQueue(true);
+   ok(queueDrag?.target===2&&knob.isConnected,'immediate regrab ignores settling animation and unchanged queue refresh');
+   await snap('queueMove360');
+   touch(knob,'up',rect.x,rect.y+row36.offsetHeight);
+   ok(!queueDrag&&queue[0]===id&&queue[1]===initialOrder[2]&&queue[2]===initialOrder[1],'drop reorders only upcoming tracks');
+   await snap('queueEnd360');
+   undoQueue();closeSheet();ok(queue.join()===initialOrder.join(),'undo after a queue gesture');
+   const staleGrip=root36.querySelector('.upRow').lastElementChild;staleGrip.setPointerCapture=()=>{};
+   touch(staleGrip,'down',140,185);touch(staleGrip,'move',140,270);
+   state({...preview,queue:initialOrder.slice(0,-1)});
+   touch(staleGrip,'up',140,270);
+   ok(!queueDrag&&queue.join()===initialOrder.slice(0,-1).join(),'incoming queue change cancels stale drag safely');
+   const extra36=Array.from({length:78},(_,i)=>({...tracks[0],id:'q36-'+i,title:'순서 확인 '+(i+1)}));
+   const long36=[...tracks,...extra36];
+   const queue36=[preview.id,...extra36.map(t=>t.id)];
+   window.receive('catalog',{tracks:long36,state:{...preview,queue:queue36}});changeMode('queue');await sleep(440);
+   const box36=$('upScroll'),grip=root36.querySelector('.upRow').lastElementChild;
+   grip.setPointerCapture=()=>{};
+   const start36=grip.getBoundingClientRect().top,edge36=box36.getBoundingClientRect().bottom-2;
+   touch(grip,'down',110,start36);touch(grip,'move',110,edge36);await sleep(370);
+   ok(box36.scrollTop>10&&queueDrag?.live,'queue keeps scrolling at edge without repeated movement');
+   touch(grip,'cancel',110,edge36);const scroll36=box36.scrollTop;await sleep(130);
+   ok(box36.scrollTop===scroll36&&!queueDrag&&queue.join()===queue36.join(),'edge scroll stops cleanly on cancel');
+   box36.scrollTop=0;
+   touch(grip,'down',110,start36);touch(grip,'move',110,edge36);
+   box36.scrollTop=box36.scrollHeight;await sleep(160);
+   ok(grip.isConnected&&queueDrag?.rows.length===78&&root36.querySelectorAll('.upRow').length===78,'edge drag extends queue in place');
+   box36.scrollTop=box36.scrollHeight;touch(grip,'move',110,edge36);
+   ok(queueDrag?.target===78,'drag reaches last track beyond page one');
+   touch(grip,'up',110,edge36);
+   ok(queue.at(-1)===queue36[1]&&queue[0]===queue36[0],'drop beyond page one preserves current track');
+   undoQueue();closeSheet();drawQueue(false);
+   ok(queue.join()===queue36.join(),'undo cross-page drag restores full queue');
+   root36.querySelector(':scope > button').click();drawQueue(true);
+   ok(root36.querySelectorAll('.upRow').length===78,'loaded pages survive queue refresh');
+   window.receive('catalog',{tracks,state:{...preview}});
+   changeMode('cover');chooseView('library');prefs.transitions='off';syncMotion();
+   goTab(1);shelf.querySelector('.albumTile button').click();ok(!albumFlight,'no cover flight when motion is disabled');
+   for(const el of [mini,cover,header,$('sheet')])delete el.setPointerCapture;
+
+  }
+
 
  }
+ {
+  const clickText=s=>[...$('content').querySelectorAll('button')].find(b=>b.textContent===s).click();
+  const pick=k=>$(k).click();
+  const raw='[00:03.00]First\n[00:07.00]Next';
+  for(const shift of [500,-500,0]){
+   loadLyrics(raw,0);editLine(0);
+   const f=$('content').querySelector('textarea');f.value='Revision';f.oninput();
+   closeSheet();nudge(shift);closeSheet();continueDraft(lineKey(0));
+   const stamp=$('content').querySelector('input');
+   ok(parseTime(stamp.value)===3000+shift,'reopen line draft after adjustment '+shift);
+   clickText('이 줄에 적용');
+   ok(doc.rows[0].start===3000&&doc.rows[0].text==='Revision'&&delta===shift,'text-only change preserves relative timing '+shift);
+   closeSheet();
+  }
+  loadLyrics(raw,500);editLine(0);
+  const manual=$('content').querySelector('input');manual.value='00:03.75';manual.oninput();closeSheet();
+  nudge(-750);closeSheet();editLine(0);
+  ok(parseTime($('content').querySelector('input').value)===3000,'manual draft change remains relative to music');
+  closeSheet();forget(lineKey(0));
+  const demoSrt='1\n00:00:01,000 --> 00:00:07,000\n<b>Step</b> <2>\nTest\n\n2\n00:00:02,000 --> 00:00:03,000\nShort\n\n3\n00:00:09,000 --> 00:00:12,000\nLast';
+  const parsed=parseLyrics(demoSrt);
+  ok(parsed.rows[0].text==='Step <2>||Test'&&parseLyrics(subtitles(parsed,0,12500,'srt')).rows[0].text==='Step <2>||Test','SRT retains literal brackets and translation lines');
+  ok(parseLyrics(replaceText(parsed,'Test','Check','translation').raw).rows[0].text==='Step <2>||Check','SRT replacement targets translation only');
+  ok(editRow(parsed,0,1100,'C < D > E||Updated').raw.includes('C < D > E\nUpdated'),'SRT edits preserve angle comparisons and newline');
+  ok(paintsAt(parsed,2500).join()==='0,1'&&paintsAt(parsed,3000).join()==='0'&&paintsAt(parsed,7000).length===0,'overlapping subtitle resumes and ends precisely');
+  ok(!cueWindow(parsed.rows,4500)&&!cueWindow(parsed.rows,8000),'no false interlude when a longer subtitle remains');
+  const v='WEBVTT\n\n00:00:01.000 --> 00:00:05.000\nR&amp;B &lt;00:02.00&gt;';
+  loadLyrics(v,0);seek(2400);paint(true);
+  ok(doc.rows[0].until==null&&$('lines').firstElementChild.textContent.includes('<00:02.00>')&&$('caption').textContent.includes('<00:02.00>'),'literal WebVTT times stay visible');
+  ok(subtitles(doc,0,82000,'vtt').includes('R&amp;B &lt;00:02.00&gt;'),'literal WebVTT times survive export');
+  store('edit.'+id,{raw:v,delta:0});lyricFinder();
+  const query=$('content').querySelector('input');query.value='R&B';query.oninput();
+  ok($('content').textContent.includes('R&B <00:02.00>'),'current song searches visible VTT text');
+  lyricResults({hits:[],query:'r&b'});ok($('content').textContent.includes('R&B <00:02.00>'),'library searches visible VTT edit text');
+  closeSheet();
+  const oldList={name:'Missing',ids:[tracks[0].id,'aa'.repeat(16),tracks[1].id]};
+  m3u='';exportList(oldList);
+  ok(!m3u&&$('content').textContent.includes('순번 2번'),'warn before exporting a list with missing song');
+  clickText('취소');ok(!m3u,'cancel does not export incomplete list');
+  exportList(oldList);clickText('확인');
+  ok(parsePlaylist({name:'old',text:m3u}).ids.length===2&&oldList.ids.length===3,'confirmed partial export keeps source list');
+  loadLyrics('[00:01.00]alpha beta<00:02.00>\n[00:06.00]Next',0);
+  const previousWords=rowDraftIndex('words').records.get(0);if(previousWords)forget(previousWords.key);wordEditor(0);
+  const oldAt=data.at;
+  data.at=1150;clickText('시간 찍기');data.at=2000;clickText('시간 찍기');
+  ok(rowDraftIndex('words').records.get(0)?.stamps.length===1,'reject stamp at explicit end immediately');
+  data.at=1700;clickText('시간 찍기');clickText('단어 시간 적용');data.at=oldAt;
+  ok(doc.raw.includes('<00:01.70>beta<00:02.00>'),'valid retry saves words after rejection');
+  closeSheet();librarySlots.clear();goTab(1);pick('dest-search');openBrowsePage('chart','차트');
+  openMusicList('인기곡',tracks.slice(0,3));pick('dest-radio');pick('dest-search');
+  ok(inside?.name==='인기곡'&&musicDestination()==='search'&&!$('musicBack').hidden,'chart child list belongs to search');
+  pick('dest-library');ok(tab===1&&!inside,'chart child does not replace saved album grid');
+  pick('dest-search');pick('musicBack');ok(inside?.discovery==='chart','chart child retains back navigation');
+ }
+ await regression363(ok,snap);
+ await regression364(ok,snap);
+ await regression365(ok,snap);
+ await regression366(ok,snap);
+ await regression367(ok,snap);
+ await regression368(ok);
+ await regression369(ok);
+ await regression370(ok);
  ok(!document.querySelector('script:not([src])'),'no inline scripts');log('done');
  }catch(e){log('FAIL '+e.stack)}
 }

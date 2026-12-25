@@ -92,7 +92,7 @@ function stageEvents(){
   wakeOnly=false;
  },true);
  for(const event of ['pointerup','pointercancel','keydown'])player.addEventListener(event,resetControls);
- $('lines').addEventListener('scroll',()=>{if(hold)hold=Date.now()+5000},{passive:true});
+ installLyricScroll();installAlbumMotion();
  document.addEventListener('visibilitychange',resetControls);
  window.addEventListener('resize',resetControls);
  click('nowInfo',()=>{if(song&&!immersive&&performance.now()>=suppressJumpUntil)jumpMenu(song)});
@@ -101,12 +101,21 @@ function stageEvents(){
   else{queueReturn=mode;changeMode('queue')}
  });
  click('queueManage',openQueue);
+ click('queueAuto',()=>{
+  if(autoContinue){send('continuation');toast('자동 재생 끔');return}
+  if(!inShelf(song)||song.missing)return toast('보관함에서 이용 가능한 곡을 선택해 주세요.');
+  const pool=tracks.filter(t=>inShelf(t)&&!t.missing&&isDemo(t)===isDemo(song));
+  if(pool.length<2)return toast('자동 재생에는 두 곡 이상이 필요합니다.');
+  send('continuation',{ids:pool.map(t=>t.id)});
+  toast('목록이 끝나면 '+(isDemo(song)?'체험곡':'보관함의 곡')+'을 이어 듣습니다.'+(repeat?' 반복은 꺼집니다.':''));
+ });
  click('queueMix',()=>$('shuffle').click());
  click('queueRepeat',()=>$('repeat').click());
  click('queueClear',()=>{recentPlays=[];drawQueue()});
 }
 let travel=[],lastPane='',lastKey='',suppressJumpUntil=0;
 function endTravel(){
+ clearGlide();
  for(const item of travel){item.animation.cancel();if(item.temporary)item.el.remove()}
  travel=[];
 }
@@ -139,6 +148,7 @@ function travelView(open,from,rect,canvas){
  artFlight(from,target,390);
 }
 function switchPane(name){
+ endAlbumFlight();if(name==='library'&&!splitView()){endQueueDrag();stopBrowsing()}
  abortScrub();
  if(name==='library'&&view==='player'&&!splitView()){lastPane=mode;lastKey=id}
  if(view===name||splitView()||immersive||quietMotion()||!song||$('mini').hidden){
@@ -146,6 +156,10 @@ function switchPane(name){
  }
  endTravel();
  const open=name==='player',pic=open?$('miniArt'):visibleArt(),from=pic.getBoundingClientRect();
+ if(musicLayout()&&!document.hidden){
+  document.body.classList.add('gliding');
+  view=name;panes();resetControls();glidePlayer(open,open?0:1,from);return;
+ }
  let canvas=$('backdrop');
  if(!open){
   const copy=canvas.cloneNode(false);copy.removeAttribute('id');copy.className='leaving';
@@ -156,6 +170,7 @@ function switchPane(name){
  travelView(open,from,rect||$('mini').getBoundingClientRect(),canvas);
 }
 function switchStage(next){
+ endQueueDrag();stopBrowsing();
  abortScrub();stopCascade();
  const previous=mode,animate=previous!==next&&!quietMotion()&&!immersive&&!$('player').hidden;
  if(animate)endTravel();
@@ -206,42 +221,26 @@ function queueRow(t,index){
  if(musicLayout())queueChoices(row,t,index);
  if(index>=0){
   const handle=iconBtn('grip','순서 변경',()=>openQueue());
-  let drag=null;
-  handle.onpointerdown=e=>{
-   if(!e.isPrimary)return;
-   drag={y:e.clientY,scroll:$('upScroll').scrollTop,step:0};
-   handle.setPointerCapture(e.pointerId);
-  };
-  handle.onpointermove=e=>{
-   if(!drag)return;
-   const list=$('upScroll'),bounds=list.getBoundingClientRect();
-   if(e.clientY<bounds.top+22)list.scrollTop-=8;
-   if(e.clientY>bounds.bottom-22)list.scrollTop+=8;
-   const dy=e.clientY-drag.y+list.scrollTop-drag.scroll;
-   const step=clamp(Math.round(dy/row.offsetHeight),queue.indexOf(id)+1-index,queue.length-index-1);
-   if(!step&&Math.abs(dy)<7&&!drag.moved)return;
-   drag.moved=true;drag.step=step;row.classList.add('moving');
-   row.style.transform='translateY('+dy+'px)';
-  };
-  handle.onpointercancel=()=>{drag=null;row.classList.remove('moving');row.style.transform=''};
-  handle.onpointerup=()=>{
-   if(!drag?.moved){drag=null;return}
-   const step=drag.step;handle.onpointercancel();handle.onclick=null;
-   if(step&&queue[index]===t.id){
-    const next=queue.slice();next.splice(index,1);next.splice(index+step,0,t.id);commitOrder(next);
-   }
-   drawQueue(true);
-  };
+  row.dataset.queueId=t.id;row.dataset.queueIndex=index;
+  installQueueHandle(handle,row,index);
   row.append(handle);
  }
  return row;
 }
-function drawQueue(keep=false){
- if(mode!=='queue')return;
- const box=$('upScroll'),pos=keep?box.scrollTop:0;
+function syncQueueButtons(){
  const mix=$('queueMix'),again=$('queueRepeat');
+ $('queueAuto').classList.toggle('lit',autoContinue);
+ $('queueAuto').setAttribute('aria-pressed',autoContinue);
  mix.classList.toggle('lit',shuffled);mix.setAttribute('aria-pressed',shuffled);
  again.classList.toggle('lit',repeat>0);icon(again,repeat===2?'one':'repeat',['반복 끔','전체 반복','한 곡 반복'][repeat]);
+}
+function drawQueue(keep=false){
+ if(mode==='queue')syncQueueButtons();
+ if(mode==='queue'&&keep&&queueDrag&&queueDrag.current===id&&queue.length===queueDrag.keys.length&&queueDrag.keys.every((key,i)=>key===queue[i]))return;
+ endQueueDrag();
+ if(mode!=='queue')return;
+ const shown=keep?$('nextTracks').querySelectorAll('.upRow').length:0;
+ const box=$('upScroll'),pos=keep?box.scrollTop:0;
  const history=recentPlays.map(lookup).filter(inShelf);
  $('queueClear').hidden=!history.length;$('queueClear').parentElement.hidden=!history.length;
  $('pastTracks').replaceChildren(...history.map(t=>queueRow(t,-1)));
@@ -249,14 +248,15 @@ function drawQueue(keep=false){
  paintQueueTime();root.replaceChildren();$('nextTitle').textContent='다음 곡  ·  '+(queue.length-start);
  let i=start;
  function more(){
-  const end=Math.min(i+50,queue.length);
+  const end=Math.min(i+(i===start?Math.max(50,shown):50),queue.length);
   while(i<end){const t=lookup(queue[i]);if(t)root.append(queueRow(t,i));i++}
   if(i<queue.length){
-   const b=btn('더 보기',()=>{b.remove();more()},'down');root.append(b);
+   const b=btn('더 보기',()=>{b.remove();more()},'down');
+   b.classList.add('queueMore');root.append(b);
   }
  }
  more();
- if(start===queue.length)root.append(node('p','','다음에 재생할 곡이 없습니다.'));
+ if(start===queue.length)root.append(node('p','',autoContinue&&!sleepAfter?'이 곡이 끝나면 보관함에서 이어 듣습니다.':'다음에 재생할 곡이 없습니다.'));
  const lastRows=history.length>2?$('pastTracks').offsetHeight+$('queueClear').parentElement.offsetHeight-112:0;
  box.scrollTop=keep?pos:Math.max(0,lastRows);
 }
@@ -281,6 +281,8 @@ function openDetail(t,kind){
  if(!t)return;
  closeSheet();
  const previous=snapshotShelf();
+ const source=kind==='album'&&albumSource?.key===t.id?albumSource:null;
+ if(source)previous.coverOrigin={key:t.id,x:source.rect.x,y:source.rect.y};
  // Repeated album/artist links must not grow an unbounded history.
  let cursor=previous;
  for(let n=0;cursor?.inside?.parent;n++,cursor=cursor.inside.parent){
@@ -289,12 +291,17 @@ function openDetail(t,kind){
  tab=kind==='album'?1:4;
  inside={detail:kind,name:t[kind]||(kind==='album'?'앨범 정보 없음':'아티스트 정보 없음'),ref:t.id,parent:previous};
  $('searchbox').hidden=true;$('query').value='';
- chooseView('library');renderLibrary();
+ chooseView('library');renderLibrary();fadeShelf();albumTransition(source);
 }
 function exitDetail(){
  const prev=inside?.parent||(inside&&inside===searchListReturn?.l?searchListReturn.parent:null);
  searchListReturn=null;
- if(prev){restoreShelf(prev);return}
+ if(prev){
+  const pic=prev.coverOrigin&&$('shelf').querySelector('.albumHero .art');
+  const origin=pic?{...prev.coverOrigin,rect:pic.getBoundingClientRect()}:null;
+  restoreShelf(prev);fadeShelf();albumTransition(origin,true);return
+ }
+ if(inside?.curated){musicGo('library');return}
  if(musicLayout()&&inside?.hub){musicGo('home');return}
  inside=null;
  renderLibrary();if(tab===4&&!inside)send('statistics');

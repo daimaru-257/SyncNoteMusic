@@ -63,6 +63,7 @@ final class LyricBatch {
                 String safe=name;
                 for(int n=2;!names.add(safe.toLowerCase(Locale.ROOT));n++)safe=name+" ("+n+")";
                 byte[] data=raw.getBytes(StandardCharsets.UTF_8);total+=data.length;
+                if(data.length>LyricInput.LIMIT)throw new IOException("2MB");
                 if(total>128L*Backup.MB)throw new IOException();
                 Backup.entry(out,safe+ext,data);count++;
             }

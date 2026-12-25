@@ -176,23 +176,44 @@ public final class MainActivity extends Activity implements Playback.Listener {
             catch(Exception e){Journal.record(this,"backup_invalid");error("백업을 읽을 수 없습니다. SyncNote ZIP 파일을 확인하세요.");}
         });
     }
+    private String backupToken="";
+    private void discardBackup(){
+        BackupExport.discard(getCacheDir(),backupToken);backupToken="";
+    }
     void exportTo(Uri uri,int code){
+        final String token=backupToken;
+        if(code==EXPORT)backupToken="";
         Catalog.WORK.execute(()->{
-            try(OutputStream out=library.resolver.openOutputStream(uri,"wt")){
-                if(code==REPORT)out.write(Journal.report(library).toString(2).getBytes(StandardCharsets.UTF_8));
-                else try(InputStream in=new FileInputStream(backup.slots[backup.latest()])){Backup.copy(in,out);}
+            try{
+                if(code==REPORT){
+                    try(OutputStream out=library.resolver.openOutputStream(uri,"wt")){
+                        out.write(Journal.report(library).toString(2).getBytes(StandardCharsets.UTF_8));
+                    }
+                }else try(InputStream in=new FileInputStream(BackupExport.pending(getCacheDir(),token));
+                          OutputStream out=library.resolver.openOutputStream(uri,"wt")){
+                    Backup.copy(in,out);
+                }
                 post("message",code==REPORT?"진단 기록을 저장했습니다.":"백업 파일을 저장했습니다.");
             }catch(Exception e){Journal.record(this,"export_error");error("파일을 저장하지 못했습니다.");}
+            finally{if(code==EXPORT)BackupExport.discard(getCacheDir(),token);}
         });
     }
     void backup(String raw){
         Catalog.WORK.execute(()->{
             try{
                 JSONObject j=new JSONObject(raw);
-                backup.save(j.getJSONObject("values"));
+                File snapshot=backup.save(j.getJSONObject("values"));
                 if(j.optBoolean("restorePoint"))post("restoreReady",true);
                 post("dates",backup.dates());
-                if(j.optBoolean("export"))runOnUiThread(()->{if(!isDestroyed())picker(EXPORT,"application/zip","SyncNote-backup.zip");});
+                if(j.optBoolean("export")){
+                    String token=BackupExport.prepare(getCacheDir(),snapshot);
+                    runOnUiThread(()->{
+                        if(isDestroyed()||!backupToken.isEmpty()){BackupExport.discard(getCacheDir(),token);return;}
+                        backupToken=token;
+                        try{picker(EXPORT,"application/zip","SyncNote-backup.zip");}
+                        catch(Exception e){discardBackup();error("백업 저장 위치를 열 수 없습니다.");}
+                    });
+                }
                 else if(j.optBoolean("notify"))post("message","백업을 저장했습니다.");
             }catch(Exception e){Journal.record(this,"backup_error");post("backupFailed",true);error("백업에 실패했습니다. 저장 공간과 가사 파일 크기를 확인하세요.");}
         });
@@ -256,7 +277,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 Uri u=r.getUrl();String p=u.getPath();
                 if("https".equals(u.getScheme())&&"syncnote.invalid".equals(u.getHost())&&p!=null)try{
                     if(p.matches("/(art|small)/([a-f0-9]{32}|d[0-5])"))return response("image/jpeg",library.image(u.getLastPathSegment(),p.startsWith("/small/")));
-                    if(p.matches("/(index\\.html|stage\\.css|stage\\.js|stability\\.js|motion\\.js|studio\\.js|studio\\.css|organize\\.js|organize\\.css|personal\\.js|custom\\.js|context\\.js|discover\\.js|complete\\.js|complete\\.css|music\\.css|detail\\.js|detail\\.css|music\\.js|discover\\.css|context\\.css|custom\\.css|personal\\.css|library\\.css|library\\.js|motion\\.css|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
+                    if(p.matches("/(index\\.html|stage\\.css|stage\\.js|stability\\.js|motion\\.js|studio\\.js|studio\\.css|organize\\.js|organize\\.css|personal\\.js|custom\\.js|context\\.js|discover\\.js|complete\\.js|complete\\.css|music\\.css|detail\\.js|detail\\.css|collection\\.js|collection\\.css|listen\\.js|listen\\.css|mixes\\.js|interactions\\.js|mixes\\.css|music\\.js|discover\\.css|context\\.css|custom\\.css|personal\\.css|library\\.css|library\\.js|motion\\.css|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
                         String type=p.endsWith(".css")?"text/css":p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";
                         return response(type,getAssets().open(p.substring(1)));
                     }
@@ -264,14 +285,14 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 return response("text/plain",new ByteArrayInputStream(new byte[0]));
             }
         });
-        if(state!=null){lyricTarget=state.getString("target","");saving=state.getString("export","");bulkTargets=state.getString("bulkTargets","");savingCsv=state.getBoolean("savingCsv");}
+        if(state!=null){lyricTarget=state.getString("target","");saving=state.getString("export","");backupToken=state.getString("backupToken","");bulkTargets=state.getString("bulkTargets","");savingCsv=state.getBoolean("savingCsv");}
         else incoming=viewUri(getIntent());
         web.loadUrl(ORIGIN+"index.html");
     }
     static WebResourceResponse response(String type,InputStream stream){
         return new WebResourceResponse(type,type.startsWith("image/")?null:"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),stream);
     }
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("target",lyricTarget);b.putString("export",saving);b.putString("bulkTargets",bulkTargets);b.putBoolean("savingCsv",savingCsv);}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("target",lyricTarget);b.putString("export",saving);b.putString("backupToken",backupToken);b.putString("bulkTargets",bulkTargets);b.putBoolean("savingCsv",savingCsv);}
     Uri viewUri(Intent i){
         if(i==null||!Intent.ACTION_VIEW.equals(i.getAction()))return null;
         Uri u=i.getData();return u!=null&&"content".equals(u.getScheme())?u:null;
@@ -368,6 +389,14 @@ public final class MainActivity extends Activity implements Playback.Listener {
     private long lastFeedback;
     void dispatch(JSONObject j)throws Exception{
         String op=j.optString("op"),id=j.optString("id");
+        if("shareText".equals(op)){
+            String text=j.optString("text","");
+            if(visible && web.hasWindowFocus() && text.length()<=1000 && !text.trim().isEmpty()){
+                Intent share=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,text);
+                startActivity(Intent.createChooser(share,"음악 정보 공유"));
+            }
+            return;
+        }
         if("haptic".equals(op)){
             long now=SystemClock.uptimeMillis();
             boolean preview=j.optBoolean("preview"),accepted=false;
@@ -416,7 +445,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                             post("message",ids.length()+"곡 중 "+count+"곡의 가사를 준비했습니다.");
                             runOnUiThread(()->{if(!isDestroyed())picker(ZIP_LYRICS,"application/zip","SyncNote-lyrics-"+count+".zip");});
                         }
-                    }catch(Exception e){error("가사 일괄 작업에 실패했습니다. 곡 수와 저장 공간을 확인하세요.");}
+                    }catch(Exception e){error("2MB".equals(e.getMessage())?"가사 한 파일이 2 MiB를 넘습니다. 구간을 나눠 저장하세요.":"가사 일괄 작업에 실패했습니다. 곡 수와 저장 공간을 확인하세요.");}
                 });return;
             }
             case "wave":wave(id,j);return;
@@ -476,7 +505,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 catch(RuntimeException ex){send("listArt","");error("사용할 수 있는 카메라 앱이 없습니다.");}
                 return;
             case "listArt":picker(LIST_ART,"image/*",null);return;
-            case "dayLog":{
+            case "replayLog":case "dayLog":{
                 SharedPreferences days=getSharedPreferences("daily-plays",0);
                 Catalog.WORK.execute(()->{
                     Map<String,?> entries=days.getAll();
@@ -486,7 +515,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                         Object row=entries.get("p"+((slot+3000-n)%3000));
                         if(row instanceof String)rows.put(row);
                     }
-                    post("dayLog",rows);
+                    post(op,rows);
                 });return;
             }
             case "statistics":{
@@ -621,7 +650,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 final boolean csv=op.equals("exportCatalog");
                 if((!csv&&!library.songs.containsKey(id))||!saving.isEmpty())return;
                 String text=j.getString("text");
-                if(text.isEmpty()||text.length()>(csv?7500000:2500000))throw new IOException();
+                if(text.isEmpty()||csv&&text.length()>7500000)throw new IOException();
                 String filename=csv?"SyncNote-Library":library.songs.get(id).title.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]","_");
                 String type=csv?"csv":j.optString("format","lrc");if(!csv&&!type.matches("lrc|vtt|srt|ttml"))throw new IOException();
                 final String name=filename.substring(0,Math.min(80,filename.length()))+"."+type;
@@ -629,7 +658,12 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 saving=token;savingCsv=csv;
                 Catalog.WORK.execute(()->{
                     try{
-                        Catalog.write(new android.util.AtomicFile(exportFile(token)),text.getBytes(StandardCharsets.UTF_8));
+                        byte[] data=text.getBytes(StandardCharsets.UTF_8);
+                        if(!csv&&data.length>LyricInput.LIMIT){
+                            runOnUiThread(()->{discardExport();error("가사 파일은 2 MiB까지 다시 열 수 있습니다. 구간을 나눠 저장하세요.");});
+                            return;
+                        }
+                        Catalog.write(new android.util.AtomicFile(exportFile(token)),data);
                         runOnUiThread(()->{
                             if(isDestroyed())return;
                             try{
@@ -643,7 +677,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
             }
             case "remove":{
                 if(id.equals(service.id)){error("다른 곡으로 바꾼 뒤 제외해 주세요.");return;}
-                service.queue.remove(id);service.linear.remove(id);service.queueDirty=true;service.reprime();service.signal();
+                service.continuation.clear();service.queue.remove(id);service.linear.remove(id);service.queueDirty=true;service.reprime();service.signal();
                 Catalog.WORK.execute(()->{try{library.remove(id);publishList("",false);}catch(Exception e){error("보관함에서 제외하지 못했습니다.");}});return;
             }
             case "screen":{
@@ -764,7 +798,11 @@ public final class MainActivity extends Activity implements Playback.Listener {
             }
             return;
         }
-        if(result!=RESULT_OK||data==null||(code==SAVE&&data.getData()==null)){if(code==SAVE)discardExport();return;}
+        if(result!=RESULT_OK||data==null||((code==SAVE||code==EXPORT)&&data.getData()==null)){
+            if(code==SAVE)discardExport();
+            if(code==EXPORT)discardBackup();
+            return;
+        }
         Uri u=data.getData();
         if(u!=null&&(code==READ_LIST||code==WRITE_LIST)){
             Catalog.WORK.execute(()->{

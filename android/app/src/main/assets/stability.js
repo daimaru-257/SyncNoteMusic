@@ -82,8 +82,60 @@ function offerDrafts(){
  const n=draftList().length;
  if(n)toast('이어 쓸 초안 '+n+'개 · 설정에서 편집을 계속할 수 있습니다.');
 }
+// A storage suffix is an immutable record ID, never a row number. Old numeric
+// suffixes remain valid. Rebuild the index from source time and exact text,
+// so insertion, deletion, undo and file reload do not move or overwrite data.
+function newDraftKey(kind,track=id){
+ let key;
+ do{key=kind+'.'+track+'.'+Array.from(crypto.getRandomValues(new Uint32Array(2)),x=>String(x).padStart(10,'0')).join('')}
+ while(transientDrafts.has(key)||localStorage.getItem(key)!==null);
+ return key;
+}
+function rowDraftIndex(kind){
+ const records=new Map(),positions=new Map(),groups=new Map(),shift=doc.adjust+delta;
+ const signature=(t,s)=>JSON.stringify([t,s]);
+ const keys=draftList().filter(k=>k.startsWith(kind+'.'+id+'.'));
+ if(!keys.length)return {records,positions};
+ doc.rows.forEach((row,i)=>{
+  const sig=signature(row.start,row.text);
+  if(!groups.has(sig))groups.set(sig,[]);
+  groups.get(sig).push(i)
+ });
+ for(const key of keys){
+  const d=readDraft(key);if(!d||typeof d.original!=='string')continue;
+  const start=kind==='words'?d.start-(d.shift??shift):d.start;
+  const group=groups.get(signature(start,d.original));
+  if(!group||group.length!==(d.copies??1))continue;
+  const i=group[d.occurrence??0];if(i==null)continue;
+  const row=doc.rows[i];
+  if(d.format&&d.format!==draftFormat())continue;
+  let stamps;
+  if(kind==='words'){
+   if(doc.sub||!Array.isArray(d.stamps))continue;
+   const limit=wordLimit(doc,i,delta,lengthMs),diff=shift-(d.shift??shift);
+   stamps=d.stamps.map(t=>t+diff);
+   if(stamps.length>wordUnits(row).length||stamps.some((t,n)=>!Number.isSafeInteger(t)||t<0||t<start+shift||t>=limit||n&&t<=stamps[n-1]))continue;
+  }
+  const entry={key,d,stamps,i};
+  positions.set(key,entry);
+  if(!records.has(i)||(d.updated||0)>(records.get(i).d.updated||0))records.set(i,entry)
+ }
+ return {records,positions};
+}
+function draftFormat(){return doc.sub?(doc.vtt?'vtt':'srt'):'lrc'}
+function rowSession(kind,i,requested){
+ const index=rowDraftIndex(kind),entry=requested?index.positions.get(requested):index.records.get(i);
+ const row=doc.rows[i],key=entry?.key||newDraftKey(kind);
+ let copies=0,occurrence=0;
+ doc.rows.forEach((r,n)=>{
+  if(r.start===row.start&&r.text===row.text){copies++;if(n<i)occurrence++}
+ });
+ const anchor={original:row.text,format:draftFormat(),copies,occurrence,shift:doc.adjust+delta};
+ return {key,draft:entry?.d,stamps:entry?.stamps||[],save:fields=>saveDraft(key,{...anchor,...fields,updated:Date.now()})}
+}
+function lineKey(i){return rowDraftIndex('line').records.get(i)?.key}
 function continueDraft(key){
- const [kind,track,num]=key.split('.'),t=lookup(track);
+ const [kind,track]=key.split('.'),t=lookup(track);
  if(!t)return;
  if(id!==track||!loaded){
   if(playing&&id!==track)return toast('재생을 멈추고 다시 선택하세요.');
@@ -94,13 +146,10 @@ function continueDraft(key){
  }
  const d=readDraft(key);
  if(d==null)return toast('저장된 초안이 없습니다.');
- if(kind==='draft')return rawEditor();
+ if(kind==='draft')return rawEditor(undefined,key);
  if(kind==='tap')return tapEditor(d.raw);
- const idx=+num,r=doc.rows[idx];
- if(r&&d.original===r.text){
-  if(kind==='line'&&r.start===d.start)return editLine(idx);
-  if(kind==='words'&&r.start+doc.adjust+delta===d.start&&d.limit===Math.min(lengthMs||Infinity,(followingRow(doc,idx)?.start??Infinity)+doc.adjust+delta))return wordEditor(idx);
- }
+ const match=rowDraftIndex(kind).positions.get(key);
+ if(match)return kind==='line'?editLine(match.i,key):wordEditor(match.i,key);
  const box=sheet('원본과 달라진 초안');
  box.append(node('p','','원본 줄이나 시각이 달라졌습니다. 기존 편집본을 유지합니다. 필요한 내용을 복사하세요.'));
  const field=node('textarea');field.readOnly=true;field.value=kind==='line'?d.stamp+' '+d.text:d.original+'\n'+d.stamps.map(t=>clock(t,true)).join(' ');
@@ -110,8 +159,10 @@ function draftPanel(){
  const box=sheet('편집 초안','drafts'),keys=draftList();
  box.append(node('p','',keys.length?'곡을 선택하면 저장한 위치에서 이어 씁니다. 적용하기 전까지 기존 가사는 유지됩니다.':'이어 쓸 초안이 없습니다.'));
  pageActions(box,keys,key=>{
-  const [type,track,n]=key.split('.');
-  action(box,lookup(track).title+' · '+({draft:'원문',tap:'줄 시간 찍기',line:'줄 편집',words:'단어 시간 찍기'})[type]+(n?' · '+(+n+1)+'행':''),'pen',()=>continueDraft(key));
+  const [type,track]=key.split('.'),d=readDraft(key);
+  const hint=type==='tap'?' · '+d.stamps.length+'줄 · '+d.raw.trim().split('\n')[0].slice(0,32):
+    type==='line'||type==='words'?' · '+clock(d.start,true)+' · '+(d.original||d.text||'').slice(0,28):key.split('.').length===3?' · 이전 파일 · '+d.trim().split('\n')[0].slice(0,32):'';
+  action(box,lookup(track).title+' · '+({draft:'원문',tap:'줄 시간 찍기',line:'줄 편집',words:'단어 시간 찍기'})[type]+hint,'pen',()=>continueDraft(key));
   action(box,'이 초안 삭제','trash',()=>confirmSheet('이 초안만 삭제할까요?',()=>{forget(key);draftPanel()}));
  });
 }

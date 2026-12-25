@@ -193,7 +193,7 @@ final class Catalog {
         try(InputStream in=resolver.openInputStream(uri);ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
             if(in==null)throw new IOException();
             byte[] buffer=new byte[8192];int n;
-            while((n=in.read(buffer))!=-1){if(bytes.size()+n>2*1024*1024)throw new IOException("2MB");bytes.write(buffer,0,n);}
+            while((n=in.read(buffer))!=-1){if(bytes.size()+n>LyricInput.LIMIT)throw new IOException("2MB");bytes.write(buffer,0,n);}
             String text=decode(bytes.toByteArray());
             if(text.trim().isEmpty()||text.indexOf('\0')>=0)throw new IOException();
             AtomicFile file=new AtomicFile(lyric(id));
@@ -768,9 +768,9 @@ final class Catalog {
     }
     JSONObject findLyrics(String query)throws Exception{
         JSONArray result=new JSONArray();int failures=0;
-        String q=query.trim().toLowerCase(Locale.ROOT);
+        String q=LyricInput.searchForm(query.trim()).toLowerCase(Locale.ROOT);
         for(Song t:songs.values())if(t.uri.isEmpty()||t.revision>0)try{
-            String raw=lyrics(t.id).replaceAll("<\\d{1,5}:\\d{1,2}(?:[.,:]\\d{1,3})?>","");
+            String raw=LyricInput.searchable(lyrics(t.id));
             int index=raw.toLowerCase(Locale.ROOT).indexOf(q);
             if(index>=0)result.put(new JSONObject().put("key",t.id).put("excerpt",raw.substring(Math.max(0,index-18),Math.min(raw.length(),index+q.length()+28))));
         }catch(Exception e){failures++;}

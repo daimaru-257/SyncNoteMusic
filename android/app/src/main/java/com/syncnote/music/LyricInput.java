@@ -5,10 +5,80 @@ import java.nio.ByteBuffer;
 import java.nio.charset.*;
 import java.util.Locale;
 import java.text.Normalizer;
+import javax.xml.parsers.SAXParserFactory;
+import org.xml.sax.*;
+import org.xml.sax.helpers.DefaultHandler;
 
 // Local, read-only metadata import. Never scan compressed audio as text.
 final class LyricInput {
     static final int LIMIT=2*1024*1024;
+    // Search cue text, excluding timings and markup. Decode entities only after
+    // stripping tags, so escaped time-like text stays searchable.
+    static String searchForm(String text){return Normalizer.normalize(text,Normalizer.Form.NFC);}
+    static String searchable(String raw){return searchForm(visibleText(raw).replace("[\u2060","[").replace("<\u2060","<"));}
+    // Parse text nodes so adjacent syllables stay searchable across timed
+    // spans. Do not index metadata, attributes, or formatting indentation.
+    private static String ttmlText(String raw){
+        if(raw.contains("<!DOCTYPE")||raw.contains("<!ENTITY"))return "";
+        final StringBuilder text=new StringBuilder(),part=new StringBuilder();
+        try{
+            SAXParserFactory factory=SAXParserFactory.newInstance();
+            factory.setNamespaceAware(true);
+            factory.newSAXParser().parse(new InputSource(new StringReader(raw)),new DefaultHandler(){
+                int depth,paragraph;
+                @Override public InputSource resolveEntity(String publicId,String systemId)throws SAXException{
+                    throw new SAXException("External entity");
+                }
+                void flush(){
+                    if(part.length()==0)return;
+                    String s=part.toString();part.setLength(0);
+                    if((s.indexOf('\n')>=0||s.indexOf('\r')>=0)&&s.trim().isEmpty())return;
+                    text.append(s.replaceAll("\\s+"," "));
+                }
+                @Override public void startElement(String uri,String local,String qName,Attributes attrs)throws SAXException{
+                    if(++depth>64||depth==1&&!"tt".equals(local))throw new SAXException("Invalid TTML");
+                    if("p".equals(local))paragraph=depth;
+                    if(paragraph==0)return;
+                    flush();
+                    if("br".equals(local))text.append(' ');
+                    if("span".equals(local))for(int i=0;i<attrs.getLength();i++){
+                        String name=attrs.getLocalName(i);
+                        if("role".equals(name)||"agent".equals(name)){text.append('\n');break;}
+                    }
+                }
+                @Override public void characters(char[] data,int start,int length){
+                    if(paragraph!=0)part.append(data,start,length);
+                }
+                @Override public void endElement(String uri,String local,String qName){
+                    flush();
+                    if(paragraph==depth){text.append('\n');paragraph=0;}
+                    depth--;
+                }
+            });
+            return text.toString();
+        }catch(Exception ignored){return "";}
+    }
+    private static String visibleText(String raw){
+        String xml=raw.startsWith("\ufeff")?raw.substring(1):raw;
+        if(java.util.regex.Pattern.compile("^\\s*<(?:\\?xml\\b|!DOCTYPE\\b|(?:\\w+:)?tt[\\s>])").matcher(xml).find())
+            return ttmlText(xml.trim());
+        boolean vtt=raw.trim().startsWith("WEBVTT")||raw.startsWith("\ufeffWEBVTT");
+        if(!vtt&&!raw.contains("-->"))return raw.replaceAll("<\\d{1,5}:\\d{1,2}(?:[.,:]\\d{1,3})?>","");
+        StringBuilder body=new StringBuilder();
+        for(String part:raw.replace("\r\n","\n").replace('\r','\n').split("\\n[ \\t]*\\n+")){
+            if(vtt&&part.matches("(?s)^(?:NOTE|STYLE|REGION|WEBVTT)\\b.*"))continue;
+            int arrow=part.indexOf("-->"),nl=part.indexOf('\n',arrow);
+            if(arrow<0||nl<0)continue;
+            body.append(part.substring(nl+1)).append('\n');
+        }
+        if(body.length()==0)return raw;
+        String visible=!vtt?body.toString().replaceAll("(?i)</?(?:b|i|u|s|strike|font)(?:[ \\t]+[^>\\r\\n]*)?>","")
+            :body.toString()
+            .replaceAll("(?i)<(?:/?(?:b|i|u|c|ruby|rt|v|lang)(?:\\.[^ \\t>\\r\\n]+)*(?:[ \\t]+[^>\\r\\n]*)?|(?:\\d+:)?\\d\\d:\\d\\d\\.\\d{3})>","");
+        return visible.replace("&lt;","<").replace("&gt;",">").replace("&nbsp;","\u00a0")
+            .replace("&lrm;","\u200e").replace("&rlm;","\u200f")
+            .replace("&quot;","\"").replace("&apos;","'").replace("&amp;","&");
+    }
     static String key(String name){
         return Normalizer.normalize(name,Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)
             .replaceFirst("^\\s*\\d{1,3}[\\s._-]+","")

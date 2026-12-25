@@ -1,3 +1,32 @@
+
+#shade[hidden].depart{display:flex!important;pointer-events:none}
+
+/* Keep the lyric origin fixed while the lower controls give way to text. */
+body.musicUI:not(.immersive) #player.lyric.scanning:not(.wideLyrics) :is(#transport,#translate){display:none}
+body.musicUI #player.lyric.scanning #lines{padding-bottom:76cqh}
+body.musicUI #player.lyric.scanning #lines.browsing{mask-image:linear-gradient(transparent,#000 10%,#000 80%,transparent)}
+body.musicUI #player.lyric #lines.browsing button[data-index]{opacity:1;filter:none}
+body.musicUI #shelf button.holdHint{transform:scale(.965);transition:transform 160ms var(--ease)}
+body.musicUI #shade #sheet[data-page=nowMenu] .songBadge{touch-action:none;cursor:grab}
+body.musicUI #shade #sheet[data-page=nowMenu] .songBadge button{touch-action:manipulation}
+.recordFlight{display:block;pointer-events:none}
+#nextTracks .upRow{overflow-anchor:none}
+#nextTracks.previewOrder .upRow:not(.moving){transition:transform 155ms var(--ease)}
+#nextTracks.previewOrder .moving{background:#241e36dc;box-shadow:0 8px 24px #0003;transition:none}
+#nextTracks .moving button{transform:none}
+body[data-speed=off] #nextTracks.previewOrder .upRow,body[data-speed=off] #shelf button.holdHint{transition:none}
+
+/* Keep the outgoing view visible, but never interactive or focusable. */
+body.musicUI:is(.gliding,.dragPane) #backdrop{display:block!important;z-index:10}
+body.musicUI:is(.gliding,.dragPane) #player{display:flex!important;position:fixed;top:var(--safe-top);height:calc(100% - var(--safe-top) - var(--safe-bottom));left:0;right:0;z-index:11;will-change:transform}
+body.musicUI.gliding #library[hidden]{display:flex!important}
+body.musicUI.gliding main[hidden]{pointer-events:none}
+body.musicUI.dragPane #library{filter:brightness(var(--lift-light,1))}
+body.musicUI.dragPane #mini{opacity:var(--mini-alpha,1)}
+body.musicUI #player header,body.musicUI #sheet>header{touch-action:none}
+body.musicUI #musicNav.sliding button.chosen{background:transparent;transition:none}
+#musicNav .selectionGlide{position:absolute;z-index:-1;pointer-events:none;background:var(--chip,var(--tint));border-radius:28px;transform-origin:left center}
+
 /* Playback interactions. All time labels are driven by the media clock. */
 #miniOpen{touch-action:none}
 .retiringArt{position:fixed!important;z-index:12;pointer-events:none!important;min-width:0;min-height:0;padding:0}

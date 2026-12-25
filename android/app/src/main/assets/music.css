@@ -176,7 +176,8 @@ body.musicUI #library #mini #miniMore svg{width:18px}
  body.musicUI:not(.split) #library #musicTop{height:39px}
 }
 @media(orientation:portrait) and (min-width:701px){
- body.musicUI #library #mini :is(#miniMix,#miniRepeat,#miniQueue,#miniLyrics){display:none}
+ body.musicUI:not(.split) #library #mini :is(#miniQueue,#miniLyrics){display:none}
+ body.musicUI:not(.split) #library #mini :is(#miniMix,#miniRepeat){display:inline-flex}
  body.musicUI #library #mini{width:78%}
 }
 @media(min-height:660px) and (max-width:620px){

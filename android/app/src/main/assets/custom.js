@@ -21,11 +21,11 @@ function layerPrefs(){
 }
 function twoLineReading(){return (prefs.readingIds||[]).includes(id)}
 function visibleLayers(row,reading=twoLineReading()){
- const parts=layersOf(row),{mask,lead}=layerPrefs();
- if(reading&&parts[2]&&!parts[1]&&row.text.split('||').length===2){parts[1]=parts[2];parts[2]=''}
+ const parts=layersOf(row,reading),{mask,lead}=layerPrefs();
  const order=[lead,...[0,1,2].filter(n=>n!==lead)];
- const shown=order.filter(n=>(mask&(1<<n))&&parts[n]);
- if(!shown.length)shown.push(Math.max(0,parts.findIndex(s=>s)));
+ const present=s=>s&&(doc.sub||plain(s).trim());
+ const shown=order.filter(n=>(mask&(1<<n))&&present(parts[n]));
+ if(!shown.length)shown.push(Math.max(0,parts.findIndex(present)));
  return shown.map(n=>({layer:n,value:parts[n]}))
 }
 function layerPanel(){

@@ -41,11 +41,15 @@ function displayPanel(){
  action(box,'컬러 테마와 가사 설정','words',themePanel)
 }
 const artistKey=t=>(isDemo(t)?'d:':'m:')+normalizeTerm(t.artist);
-function starred(t){return !!prefs.starArtists?.includes(artistKey(t))}
+function artistStarKeys(t){
+ const key=artistKey(t),members=!isDemo(t)&&aliasMembers.get(normalizeTerm(t.artist));
+ return members?[key,...Array.from(members,name=>'m:'+normalizeTerm(name))]:[key]
+}
+function starred(t){return !!prefs.starArtists?.length&&artistStarKeys(t).some(k=>prefs.starArtists.includes(k))}
 function toggleArtistStar(t,after){
-  const key=artistKey(t),on=starred(t);
-  const next=(prefs.starArtists||[]).filter(x=>x!==key);
-  if(!on)next.push(key);
+  const keys=new Set(artistStarKeys(t)),on=starred(t);
+  const next=(prefs.starArtists||[]).filter(x=>!keys.has(x));
+  if(!on)next.push(isDemo(t)?artistKey(t):'m:'+normalizeTerm(credited(t)));
   if(!store('prefs',{...prefs,starArtists:next}))return;
   prefs.starArtists=next;renderLibrary(true);if(after)after()
 }
@@ -130,6 +134,7 @@ function filterMenu(){
 function albumTile(t,count){
  const wrap=node('div','albumTile'),b=btn('',()=>openDetail(t,'album')),pic=node('i');
  b.holdMenu=()=>collectionMenu(t,'album');art(pic,t);b.append(pic,desc(t.album,t.artist+' · '+count+'곡'));
+ if(detailLayout())b.querySelector('.desc small').textContent=t.artist;
  const more=node('span','albumMore');more.append(svg('more'));more.tabIndex=0;
  more.setAttribute('role','button');more.setAttribute('aria-label',t.album+' 앨범 메뉴');
  more.onclick=()=>collectionMenu(t,'album');
@@ -194,6 +199,7 @@ function receiveDates(m){
  if(job.pos<job.keys.length)return nextDates();
  if(inside?.ref===job.ref&&inside.detail==='artist'&&prefs.artistAlbumOrder==='date')renderLibrary(true);
  dateScan=null;
+ if(detailLayout()&&tab===1&&!inside&&['newDate','oldDate'].includes(musicOrderFor('albums')))renderLibrary(true);
  if(inside?.detail==='artist'&&inside.ref!==job.ref&&prefs.artistAlbumOrder==='date')renderLibrary(true)
 }
 function chartItems(key){

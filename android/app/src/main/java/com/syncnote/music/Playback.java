@@ -98,6 +98,7 @@ public final class Playback extends Service {
     MediaPlayer player,nextPlayer;
     String nextId="",route="",routeLabel="재생 시 출력 기기를 확인합니다";
     boolean linked,shuffled,queueDirty=true;
+    final Continuation continuation=new Continuation();
     final ArrayList<String> linear=new ArrayList<>();
     final ArrayList<String> queue=new ArrayList<>();
     String id="";
@@ -216,7 +217,7 @@ public final class Playback extends Service {
                 if(id.isEmpty()){id="d0";if(!queue.contains(id))queue.add(id);queueDirty=true;}
                 if(cmd.equals("widgetToggle"))play();
                 else{
-                    String k=candidate(cmd.equals("widgetPrev")?-1:1,false);
+                    String k=skipTarget(cmd.equals("widgetPrev")?-1:1,false);
                     if(!k.isEmpty())load(k,true,0);
                 }
             }
@@ -252,7 +253,7 @@ public final class Playback extends Service {
     }
     JSONObject snapshot(boolean full)throws Exception{
         JSONObject s=new JSONObject().put("id",id).put("at",position()).put("duration",duration())
-            .put("playing",want).put("ready",ready).put("repeat",repeat).put("speed",(double)speed)
+            .put("continuation",continuation.active()).put("playing",want).put("ready",ready).put("repeat",repeat).put("speed",(double)speed)
             .put("a",a).put("b",b).put("timer",Math.max(0,sleepEnd-SystemClock.elapsedRealtime())).put("fadeSeconds",sleepFade/1000);
         s.put("sleepAfter",sleepAfter).put("round",rehearsal==null?0:rehearsal.round)
             .put("limit",rehearsal==null?0:rehearsal.limit)
@@ -459,6 +460,7 @@ public final class Playback extends Service {
         clearNext();if(ready&&want)h.post(prime);
     }
     void libraryChanged(String relinked){
+        continuation.clear();
         if(id.equals(relinked)&&!id.isEmpty()){load(id,want,position());return;}
         Catalog.Song t=library.songs.get(id);
         if(t!=null&&t.missing&&player!=null){initial=position();release();pause();}
@@ -516,11 +518,21 @@ public final class Playback extends Service {
     }
     void pause(){interrupted=false;pauseInternal(true);}
     void stopPlayback(){
+        continuation.clear();
         sleepEnd=0;sleepAfter=false;endPractice();pause();release();initial=prefs.getInt("position",0);
         session.setActive(false);notices.cancel(NOTICE);stopSelf();signal();
     }
+    String skipTarget(int step,boolean ended){
+        boolean extend=step>0&&repeat==0&&continuation.active();
+        String next=candidate(step,ended||extend);
+        if(next.isEmpty()&&extend){
+            next=continuation.advance(queue,shuffled?linear:null,id);
+            if(!next.isEmpty())queueDirty=true;
+        }
+        return next;
+    }
     void skip(int step,boolean ended){
-        String next=candidate(step,ended);
+        String next=skipTarget(step,ended);
         if(next.isEmpty()){pause();if(ended)seek(0);return;}
         load(next,ended||want,0);
     }
@@ -548,6 +560,7 @@ public final class Playback extends Service {
         String op=j.optString("op"),key=j.optString("id");
         int value=j.optInt("value");
         if(j.has("queue")){
+            if(op.equals("open")||op.equals("select"))continuation.clear();
             setQueue(j.optJSONArray("queue"));queueDirty=true;shuffled=j.optBoolean("shuffled");linear.clear();
             if(shuffled){
                 LinkedHashSet<String> keys=new LinkedHashSet<>(queue);
@@ -601,13 +614,28 @@ public final class Playback extends Service {
                 if(rehearsal!=null){pause();endPractice();}
                 sleepAfter=false;
                 speed=Math.max(.5f,Math.min(2f,(float)j.optDouble("speed",1)));
-                repeat=Math.max(0,Math.min(2,j.optInt("repeat")));
+                repeat=Math.max(0,Math.min(2,j.optInt("repeat")));continuation.clear();
                 a=start;b=start<0?-1:end;
                 if(ready&&want)begin();
                 if(a>=0)seek(a);else scheduleLoop();
                 break;
             }
-            case "repeat":repeat=Math.max(0,Math.min(2,value));break;
+            case "continuation":{
+                continuation.clear();
+                JSONArray choices=j.optJSONArray("ids");
+                Catalog.Song current=library.songs.get(id);
+                if(choices!=null&&current!=null&&!current.missing){
+                    ArrayList<String> pool=new ArrayList<>();
+                    for(int i=0;i<choices.length();i++){
+                        Catalog.Song item=library.songs.get(choices.optString(i));
+                        if(item!=null&&!item.missing&&item.uri.isEmpty()==current.uri.isEmpty())pool.add(item.id);
+                    }
+                    if(pool.contains(id))continuation.reset(pool,id);
+                    if(continuation.active())repeat=0;
+                }
+                break;
+            }
+            case "repeat":repeat=Math.max(0,Math.min(2,value));if(repeat!=0)continuation.clear();break;
             case "sleepAfter":
                 sleepAfter=j.optBoolean("enabled");
                 if(sleepAfter){
