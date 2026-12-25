@@ -28,6 +28,16 @@ public final class Updates extends JobService {
         try{return c.getPackageManager().getPackageInfo(c.getPackageName(),0).versionName;}
         catch(Exception e){return "0.0.0";}
     }
+    private static volatile long updatedAt=-1;
+    private static long updateTime(Context c){
+        if(updatedAt<0){
+            try{
+                android.content.pm.PackageInfo info=c.getPackageManager().getPackageInfo(c.getPackageName(),0);
+                updatedAt=info.lastUpdateTime>info.firstInstallTime?info.lastUpdateTime:0;
+            }catch(android.content.pm.PackageManager.NameNotFoundException ignored){return 0;}
+        }
+        return updatedAt;
+    }
     static ReleaseFeed cached(Context c){
         SharedPreferences p=prefs(c);
         try{
@@ -72,7 +82,7 @@ public final class Updates extends JobService {
         SharedPreferences p=prefs(a);ReleaseFeed r=cached(a);
         try{
             boolean pending=session(a);
-            a.send("updates",new JSONObject().put("current",installed(a)).put("version",r==null?"":r.version)
+            a.send("updates",new JSONObject().put("current",installed(a)).put("updatedAt",updateTime(a)).put("version",r==null?"":r.version)
                 .put("latest",p.getString("latest","")).put("size",r==null?0:r.size)
                 .put("bytes",r==null?0:file(a).length()).put("ready",verified&&full(a,r))
                 .put("busy",pending?"install":busy).put("notice",notice).put("last",p.getLong("last",0))
@@ -141,6 +151,7 @@ public final class Updates extends JobService {
         playbackBusy=occupied;
         if(occupied)cancelApply(c);
         else if(!shown)scheduleApply(c);
+        if(shown&&verified)update();
     }
     private static void scheduleApply(Context context){
         final Context c=context.getApplicationContext();

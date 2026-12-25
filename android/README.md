@@ -1,22 +1,24 @@
-# SyncNote Music Android 3.7.1
+# SyncNote Music Android 3.7.2
 
-## 남은 시간 표시 수정
+## 업데이트 진행 상황 확인
 
-한 곡을 기본 속도로 재생할 때 대기열과 재생 막대에 남은 시간이 최대 1초 다르게 보이던 문제를 수정했습니다. 재생 막대를 드래그하면 대기열의 예상 시간도 같은 위치를 따라갑니다. 드래그를 취소하면 두 표시 모두 원래 위치로 돌아옵니다.
-
-- 남은 시간이 63.55초라면 두 곳 모두 1분 4초를 표시합니다. 마지막 1밀리초는 1초로 표시하고 실제 종료 시 0초가 됩니다.
-- 재생 막대는 현재 곡의 남은 구간을 나타냅니다. 대기열은 다음 곡, 재생 속도와 크로스페이드까지 반영한 예상 시간입니다. 취침 타이머나 구간 반복이 켜져 있으면 그 상태가 우선합니다.
-- Android 8.0 이상에서 사용할 수 있으며 버전 코드는 48입니다. v3.7.0과 앱 ID와 서명 인증서가 같습니다.
+- 보관함의 업데이트 안내에서 파일 검증, 설치 요청, 권한 대기, 재생 종료 대기와 설치 보류를 구분합니다.
+- 설정 → 앱 업데이트에서 Android가 기록한 현재 버전의 업데이트 시각과 GitHub를 마지막으로 확인한 시각을 따로 표시합니다. 처음 설치한 경우 업데이트 시각은 생략합니다.
+- 앱을 나갔다가 다시 열었을 때 설치된 버전을 확인하세요. 다운로드나 파일 검증이 끝나도 설치는 아직 진행되지 않았을 수 있습니다.
 
 ## 기존 앱 업데이트
 
-1. 필요한 편집본과 설정은 앱의 백업 및 복구에서 ZIP으로 보관하세요.
-2. 기존 앱을 그대로 둔 채 SyncNoteMusic-Android-3.7.1.apk를 열어 업데이트하세요.
-3. 설정에서 3.7.1을 확인하세요. 서명 관련 경고가 뜨면 삭제하지 말고 설치 출처를 확인하세요.
+1. 필요한 편집본과 설정은 백업 및 복구에서 ZIP으로 보관하세요.
+2. 기존 앱의 설정 → 앱 업데이트에서 지금 확인을 누르고 다운로드하세요. 자동 확인만으로는 다운로드하지 않습니다.
+3. Android 12 이상에서 ‘앱 종료 후 자동 설치’를 켠 경우 재생을 멈추고 홈으로 나가세요. 5초 뒤 설치를 시도하며 기기에 따라 별도 승인이 필요할 수 있습니다.
+4. 설치가 보류되면 앱 업데이트의 안내를 확인하세요. 직접 설치할 경우 지금 설치를 선택하거나 서명된 SyncNoteMusic-Android-3.7.2.apk를 여세요.
+5. 기존 앱을 삭제하지 마세요. 설정에서 3.7.2를 확인하세요.
 
-## 자체 확인 방법
+Android 8.0 이상에서 사용할 수 있으며 버전 코드는 49입니다.
 
-대기열에 한 곡만 남기고 기본 속도로 맞춘 뒤 반복과 자동 재생을 끕니다. 가로와 세로에서 대기열 상단의 예상 시간과 재생 막대 오른쪽 시간을 비교하세요. 재생 막대를 곡 끝으로 옮기거나 직전 위치에서 잠깐 멈춰도 두 값이 같아야 합니다.
+## v3.7.1 남은 시간 표시 수정
+
+한 곡을 기본 속도로 재생할 때 대기열과 재생 막대에 남은 시간이 최대 1초 다르게 보이던 문제를 수정했습니다. 재생 막대를 드래그하면 대기열의 예상 시간도 같은 위치를 따라갑니다. 드래그를 취소하면 두 표시 모두 원래 위치로 돌아옵니다.
 
 ## v3.7.0 안정화 내역
 
@@ -40,7 +42,7 @@ PC의 WebView2와 Java에서 서명된 APK의 화면 파일, 합성 예제, 백�
 프로젝트 루트에서 PowerShell 7로 아래 명령을 실행합니다. JDK 17과 WebView2 런타임이 필요합니다. tests/Preview.cs를 .NET Framework용 WinForms와 WebView2 Core, WinForms를 참조해 preview.exe로 빌드하고 DLL 및 WebView2Loader.dll과 함께 build/regress364에 두거나 -Preview 인수로 도구 폴더를 지정하세요.
 
 ```powershell
-pwsh -File tests/stability/run.ps1 -Project . -Apk build/SyncNoteMusic-Android-3.7.1.apk
+pwsh -File tests/stability/run.ps1 -Project . -Apk build/SyncNoteMusic-Android-3.7.2.apk
 node tests/lyric-check.js
 node tests/cue-overlap.js
 node tests/remaining-time.js
@@ -740,7 +742,7 @@ v1.0.2와 같은 서명을 사용합니다. 설치된 앱을 삭제하지 말고
 
 ## 설치와 첫 재생
 
-1. Android 8.0 이상 휴대폰에 `SyncNoteMusic-Android-3.7.1.apk`를 복사하세요. Android 시스템 WebView는 가능한 최신 버전을 사용해 주세요.
+1. Android 8.0 이상 휴대폰에 `SyncNoteMusic-Android-3.7.2.apk`를 복사하세요. Android 시스템 WebView는 가능한 최신 버전을 사용해 주세요.
 2. 휴대폰의 파일 앱에서 APK를 열고 설치하세요. 설치 출처 허용을 묻는 경우 직접 받은 이 APK인지 확인하고, 필요하면 설치 후 해당 파일 앱의 설치 허용을 다시 끄세요.
 3. SyncNote Music을 열고 데모 곡 **여름의 끝**을 누르세요. 상단 **가사**를 누르면 재생 위치에 맞춰 글자가 강조됩니다. 데모 6곡은 화면 동작을 확인하는 연주곡으로 보컬이 없습니다.
 4. 실제 싱크는 휴대폰에 있는 보컬 음원과 가사로 비교하세요. 보관함 오른쪽 위 **＋ → 음악 폴더 열기**에서 음악이 들어 있는 폴더를 선택하세요.
@@ -769,7 +771,7 @@ Windows에서 JDK 17, Node.js, PowerShell 7, Android SDK Platform 35와 Build To
 pwsh -File ./build.ps1
 ```
 
-- SDK 경로를 별도로 지정하려면 ANDROID_JAR와 ANDROID_BUILD_TOOLS를 설정하세요. 결과물은 `build/SyncNoteMusic-Android-3.7.1.apk`입니다.
+- SDK 경로를 별도로 지정하려면 ANDROID_JAR와 ANDROID_BUILD_TOOLS를 설정하세요. 결과물은 `build/SyncNoteMusic-Android-3.7.2.apk`입니다.
 - 빌드 스크립트가 데모 WAV를 생성하고 앱을 컴파일한 뒤 APK에 서명합니다. 서명과 정렬을 자동으로 검사합니다.
 - 서명 키는 소스에 없습니다. 기본 키 경로는 `build/private`입니다. 이 폴더를 지우기 전에 반드시 안전하게 별도 보관하세요. SYNCNOTE_KEY_DIR에 외부 키 폴더를 지정할 수도 있습니다. 기존 설치본을 업데이트하려면 같은 서명 키가 필요합니다. 새로 생성된 키로는 기존 APK를 덮어쓸 수 없습니다.
 - `tests/CatalogTest.java`는 파일명, 인코딩과 데모 데이터를 검사합니다. `tests/Preview.cs`와 `tests/bridge.js`는 Windows WebView2 환경에서 Android 응답을 모의해 화면을 검사합니다. 화면 검사에는 별도 WebView2 SDK와 런타임이 필요합니다.

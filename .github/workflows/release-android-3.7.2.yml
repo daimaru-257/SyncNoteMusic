@@ -1,0 +1,65 @@
+name: Publish SyncNote Music Android 3.7.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-3.7.2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v3.7.2' && github.run_attempt == 1 && github.event.before == '2a2f2f0646529e62927cc32f0b6da12eb50bd989'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v3.7.2
+    steps:
+      - name: Assemble and verify original signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          for blob in 50ae3956cf764d69c3723157da801a7fdbe8a368 7d1c18b3c2e87a30f9005663ccc15b957e2a449a 2893d8d7fb5a5d95f05d03b69d82f36b7b9eacb3 6b0a9e28fa7ef1626bcb90c883f3520ddf52e5ac 56568d087acd3cdc8be8963defd4576c9b53dedb e2b6b81c36a34c6d60044c01343165bbef3179cb 818cbde591e70aab5535c59ab96dfea6fbab9542; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.2.apk"
+          done
+          for blob in a29012dec277292c90368af80ad462425d93f758; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.2-source.zip"
+          done
+          for blob in 9f5c1249b7e41d5dad22b06d9e3fdd7fb86ed6ed; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.2-guide.md"
+          done
+          for blob in 0b370001d991a90585920f371278366cae2f87fd; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.2-SHA256.txt"
+          done
+          cd assets
+          sha256sum --check <<'HASHES'
+          155a2001441cabc829dc85e152b67aee64465d6c57f19645d1b0a192d80f15ce  SyncNoteMusic-Android-3.7.2.apk
+          92e2f6c29eaba773a3f7575c6a8e7a4ae2c2fd6d9a77aa0a865c8dd3358e18c0  SyncNoteMusic-Android-3.7.2-source.zip
+          78eec490179a22d41ab5e979d2497c63b0b89452a9ee2b8fe38a9ca5334e9e58  SyncNoteMusic-Android-3.7.2-guide.md
+          58484e3c5bdd7c42caca52435b242351a0f6c3e806f23f4e15f992957c60fbff  SyncNoteMusic-Android-3.7.2-SHA256.txt
+          HASHES
+          sha256sum --check SyncNoteMusic-Android-3.7.2-SHA256.txt
+          cd ..
+          cat > notes.md <<'NOTES'
+          보관함에서 업데이트 파일 검증, 설치 요청, 권한 대기와 설치 보류를 구분할 수 있습니다. 설정 → 앱 업데이트에서는 현재 버전으로 업데이트된 시각과 새 버전을 확인한 시각을 각각 표시합니다.
+          
+          Android 8.0 이상 · 버전 코드 49
+          기존 앱에서 설정 → 앱 업데이트 → 지금 확인 → 다운로드를 선택하세요. Android 12 이상에서 앱 종료 후 자동 설치를 켰다면 재생을 멈춘 뒤 홈으로 나가세요. 5초 뒤 설치를 시도하며 기기에 따라 승인이 필요할 수 있습니다. 자동 확인만으로는 파일을 다운로드하지 않습니다.
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android v3.7.2" --notes-file notes.md --draft
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -f make_latest=false --jq .html_url

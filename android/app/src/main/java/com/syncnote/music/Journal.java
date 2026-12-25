@@ -16,7 +16,7 @@ final class Journal {
     static JSONObject report(Catalog c)throws Exception{
         int missing=0;
         for(Catalog.Song s:c.songs.values())if(s.missing)missing++;
-        return new JSONObject().put("version","3.7.1").put("sdk",Build.VERSION.SDK_INT)
+        return new JSONObject().put("version","3.7.2").put("sdk",Build.VERSION.SDK_INT)
             .put("songs",c.songs.size()-6).put("unavailable",missing).put("folders",c.roots.size())
             .put("artCacheBytes",c.images.size()).put("cacheHits",c.images.hitCount())
             .put("events",new JSONArray(c.ctx.getSharedPreferences("diagnostics",0).getString("events","[]")));

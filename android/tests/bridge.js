@@ -1194,6 +1194,15 @@ async function test(){
   ok(lastUpdate.action==='cancel'&&$('content').querySelector('[data-update=check]').disabled,'pause download and block conflicting actions');
   window.receive('updates',{...fixture,ready:true,bytes:fixture.size});
   ok(!!$('content').querySelector('[data-update=install]'),'verified update installation control');
+  const prepared={...fixture,ready:true,bytes:fixture.size,auto:true,permission:true,updatedAt:Date.now()};
+  for(const [flags,status] of [[{busy:'verify'},'검증 중'],[{busy:'install'},'설치 확인 중'],[{defer:true},'보류'],[{permission:false},'권한 필요'],[{playbackBusy:true},'재생 종료'],[{auto:false},'설치 준비 완료']]){
+   window.receive('updates',{...prepared,...flags});
+   ok($('updateDetail').textContent.includes(status),'update detail '+status);
+  }
+  ok($('content').textContent.includes('현재 버전 업데이트')&&$('content').textContent.includes('마지막 확인'),'separate OS update and feed check dates');
+  ok(updateSummary(prepared,false).includes('홈으로')&&updateSummary(prepared,true).includes('재생'),'idle and playing banner');
+  window.receive('updates',fixture);
+  ok(!$('content').textContent.includes('현재 버전 업데이트'),'no invented date on first install');
   window.receive('updates',{...fixture,version:'',latest:'1.7.3',bytes:0,last:Date.now()});
   ok($('content').textContent.includes('공개 버전 1.7.3')&&!$('content').querySelector('[data-update=install]'),'newer installed build cannot be downgraded');
   window.receive('updates',{...fixture,auto:true,supported:true,permission:true});

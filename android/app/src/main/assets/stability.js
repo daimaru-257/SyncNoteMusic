@@ -188,6 +188,19 @@ const helpEvents={
  storage_change:['저장장치 변경','보관함을 새로고침해 연결 상태를 확인할 수 있습니다.'],
  operation_error:['앱 작업','바로 앞의 기록을 확인하고 같은 작업을 다시 시도하세요.']
 };
+function updateSummary(u,playing){
+ const phase={check:'새 버전 확인 중',daily:'새 버전 확인 중',verify:'파일과 서명 검증 중',install:'설치 확인 중',apply:'설치 요청 중'};
+ if(phase[u.busy])return phase[u.busy];
+ if(u.ready){
+  if(u.defer)return '자동 설치 보류 · 안내 확인';
+  if(!u.auto)return '설치 준비 완료';
+  if(!u.permission)return '설치 권한 필요';
+  if(playing||u.playbackBusy)return '재생 종료 대기 중';
+  return '홈으로 나가면 자동 설치 시도';
+ }
+ if(u.bytes&&u.size>0)return (u.busy==='download'?'다운로드 ':'이어받기 ')+Math.floor(100*u.bytes/u.size)+'%';
+ return u.busy==='download'?'다운로드 시작 중':'업데이트 가능';
+}
 function updateWait(u,playing){
  if(!u.ready||u.busy)return '';
  if(u.defer)return '자동 설치가 보류됐습니다. 지금 설치를 눌러 직접 확인하세요.';

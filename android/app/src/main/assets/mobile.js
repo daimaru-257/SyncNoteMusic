@@ -1781,7 +1781,7 @@ function trackMenuForAudit(t){
  action(box,'비슷한 파일명 찾기','search',()=>send('lyricCandidate',{id:t.id}));
 }
 
-let releaseState={current:'3.7.1',busy:'',daily:true,wifi:true};
+let releaseState={current:'3.7.2',busy:'',daily:true,wifi:true};
 const updater=(action,value)=>send('updates',{action,value});
 function updateBanner(data){
  releaseState=data;
@@ -1789,7 +1789,7 @@ function updateBanner(data){
  b.hidden=!data.version||data.hidden;
  if(!b.hidden){
   $('updateName').textContent='새 버전 '+data.version;
-  $('updateDetail').textContent=data.ready?'설치 준비 완료':data.bytes?'다운로드 '+Math.floor(data.bytes*100/data.size)+'%':'업데이트 가능';
+  $('updateDetail').textContent=updateSummary(data,playing);
  }
  if(sheetType==='updates')updatePanel(true);
 }
@@ -1812,9 +1812,10 @@ function updatePanel(refresh=false){
  const top=box.scrollTop;
  const previous=document.activeElement?.dataset?.update;
  const card=node('div','releaseCard');
- const phase={check:'새 버전 확인 중…',daily:'새 버전 확인 중…',download:'다운로드 중',verify:'파일과 서명 검증 중…',install:'설치 확인 중…'};
+ const phase={check:'새 버전 확인 중…',daily:'새 버전 확인 중…',download:'다운로드 중',verify:'파일과 서명 검증 중…',apply:'설치 요청 중…',install:'설치 확인 중…'};
  const title=u.version?'새 버전 '+u.version:u.last?'공개 버전 '+(u.latest||u.current):'Android 업데이트';
  card.append(node('strong','',phase[u.busy]||title),node('small','','설치된 버전 '+u.current+'  ·  정식 채널'));
+ if(u.updatedAt>0)card.append(node('small','','현재 버전 업데이트  '+new Date(u.updatedAt).toLocaleString('ko-KR')));
  if(u.version){
   const bar=node('progress');bar.max=u.size;bar.value=u.bytes;bar.setAttribute('aria-label','업데이트 다운로드');
   card.append(bar,node('small','',progressText()));
@@ -1889,7 +1890,7 @@ function settings(){
  if(tracks.some(t=>!isDemo(t)))action(box,showDemos?'내 보관함 열기':'데모 보관함 열기','note',()=>switchLibrary(!showDemos));
  action(box,'음악 추가','add',addMenu);
  action(box,'재생 종료 및 알림 닫기','close',()=>{send('stop');closeSheet()});
- box.append(node('p','','SyncNote Music  ·  Android 3.7.1\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
+ box.append(node('p','','SyncNote Music  ·  Android 3.7.2\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
 }
 function applyPrefs(){
  document.body.classList.toggle('musicUI',musicLayout());
@@ -2282,6 +2283,7 @@ function state(s){
  repeat=s.repeat;speed=s.speed;loopA=s.a;loopB=s.b;timerLeft=s.timer;
  $('miniLoop').classList.toggle('on',loopA>=0);$('miniLoop').setAttribute('aria-pressed',loopA>=0);
  const toggleChange=playing!==s.playing;playing=s.playing;backdrop.playback(playing);
+ if(toggleChange&&releaseState.ready)updateBanner(releaseState);
  if((tab===4||tab===5)&&(!inside||inside.curated)&&(toggleChange||changed||playing&&s.ready&&!statsReady)){
   if(inside?.curated==='replay')send('replayLog');else send('statistics')
  }
