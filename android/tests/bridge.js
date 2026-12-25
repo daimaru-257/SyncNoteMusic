@@ -1185,6 +1185,16 @@ async function test(){
   ok(!$('updateBanner').hidden&&$('updateDetail').textContent.includes('50%'),'library update banner');
   press('showUpdate');ok($('content').textContent.includes('이어받기')&&lastUpdate.action==='status','resume button for partial download');
   await snap('updates');
+  const fetchButton=$('content').querySelector('[data-update=autoFetch]');
+  ok(fetchButton.getAttribute('aria-pressed')==='false','automatic download opt-in is initially off');
+  fetchButton.click();ok(lastUpdate.action==='autoFetch'&&lastUpdate.value===true,'enable automatic download independently');
+  window.receive('updates',{...fixture,autoFetch:true,waitWifi:true});
+  ok($('updateDetail').textContent.includes('Wi-Fi')&&$('content').textContent.includes('연결 대기'),'wait for Wi-Fi');
+  window.receive('updates',{...fixture,autoFetch:true,busy:'download',autoTransfer:true});
+  ok($('content').textContent.includes('자동 다운로드 중')&&$('content').querySelector('[data-update=cancel]'),'automatic progress can be paused');
+  window.receive('updates',{...fixture,autoFetch:true,held:true,wifi:false});
+  ok($('content').textContent.includes('자동 다운로드를 멈췄습니다')&&$('content').textContent.includes('모바일 데이터'),'pause overrides auto retry');
+  window.receive('updates',fixture);
   $('content').querySelector('[data-update=download]').click();ok(lastUpdate.action==='download','download requires explicit click');
   window.receive('updates',{...fixture,busy:'download'});
   const pauseUpdate=$('content').querySelector('[data-update=cancel]');

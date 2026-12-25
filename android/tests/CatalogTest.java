@@ -69,6 +69,10 @@ public final class CatalogTest {
         out.writeBytes("fLaC");out.writeInt(0x84000000+12+comment.length);
         out.writeInt(0);out.writeInt(Integer.reverseBytes(1));out.writeInt(Integer.reverseBytes(comment.length));out.write(comment);
         check(LyricInput.read(new java.io.ByteArrayInputStream(tag.toByteArray())).equals(timed),"FLAC LYRICS field");
+        for(int bits=0;bits<32;bits++){
+            boolean fetch=ReleaseFeed.canAutoDownload((bits&1)!=0,(bits&2)!=0,(bits&4)!=0,(bits&8)!=0,(bits&16)!=0);
+            check(fetch==(bits==1),"automatic download policy "+bits);
+        }
         check(ReleaseFeed.newer("1.10.0","1.9.9")&&ReleaseFeed.newer("2.0.0","1.99.99"),"numeric release ordering");
         check(!ReleaseFeed.newer("1.8.0","1.8.0")&&!ReleaseFeed.newer("1.7.3","1.8.0"),"equal and older versions skipped");
         check(!ReleaseFeed.TAG.matcher("v4.0.0").matches()&&!ReleaseFeed.TAG.matcher("android-v1.9.0-beta.1").matches(),"ignore Windows and beta tags");

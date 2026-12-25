@@ -27,6 +27,9 @@ final class ReleaseFeed {
     static String file(String v){return "SyncNoteMusic-Android-"+v+".apk";}
     String url(){return ROOT+"download/android-v"+version+"/"+file(version);}
     static boolean due(long last,long now){return last<=0||last>now||now-last>=DAY;}
+    static boolean canAutoDownload(boolean enabled, boolean held, boolean hidden, boolean deferred, boolean complete){
+        return enabled&&!held&&!hidden&&!deferred&&!complete;
+    }
     static boolean newer(String a,String b){
         if(!TAG.matcher("android-v"+a).matches()||!TAG.matcher("android-v"+b).matches())return false;
         String[] x=a.split("\\."),y=b.split("\\.");

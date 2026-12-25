@@ -1,0 +1,69 @@
+name: Publish SyncNote Music Android 3.7.3
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-3.7.3.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v3.7.3' && github.run_attempt == 1 && github.event.before == 'c808448dc5dc481d0486ce3c2021f03b797d7a63'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v3.7.3
+    steps:
+      - name: Assemble and verify original signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          for blob in 5c24def58e75722d8e28a9bc1a995ed131fe2622 7d1c18b3c2e87a30f9005663ccc15b957e2a449a 2893d8d7fb5a5d95f05d03b69d82f36b7b9eacb3 6b0a9e28fa7ef1626bcb90c883f3520ddf52e5ac 56568d087acd3cdc8be8963defd4576c9b53dedb e2b6b81c36a34c6d60044c01343165bbef3179cb 33ce439f4039af66db836690c7414587741cc9ed; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.3.apk"
+          done
+          for blob in 6819ea884f3698f2bbccaff2aadad2c4a5e09e1f; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.3-source.zip"
+          done
+          for blob in b27c1b55d50da690e5614c24f8ae83816c26cc98; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.3-guide.md"
+          done
+          for blob in 2a58a758b37366194130e89f456e164f8621c8e9; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-3.7.3-SHA256.txt"
+          done
+          cd assets
+          sha256sum --check <<'HASHES'
+          17a09e4eae35aed72d84f258cf3fa9d2cd4682d06f107b99dd5442fc9bd4b39d  SyncNoteMusic-Android-3.7.3.apk
+          45190696e07f2517edb7af91b2442c8360bd89fce29bc0e2e54532f7e77448cc  SyncNoteMusic-Android-3.7.3-source.zip
+          8cf1ebd5ef038e7214729de3b2a4b050735b1532a8cdc53200cc412c8bcfb1ea  SyncNoteMusic-Android-3.7.3-guide.md
+          3951eda7cc401a68c72b5dc579f6a8ef43494c01e6ea59dd9a0367e34b4d9ddf  SyncNoteMusic-Android-3.7.3-SHA256.txt
+          HASHES
+          sha256sum --check SyncNoteMusic-Android-3.7.3-SHA256.txt
+          cd ..
+          cat > notes.md <<'NOTES'
+          설정 → 앱 업데이트 → 새 버전 자동 다운로드를 켜면 즉시 GitHub 정식 버전을 확인합니다. 이후 하루 한 번 자동 확인이나 지금 확인으로 새 버전을 발견하면 파일을 받고 서명을 검증합니다.
+          
+          - 자동 다운로드는 기본으로 꺼져 있으며 Wi-Fi 전용은 기본으로 켜져 있습니다.
+          - 일시 정지하거나 삭제한 파일은 해당 버전에서 자동으로 다시 받지 않습니다.
+          - Android 12 이상에서 앱 종료 후 자동 설치를 별도로 켤 수 있습니다. 기기에 따라 승인이 필요합니다.
+          
+          v3.7.2 이하에서는 이번 APK를 직접 다운로드해 업데이트하세요. 기존 앱을 삭제하지 마세요.
+          Android 8.0 이상 · 버전 코드 50
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android v3.7.3" --notes-file notes.md --draft
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -f make_latest=false --jq .html_url

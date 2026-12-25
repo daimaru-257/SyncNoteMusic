@@ -198,7 +198,9 @@ function updateSummary(u,playing){
   if(playing||u.playbackBusy)return '재생 종료 대기 중';
   return '홈으로 나가면 자동 설치 시도';
  }
- if(u.bytes&&u.size>0)return (u.busy==='download'?'다운로드 ':'이어받기 ')+Math.floor(100*u.bytes/u.size)+'%';
+ if(!u.busy&&u.autoFetch&&u.held)return '자동 다운로드 중지됨';
+ if(!u.busy&&u.waitWifi)return 'Wi-Fi 연결 대기 중';
+ if(u.bytes&&u.size>0)return (u.busy==='download'?(u.autoTransfer?'자동 다운로드 ':'다운로드 '):'이어받기 ')+Math.floor(100*u.bytes/u.size)+'%';
  return u.busy==='download'?'다운로드 시작 중':'업데이트 가능';
 }
 function updateWait(u,playing){

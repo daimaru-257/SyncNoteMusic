@@ -1781,7 +1781,7 @@ function trackMenuForAudit(t){
  action(box,'비슷한 파일명 찾기','search',()=>send('lyricCandidate',{id:t.id}));
 }
 
-let releaseState={current:'3.7.2',busy:'',daily:true,wifi:true};
+let releaseState={current:'3.7.3',busy:'',daily:true,wifi:true};
 const updater=(action,value)=>send('updates',{action,value});
 function updateBanner(data){
  releaseState=data;
@@ -1812,7 +1812,7 @@ function updatePanel(refresh=false){
  const top=box.scrollTop;
  const previous=document.activeElement?.dataset?.update;
  const card=node('div','releaseCard');
- const phase={check:'새 버전 확인 중…',daily:'새 버전 확인 중…',download:'다운로드 중',verify:'파일과 서명 검증 중…',apply:'설치 요청 중…',install:'설치 확인 중…'};
+ const phase={check:'새 버전 확인 중…',daily:'새 버전 확인 중…',download:u.autoTransfer?'자동 다운로드 중':'다운로드 중',verify:'파일과 서명 검증 중…',apply:'설치 요청 중…',install:'설치 확인 중…'};
  const title=u.version?'새 버전 '+u.version:u.last?'공개 버전 '+(u.latest||u.current):'Android 업데이트';
  card.append(node('strong','',phase[u.busy]||title),node('small','','설치된 버전 '+u.current+'  ·  정식 채널'));
  if(u.updatedAt>0)card.append(node('small','','현재 버전 업데이트  '+new Date(u.updatedAt).toLocaleString('ko-KR')));
@@ -1823,6 +1823,10 @@ function updatePanel(refresh=false){
  if(!active){
   const message=u.notice||(!u.version&&u.last?'새로 설치할 정식 버전이 없습니다.':'');
   if(message)card.append(node('p','',message));
+ }
+ if(!active&&u.version&&!u.ready&&u.autoFetch){
+  if(u.held)card.append(node('p','','이 버전의 자동 다운로드를 멈췄습니다. 직접 다운로드하거나 이어받을 수 있습니다.'));
+  else if(u.waitWifi)card.append(node('p','','Wi-Fi 연결 대기 중입니다. 연결되면 자동으로 다시 시도합니다.'));
  }
  const wait=updateWait(u,playing);
  if(wait)card.append(node('p','',wait));
@@ -1844,13 +1848,16 @@ function updatePanel(refresh=false){
  box.append(node('h3','','업데이트 설정'));
  function toggleRow(label,key){
   const b=action(box,label+'  ·  '+(u[key]?'켬':'끔'),u[key]?'check':'settings',()=>updater(key,!u[key]));
-  b.dataset.update=key;b.disabled=active;b.setAttribute('aria-pressed',u[key]);
+  b.dataset.update=key;b.disabled=active;b.setAttribute('aria-pressed',!!u[key]);
  }
  toggleRow('하루 한 번 자동 확인','daily');
+ toggleRow('새 버전 자동 다운로드','autoFetch');
  toggleRow('Wi-Fi에서만 다운로드','wifi');
  if(u.supported)toggleRow('앱 종료 후 자동 설치','auto');
- box.append(node('p','','새 버전을 확인할 때는 공개 GitHub 릴리스 정보만 조회합니다. 음악, 가사, 보관함은 전송하지 않습니다. 다운로드를 눌러야 설치 파일을 받습니다.'));
- if(u.supported)box.append(node('p','',u.auto?'앱을 나가고 재생이 멈춘 상태가 5초간 유지되면 직접 받은 파일의 설치를 시도합니다. 기기에 따라 지연되거나 승인이 필요할 수 있습니다.':'자동 설치는 기본으로 꺼져 있습니다. Android에서 ‘이 출처 허용’을 요청할 수 있습니다.'));
+ box.append(node('p','',u.autoFetch
+  ?(u.daily?'하루 한 번 또는 직접 확인할 때':'직접 확인할 때')+' 새 버전이 있으면 자동으로 받습니다. '+(u.wifi?'Wi-Fi에 연결된 동안만 받습니다.':'모바일 데이터 요금이 발생할 수 있습니다.')
+  :'자동 다운로드를 켜면 바로 새 버전을 확인하고 설치 파일을 받습니다. 음악, 가사, 보관함은 GitHub에 전송하지 않습니다.'));
+ if(u.supported)box.append(node('p','',u.auto?'앱을 나가고 재생이 멈춘 상태가 5초간 유지되면 검증이 끝난 파일의 설치를 시도합니다. 기기에 따라 지연되거나 승인이 필요할 수 있습니다.':'자동 설치는 기본으로 꺼져 있습니다. Android에서 ‘이 출처 허용’을 요청할 수 있습니다.'));
  action(box,'GitHub 릴리스 보기','right',()=>updater('page')).disabled=active;
  box.scrollTop=top;
  if(previous)Array.from(box.querySelectorAll('[data-update]')).find(b=>b.dataset.update===previous)?.focus({preventScroll:true});
@@ -1890,7 +1897,7 @@ function settings(){
  if(tracks.some(t=>!isDemo(t)))action(box,showDemos?'내 보관함 열기':'데모 보관함 열기','note',()=>switchLibrary(!showDemos));
  action(box,'음악 추가','add',addMenu);
  action(box,'재생 종료 및 알림 닫기','close',()=>{send('stop');closeSheet()});
- box.append(node('p','','SyncNote Music  ·  Android 3.7.2\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
+ box.append(node('p','','SyncNote Music  ·  Android 3.7.3\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
 }
 function applyPrefs(){
  document.body.classList.toggle('musicUI',musicLayout());
