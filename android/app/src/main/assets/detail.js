@@ -14,15 +14,13 @@ function collectionActions(box,t,kind){
  }
 }
 function collectionList(items){
- const keys=[...new Set(ids(items))];
+ const keys=playbackKeys(ids(items));
  const box=sheet('플레이리스트에 추가 · '+keys.length+'곡');
  action(box,'새 목록 만들기','add',()=>createList(null,keys));
  for(const l of lists){
-  const count=appendRecordings(l.ids,keys).length-l.ids.length;
+  const count=appendListMembers(l.ids,keys).length-l.ids.length;
   const b=action(box,l.name+'  ·  '+(count?count+'곡 추가':'이미 담김'),'list',()=>{
-   const next=appendRecordings(l.ids,keys);
-   if(!patchList(l,{ids:next}))return;
-   closeSheet();toast(count+'곡을 담았습니다.')
+   addMembers(l,keys)
   });
   b.disabled=!count
  }
@@ -39,12 +37,21 @@ function recordHeader(hero,ref,items){
   return
  }
  hero.querySelector('.detailMenu').remove();
- const year=items.reduce((date,t)=>Math.max(date,releaseNumber(t.releaseDate)||0),0);
- const meta=[...new Set(items.map(t=>t.genre).filter(Boolean))].slice(0,2).join(' / ');
- const formats=[...new Set(items.map(t=>formatOf(t).toUpperCase()).filter(Boolean))].slice(0,3);
+ hero.querySelector('.artistLink svg')?.remove();
  const tags=hero.querySelector('.albumTags');
- tags.textContent=[meta,year?String(year).slice(0,4):'',...formats].filter(Boolean).join('  ·  ')||('가사 '+items.filter(link).length+' / '+items.length+'곡');
- tags.prepend(svg('wave'));
+ const year=items.reduce((date,t)=>Math.max(date,releaseNumber(t.releaseDate)||0),0);
+ const genres=[...new Set(items.map(t=>t.genre?.trim()).filter(Boolean))].slice(0,2).join(' / ');
+ const meta=[genres,year?String(year).slice(0,4):''].filter(Boolean);
+ const formats=[...new Set(items.map(sourceFormat))];
+ // M4A and WAV are containers. Only mark known lossless sources.
+ const lossless=items.length>0&&items.every(t=>isDemo(t)||formatOf(t)==='flac');
+ const format=lossless?'무손실':formats.filter(f=>f!=='오디오').slice(0,3).join(' · ');
+ tags.replaceChildren();
+ if(meta.length)tags.append(document.createTextNode(meta.join(' · ')+(format?' ·':'')));
+ if(lossless)tags.append(svg('wave'));
+ if(format)tags.append(document.createTextNode(format));
+ if(!tags.childNodes.length)tags.textContent='크레딧과 음질';
+ tags.setAttribute('aria-label',[...meta,format,'대표 곡 크레딧과 음질'].filter(Boolean).join(', '));
  const add=iconBtn('add','앨범을 플레이리스트에 추가',()=>collectionList(orderedAlbum(detailTracks(ref,'album'),ref)));
  mix.replaceChildren(svg('shuffle'));mix.setAttribute('aria-label','임의 재생');
  actions.replaceChildren(mix,play,add);actions.classList.add('recordActions')

@@ -26,8 +26,7 @@ body.musicUI:not(.split) #library #shelf .recordActions button{height:48px;min-w
 body.musicUI:not(.split) #library #shelf .recordActions button:nth-child(2){background:var(--ink);color:var(--card);flex:1}
 body.musicUI:not(.split) #library #shelf .albumHero .albumTags{color:var(--ink);opacity:.78;gap:6px;margin:0 auto}
 .albumTags svg{width:16px;height:16px}
-body.musicUI:not(.split) #library #shelf .albumLine{border-top:1px solid var(--line);padding:0;border-radius:0}
-body.musicUI:not(.split) #library #shelf .albumLine .track{min-height:48px}
+
 .recordFooter{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between;padding:14px 0 20px;border-top:1px solid var(--line);color:var(--muted)}
 .recordFooter small{font-size:14px}
 .recordFooter button{font-size:14px}
@@ -70,8 +69,8 @@ body.musicUI #player #stageQueue .upMore{touch-action:manipulation;cursor:pointe
  body.musicUI:not(.split):not(.immersive) #player.queueMode #info{margin-inline:var(--qside);width:auto}
  body.musicUI:not(.split) #player.queueMode #stageQueue .queueActions{margin-inline:var(--qside);gap:12px}
  body.musicUI:not(.split) #player.queueMode #upScroll :is(.upRow,h3,.historyLabel){padding-inline:var(--qside)}
- body.musicUI:not(.split) #player.queueMode #transport{padding-inline:var(--qside)}
- body.musicUI:not(.split) #player.queueMode #transport .tools{left:50%;right:auto;width:min(78%,272px);transform:translate(-50%,-50%)}
+ body.musicUI:not(.split) #player.queueMode:not(.portraitTablet) #transport{padding-inline:var(--qside)}
+ body.musicUI:not(.split) #player.queueMode:not(.portraitTablet) #transport .tools{left:50%;right:auto;width:min(78%,272px);transform:translate(-50%,-50%)}
 }
 
 body.musicUI:not(.split) #library #shelf .artistTile .desc{text-align:center;padding:0 30px}
@@ -92,7 +91,67 @@ body.musicUI:not(.split) #library #shelf .artistTile .artistStar svg{width:17px}
  body.musicUI:not(.split) #library #shelf .albumHero{margin-top:0;padding-top:0}
 }
 @media(min-width:701px) and (min-height:621px){
- body.musicUI:not(.split):not(.immersive) #player.queueMode #transport #controls{width:min(52vw,340px);left:50%;right:auto;transform:translate(-50%,-50%)}
- body.musicUI:not(.split):not(.immersive) #player.queueMode #transport .tools button{width:52px}
+ body.musicUI:not(.split):not(.immersive) #player.queueMode:not(.portraitTablet) #transport #controls{width:min(52vw,340px);left:50%;right:auto;transform:translate(-50%,-50%)}
+ body.musicUI:not(.split):not(.immersive) #player.queueMode:not(.portraitTablet) #transport .tools button{width:52px}
  body.musicUI:not(.split) #player.queueMode #info #listen{display:none}
 }
+
+/* Album detail in listening mode. The editor keeps its own row and toolbar. */
+body.musicUI:not(.split) #library[data-surface=album] #musicHeading{display:none}
+body.musicUI:not(.split) #library[data-surface=album] #musicBack{margin-right:auto}
+body.musicUI:not(.split) #library[data-surface=album] #musicTop button{background:var(--card);border-color:var(--line);box-shadow:inset 0 0 0 30px #8888880c}
+body.musicUI:not(.split) #library[data-surface=album] #musicQuick .share{fill:currentColor}
+#musicBack .albumBack{stroke-width:2.4;stroke-linecap:square}
+body.musicUI:not(.split) #library #shelf .albumHero .art{border-radius:5%;box-shadow:0 11px 30px #0003,0 2px 8px #00000009;cursor:pointer}
+body.musicUI:not(.split) #library #shelf .albumHero .art:focus-visible{outline:3px solid var(--selected,var(--coral));outline-offset:3px}
+body.musicUI:not(.split) #library #shelf .albumHero h2{padding:0;max-width:100%;text-wrap:balance;line-height:1.3}
+body.musicUI:not(.split) #library #shelf .albumHero .artistLink{max-width:100%;padding:0;overflow-wrap:anywhere;line-height:1.3;font-weight:425}
+body.musicUI:not(.split) #library #shelf .albumHero .albumTags{max-width:100%;color:var(--muted);opacity:1;line-height:1.3;gap:4px;overflow-wrap:anywhere;letter-spacing:0;font-weight:550;font-size:11px}
+body.musicUI:not(.split) #library #shelf .albumHero .recordActions{max-width:280px;gap:12px}
+body.musicUI:not(.split) #library #shelf .recordActions button{border:1px solid var(--line);background:var(--soft);font-size:14px}
+body.musicUI:not(.split) #library #shelf .recordActions button:nth-child(2){background:var(--ink);color:var(--bg);border:0}
+body.musicUI:not(.split) #library #shelf .recordActions button:active{opacity:.7}
+.recordActions .play{width:17px;height:17px}
+.recordActions .shuffle{width:20px;height:20px}
+@media(max-width:700px) and (min-height:551px){
+ body.musicUI:not(.split) #library[data-surface=album]{--edge:4.9vw}
+ body.musicUI:not(.split) #library[data-surface=album] #musicTop{padding-inline:calc(2.5vw - 2px);gap:5px}
+ body.musicUI:not(.split) #library[data-surface=album] #musicTop button{width:40px;height:40px;min-width:40px;min-height:40px}
+}
+@container(max-width:569px){
+ body.musicUI:not(.split) #library #shelf .albumHero{margin:0;gap:0;padding:14px 0 16px}
+ body.musicUI:not(.split) #library #shelf .albumHero .art{width:min(66.85cqw,33vh,350px);margin:0 auto 24px}
+ body.musicUI:not(.split) #library #shelf .albumHero h2{margin:0 6px;font-size:clamp(16px,4.15vw,20px);letter-spacing:-.4px;font-weight:700}
+ body.musicUI:not(.split) #library #shelf .albumHero .artistLink{margin:1px auto 0;min-height:25px;font-size:clamp(16px,4.05vw,20px);letter-spacing:-.25px}
+ body.musicUI:not(.split) #library #shelf .albumHero .albumTags{min-height:19px;margin:0 auto;font-size:clamp(10px,2.48vw,12px)}
+ body.musicUI:not(.split) #library #shelf .albumHero .recordActions{margin-top:12px}
+}
+@media(max-height:650px) and (max-width:569px){
+ body.musicUI:not(.split) #library #shelf .albumHero{padding:3px 0 10px}
+ body.musicUI:not(.split) #library #shelf .albumHero .art{width:min(60vw,22vh);margin-bottom:10px}
+ body.musicUI:not(.split) #library #shelf .albumHero .recordActions{margin-top:6px}
+}
+@container(min-width:570px){
+ body.musicUI:not(.split) #library #shelf .albumHero{display:grid;grid-template-columns:min(35%,320px) minmax(0,1fr);column-gap:clamp(24px,4cqw,50px);padding:12px 0 28px;text-align:left}
+ body.musicUI:not(.split) #library #shelf .albumHero .art{width:100%;margin:0}
+ body.musicUI:not(.split) #library #shelf .albumHero h2{font-size:clamp(20px,2.5vw,29px)}
+ body.musicUI:not(.split) #library #shelf .albumHero .artistLink{justify-self:start;font-size:clamp(18px,2.3vw,25px)}
+}
+/* Extend the first column into the margin so favorites do not shift titles. */
+body.musicUI:not(.split) #library[data-surface=album] #shelf.detailPage>.row.albumLine{
+ --title-x:calc(var(--number-width,18px) + 9px);position:relative;
+ min-height:48px;contain-intrinsic-size:auto 48px;border:0;margin:0 calc(-1 * var(--edge));padding:0 max(0px,calc(var(--edge) - 10px)) 0 var(--edge)
+}
+.albumLine:before{content:none}
+body.musicUI:not(.split) #library #shelf .albumLine:before{
+ content:"";pointer-events:none;position:absolute;top:0;left:var(--edge);right:var(--edge);height:1px;background:var(--line)
+}
+body.musicUI:not(.split) #library #shelf .albumLine+.albumLine:before{left:calc(var(--edge) + var(--title-x))}
+body.musicUI:not(.split) #library #shelf .albumLine .track{min-height:48px;padding:0;gap:9px}
+body.musicUI:not(.split) #library #shelf .albumLine .trackNo{position:relative;font-size:13px;flex:0 0 var(--number-width,18px);min-width:0;font-weight:400;color:var(--muted)}
+body.musicUI:not(.split) #library #shelf .albumLine .trackNo .star{position:absolute;width:10px;height:10px;left:calc(var(--edge) / -2);top:50%;transform:translate(-50%,-50%);fill:currentColor}
+body.musicUI:not(.split) #library #shelf .albumLine .track b{font-size:14px;letter-spacing:-.15px;font-weight:400}
+body.musicUI:not(.split) #library #shelf .albumLine .track small{display:block;font-size:11px;margin:0}
+body.musicUI:not(.split) #library #shelf .albumLine .trackMore{width:44px;min-width:44px;min-height:48px;padding:0;color:var(--muted)}
+body.musicUI:not(.split) #library #shelf .trackMore svg{width:18px;height:18px;stroke-width:4.6}
+.songBadge .runtime{display:block;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}

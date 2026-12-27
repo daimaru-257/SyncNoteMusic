@@ -1,0 +1,57 @@
+async function test(){
+ const verify=(v,n)=>log((v?'PASS ':'BROKEN ')+n);
+ const repo=Array.from({length:135},(_,i)=>({id:(i+10).toString(16).padStart(32,'0'),file:'t'+i+'.flac',album:'ALB'+i,title:'S'+i,artist:'A'+i,duration:82000,lyrics:true}));
+ const [first,t,x,y,z,u]=repo,alias={...t,id:repo[6].id,sameAs:t.id};
+ repo[6]=alias;
+ const cat=()=>window.receive('catalog',{tracks:[...repo,...tracks],state:{...data}});
+ const songTo=o=>{Object.assign(data,{id:o.id,at:500});window.receive('state',{...data})};
+ const sel=s=>$('content').querySelector(s),button=n=>[...$('content').querySelectorAll('button')].find(b=>b.textContent.trim()===n);
+ const press=n=>{if(!button(n))throw Error(n+' '+sheetType);button(n).click()};
+ const drop=o=>completeRemoval(o.id,''),save=(n,ids)=>{saveList(null,n,ids);return lists.at(-1)};
+ try{
+ Object.assign(data,{id:first.id,queue:[first.id,t.id,x.id],ready:true,playing:false,shuffled:false,linear:[]});
+ Object.assign(prefs,{editorLayout:false,split:false,transitions:'off',returnHere:false});
+ cat();applyPrefs();closeSheet();chooseView('library');musicGo('home');await sleep(450);
+ verify($('dest-library').textContent.trim()==='보관함','373-02 library label alone');
+ $('miniOpen').click();changeMode('cover');await sleep(450);
+ $('cover').click();verify(mode==='lyric','373-01 artwork opens lyrics');
+ changeMode('cover');await sleep(400);
+ const coords=()=>['queue','play','next','prev'].map(k=>Math.round($(k).getBoundingClientRect().top));
+ const a=coords();$('queue').click();await sleep(400);const b=coords();
+ songTo(t);await sleep(250);
+ verify(mode==='queue'&&$('upScroll').dataset.track===t.id&&$('nextTracks').querySelectorAll('.upRow').length===1&&$('nextTracks').textContent.includes(x.title),'101-09 now playing and next after skip');
+ $('queue').click();await sleep(400);const c=coords();
+ verify(innerHeight>innerWidth&&a.every((v,i)=>v>0&&v===b[i]&&v===c[i]),'390-01 portrait '+innerWidth+'x'+innerHeight+' '+[a,b,c].join(' / '));
+ loadLyrics(source,0);send('loop',{a:1000,b:2000});const armed=loopA===1000;seekLyric(doc.rows[2]);
+ verify(armed&&!(loopA>=0)&&data.at>2000,'300-02 seek outside loop');
+ openEditor();editLine(0);sel('input').value='00:01.20';sel('input').oninput();songTo(x);songTo(t);await sleep(300);editLine(0);
+ verify(sel('input').value==='00:01.20','101-03 recover line after skip and return');closeSheet();chooseView('library');musicGo('home');
+ rememberTerm('SecretQuery');musicGo('search');$('query').value='';searchSuggestions();const appeared=$('shelf').textContent.includes('SecretQuery');
+ previousSearches();sel('[aria-label="기록 삭제"]').click();closeSheet();
+ verify(appeared&&!$('shelf').textContent.includes('SecretQuery')&&!pref('recentQueries',[]).includes('SecretQuery'),'350-01 visible history updates after close');
+ musicGo('home');listComposer([x.id,y.id]);sel('input').value='Reduced';drop(y);const count=sel('small').textContent;press('저장');
+ verify(count.startsWith('1곡')&&lists.at(-1).ids.join()===x.id,'428-04 removed while composing');
+ const sort=save('Sort',[x.id,z.id,u.id]);mixSortPanel(sort);press('역순');drop(z);press('확인');
+ verify(sort.ids.join()===[u.id,x.id].join()&&pref('lists',[]).find(l=>l.name==='Sort').ids.join()===sort.ids.join(),'428-05 reverse and remove');
+ addLocalSongs(sort);const field=sel('input');field.value='S12';field.oninput();sel('.pickLocal').click();songTo(first);
+ verify(sheetType==='addLocalSongs'&&sel('input').value==='S12'&&!!button('1곡 추가'),'430-01 keep checked song and query');
+ drop(repo[12]);const blocked=!!button('추가')?.disabled;addMembers(sort,[repo[12].id]);
+ verify(blocked&&sort.ids.length===2&&$('toast').textContent.includes('없습니다'),'428-06 no false success for removed song');
+ const pic='/9j/AA==';
+ listComposer([x.id]);press('사진');const token=pendingListPhoto.token;sel('input').value='New';window.receive('listArt',{token,picture:pic});press('저장');
+ verify(lists.at(-1).name==='New'&&lists.at(-1).picture===pic,'428-07 name during photo request');
+ listComposer([x.id]);press('사진');const stale=pendingListPhoto.token;listComposer([u.id],{name:'Second',artId:u.id});window.receive('listArt',{token:stale,picture:pic});press('저장');
+ verify(lists.at(-1).name==='Second'&&lists.at(-1).artId===u.id&&!lists.at(-1).picture,'428-08 stale photo does not replace new design');
+ save('One',[t.id,x.id]);save('Two',[alias.id]);combineLists();press('One');press('Two');sel('input').value='Trip';songTo(t);
+ verify(sheetType==='combine'&&sel('input').value==='Trip'&&!!button('선택한 목록 병합'),'430-01 merge selection and name');press('선택한 목록 병합');
+ const mix=lists.at(-1),stored=()=>pref('lists',[]).find(l=>l.name==='Trip');
+ verify(stored().ids.length===3&&stored().ids.includes(alias.id)&&stored().ids.includes(t.id)&&listItems(stored()).length===2,'428-09 two versions one playback slot');
+ mixSortPanel(mix);press('역순');press('확인');
+ verify(listItems(stored())[0].id===x.id&&stored().ids.length===3&&stored().ids.slice(1).includes(alias.id)&&stored().ids.slice(1).includes(t.id),'430-02 reverse by visible songs');
+ const n=lists.length;importList({name:'incoming.m3u8',text:'t7.flac\nt8.flac'});songTo(x);
+ verify(sheetType==='listConfirm','430-01 import survives skip');drop(repo[7]);
+ const safe=sheetType!=='listConfirm'&&lists.length===n;addMembers(mix,[repo[7].id]);
+ verify(safe&&!mix.ids.includes(repo[7].id)&&$('toast').textContent.includes('없습니다'),'430-03 invalidated import and menu on removal');
+ log('DONE')
+ }catch(e){log('FAIL '+e.message+' '+e.stack)}
+}})();

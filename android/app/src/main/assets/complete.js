@@ -114,10 +114,10 @@ let songFilter='all';
 const songFilters={all:'모든 곡',like:'좋아요',artist:'즐겨찾는 아티스트',linked:'가사 있음',absent:'가사 없음',lost:'연결 필요'};
 function filterSong(t){
  switch(songFilter){
- case 'like':return likes.has(t.id);
+ case 'like':return likedRecording(t.id);
  case 'artist':return starred(t);
- case 'linked':return link(t);
- case 'absent':return !link(t);
+ case 'linked':return !!lyricVersion(t);
+ case 'absent':return !lyricVersion(t);
  case 'lost':return t.missing;
  default:return true
  }
@@ -221,6 +221,7 @@ function chartPanel(key='count'){
 }
 function chartStrip(root){
  const section=node('section','localChart'),heading=node('h2','','내 음악 차트'),rail=node('div','chartRail'),items=chartItems('count');
+ rail.dataset.rail='chart|count';
  heading.append(btn('전체 보기',()=>chartPanel(),'right'));
  section.append(heading,rail);root.append(section);
  if(!items.length){rail.append(node('p','','음악을 들으면 재생 횟수가 많은 곡부터 표시됩니다.'));return}
@@ -229,28 +230,32 @@ function chartStrip(root){
  }
 }
 
-function coverSource(list,camera){
- try{
-  const target=list===null?{draft:true}:{i:lists.indexOf(list),name:list.name};
-  localStorage.setItem('photoTarget',JSON.stringify(target));send(camera?'listCamera':'listArt')
- }catch{toast('표지를 선택할 수 없습니다. 저장 공간을 확인하세요.')}
+let pendingListPhoto=null;
+function coverSource(camera,apply){
+ const token=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+ pendingListPhoto={token,apply};
+ send(camera?'listCamera':'listArt',{token})
 }
 function listComposer(keys,saved={}){
  const box=sheet('새 플레이리스트','newList'),name=node('input'),draft={ids:keys,artId:saved.artId,picture:saved.picture};
  name.placeholder='목록 이름';name.setAttribute('aria-label','목록 이름');name.maxLength=55;name.value=saved.name||'';
  const head=node('div','newListHead'),preview=node('i'),fields=node('div');
- fields.append(name,node('small','',keys.length+'곡 · 이 기기에만 저장'));head.append(preview,fields);box.append(head);
+ const count=node('small');
+ name.refreshMembership=()=>{
+  count.textContent=currentMembers(keys).length+'곡 · 이 기기에만 저장';
+  for(const b of grid.children)if(deletedRegistrations.has(b.dataset.art))b.remove()
+ };
+ fields.append(name,count);head.append(preview,fields);box.append(head);
  const sources=group(box);
  function pick(camera){
-  try{
-   localStorage.setItem('coverDraft',JSON.stringify({...draft,name:name.value}));
-   coverSource(null,camera)
-  }catch{toast('임시 저장에 실패했습니다.')}
+  coverSource(camera,picture=>{
+   draft.picture=picture;delete draft.artId;refresh()
+  })
  }
  sources.append(btn('자동',()=>select()),btn('사진',()=>pick(false),'folder'),btn('촬영',()=>pick(true),'camera'));
  const grid=node('div','designGrid');let pos=0;
  function select(artId){
-  draft.artId=artId;delete draft.picture;refresh()
+  pendingListPhoto=null;draft.artId=artId;delete draft.picture;refresh()
  }
  function refresh(){
   listPicture(preview,draft);
@@ -260,8 +265,8 @@ function listComposer(keys,saved={}){
  function page(){
   const end=Math.min(keys.length,pos+48);
   while(pos<end){
-   const t=lookup(keys[pos++]);if(!inShelf(t))continue;
-   const b=btn('',()=>select(t.id)),pic=node('i');art(pic,t);b.append(pic);b.dataset.art=t.id;b.setAttribute('aria-label',t.title);grid.append(b)
+   const key=keys[pos++],t=listArtwork(key);if(!t)continue;
+   const b=btn('',()=>select(key)),pic=node('i');art(pic,t);b.append(pic);b.dataset.art=key;b.setAttribute('aria-label',t.title);grid.append(b)
   }
   if(pos<keys.length){const b=action(box,'더 보기','down',()=>{b.remove();page()})}
   refresh()
@@ -269,14 +274,7 @@ function listComposer(keys,saved={}){
  const controls=group(box);
  controls.append(btn('취소',closeSheet),btn('저장',()=>saveList(null,name.value,keys,draft),'check','accent'));
  if(keys.length)box.append(node('h3','','수록곡 표지 선택'),grid);
- page()
-}
-function resumeCover(picture){
- const draft=pref('coverDraft',null);localStorage.removeItem('coverDraft');
- if(!draft||!Array.isArray(draft.ids))return;
- if(!picture&&sheetType==='newList')return;
- if(picture&&validDesign({picture})){draft.picture=picture;delete draft.artId}
- listComposer(draft.ids.filter(lookup),draft)
+ page();name.refreshMembership()
 }
 function miniTools(){
  const box=sheet('미니 플레이어','miniTools');
@@ -296,7 +294,9 @@ function creditsPanel(t){
 function showFacts(data){
  const root=$('factsBody');
  if(!root||data?.token!==root.token||data.id&&data.id!==root.track.id)return;
- const t=root.track;root.replaceChildren();
+ const t=root.track;
+ if(sheetType==='qualitySummary'){renderQuality(root,data);return}
+ root.replaceChildren();
  function fields(label,pairs){
   const list=node('dl','fileFacts');
   for(const [k,v] of pairs)if(v)list.append(node('dt','',k),node('dd','',String(v)));
@@ -316,11 +316,32 @@ function formatBadge(t){
  if(badge.dataset.fmt===fmt)return;
  badge.dataset.fmt=fmt;
  badge.replaceChildren(svg('wave'),document.createTextNode(fmt==='FLAC'||isDemo(t)?'무손실':fmt));
- badge.setAttribute('aria-label',fmt+' · 크레딧과 음질')
+ badge.setAttribute('aria-label',fmt+' · 음원 정보')
 }
 function mixSpan(mode,left,right,same){
  const shorter=Math.min(left,right);
  if(!mode||shorter<300)return 0;
  if(mode<0)return same||shorter<20000?0:Math.max(1000,Math.min(7000,Math.floor(shorter/25)));
  return Math.min(mode*1000,Math.floor(shorter/2))
+}
+
+function qualitySummary(track){
+ const box=sheet('음원 정보','qualitySummary'),root=node('div','qualityGrid');
+ root.id='factsBody';root.token=++factsToken;root.track=track;
+ root.setAttribute('aria-live','polite');box.append(root);
+ renderQuality(root,null);
+ action(box,'크레딧과 상세 정보','list',()=>creditsPanel(track));
+ action(box,'사운드 설정','settings',soundPanel);
+ send('facts',{id:track.id,token:root.token});
+}
+function renderQuality(root,data){
+ const unknown=data?'정보 없음':'확인 중…';
+ const hz=+data?.hz>0?(Number(data.hz)/1000).toLocaleString('ko-KR',{maximumFractionDigits:3})+' kHz':unknown;
+ const bits=+data?.bits>0?data.bits+' bit':unknown;
+ const fields=[['파일 형식',sourceFormat(root.track)],['비트 깊이',bits],['샘플링 주파수',hz]];
+ root.replaceChildren();
+ for(const [key,value] of fields){
+  const row=node('div');row.append(node('span','',key),node('b','',value));root.append(row);
+ }
+ root.append(node('small','',data?.unavailable?'일부 정보를 읽을 수 없습니다.':'원본 파일 기준 · 기기 출력과 다를 수 있습니다.'));
 }

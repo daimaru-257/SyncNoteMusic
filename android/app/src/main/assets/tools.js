@@ -1,32 +1,36 @@
 'use strict';
 // The maps in mobile.js are shared with backup, label filters and the catalog renderer.
 function updateCatalogLabels(next,changedRules=null){
- const prior=localStorage.getItem('labels');
- try{
-  localStorage.setItem('labels',JSON.stringify(next));
-  if(changedRules)localStorage.setItem('rules',JSON.stringify(changedRules));
- }catch{
-  if(prior===null)localStorage.removeItem('labels');else localStorage.setItem('labels',prior);
-  toast('저장 공간이 부족해 변경하지 못했습니다.');return false;
- }
+ if(!writeRecords(changedRules?{labels:next,rules:changedRules}:{labels:next}))return false;
  for(const k of Object.keys(labels))delete labels[k];
  Object.assign(labels,next);shelfCache=null;
  if(changedRules){
-  const index=rules.indexOf(inside?.rule);
-  rules.splice(0,rules.length,...changedRules);
-  if(index>=0)inside.rule=rules[index];
+  // Keep references held by other tabs and nested history alive.
+  changedRules.forEach((rule,i)=>Object.assign(rules[i],rule));
  }
  scheduleBackup();renderLibrary(true);return true;
 }
-function batchLabels(keys){
- const box=sheet(keys.length+'곡 · 별점과 태그','batchLabels');
+function labelTargets(keys){
+ const selected=playbackKeys(keys);
+ const targets=new Map();
+ for(const key of selected){
+  const related=registrationGroups.get(recordingId(key))||[key];
+  for(const k of related)if(k===key||visibleEntry(lookup(k)))targets.set(k,key)
+ }
+ return {selected,targets}
+}
+function batchLabels(keys,draft=null){
+ const {selected,targets}=labelTargets(keys);
+ const linked=targets.size>selected.length;
+ const box=sheet(selected.length+'곡 · 별점과 태그','batchLabels',[...targets.keys()]);
+ if(linked)box.append(node('p','','같은 파일의 표시된 등록에도 별점 변경과 태그 제거를 적용합니다. 새 태그는 선택한 등록에만 추가합니다. 가사와 편집본은 유지됩니다.'));
  const rate=node('select'),add=node('input'),remove=node('input');
  rate.setAttribute('aria-label','일괄 별점');rate.append(new Option('기존 별점 유지',-1),new Option('별점 지우기',0));
  for(let n=1;n<=5;n++)rate.append(new Option('★'.repeat(n)+'  '+n+'점',n));
  add.placeholder='추가할 태그 · 쉼표로 구분';remove.placeholder='제거할 태그 · 쉼표로 구분';
  box.append(node('h3','','별점'),rate,node('h3','','태그 추가'),add,node('h3','','태그 제거'),remove);
  const chips=node('div','chips');box.append(chips);
- pageActions(chips,tagChoices(keys.map(lookup).filter(Boolean)),name=>{
+ pageActions(chips,tagChoices(selected.map(lookup).filter(Boolean)),name=>{
   const b=btn('#'+name,()=>{
    const values=splitTags(remove.value),idx=values.findIndex(t=>normalizeTerm(t)===normalizeTerm(name));
    if(idx<0)values.push(name);else values.splice(idx,1);remove.value=values.join(', ');remove.oninput();
@@ -36,22 +40,41 @@ function batchLabels(keys){
   const drop=new Set(splitTags(remove.value).map(normalizeTerm));
   for(const chip of chips.querySelectorAll('[data-tag]'))markPick(chip,drop.has(chip.dataset.tag));
  };
+ if(draft){
+  rate.value=draft.rate;add.value=draft.add;remove.value=draft.remove;remove.oninput()
+ }
+ // A refresh may split or merge files without removing a single id.
+ // Validate both the affected registration and which selected song owns it.
+ function stable(){
+  const live=labelTargets(keys).targets;
+  if(live.size===targets.size&&[...targets].every(([k,owner])=>live.get(k)===owner))return true;
+  if(keys.every(k=>lookup(k)))batchLabels(keys,{rate:rate.value,add:add.value,remove:remove.value});
+  else closeSheet();
+  toast('보관함이 바뀌었습니다. 변경할 곡을 다시 확인해 주세요.');return false
+ }
  group(box).append(btn('취소',closeSheet),btn('변경 확인',()=>{
+  if(!stable())return;
   const plus=splitTags(add.value),drop=new Set(splitTags(remove.value).map(normalizeTerm));
   if(plus.some(s=>drop.has(normalizeTerm(s))))return toast('같은 태그를 추가하고 제거할 수 없습니다.');
-  const next={...labels};let count=0;
-  for(const k of keys){
+  const next={},modified=new Set(),changed=new Set();let edits=0;
+  for(const [k,chosen] of targets){
    const prev=labels[k]||{rating:0,tags:[]};
-   const tags=splitTags([...prev.tags,...plus].join(',')).filter(s=>!drop.has(normalizeTerm(s)));
+   const tags=splitTags([...prev.tags,...(k===chosen?plus:[])].join(',')).filter(s=>!drop.has(normalizeTerm(s)));
    const rating=+rate.value<0?prev.rating:+rate.value;
    if(!validLabel({tags,rating}))return toast('곡당 24개, 태그당 30자를 넘는 항목이 있습니다.');
    if(prev.rating===rating&&tags.join()===prev.tags.join())continue;
    if(tags.length||rating)next[k]={rating,tags};else delete next[k];
-   count++;
+   modified.add(k);changed.add(chosen);edits++;
   }
+  const count=changed.size;
   if(!count)return toast('변경되는 곡이 없습니다.');
-  confirmSheet(count+'곡에 다음 변경을 적용할까요?\n'+[+rate.value<0?'':+rate.value?rate.value+'점':'별점 삭제',plus.length?'추가  '+plus.join(', '):'',drop.size?'제거  '+remove.value:''].filter(Boolean).join('\n'),()=>{
-   if(updateCatalogLabels(next))toast(count+'곡을 수정했습니다.');
+  confirmSheet(count+(linked?'곡의 등록 '+edits+'개':'곡')+'에 다음 변경을 적용할까요?\n'+[+rate.value<0?'':+rate.value?rate.value+'점':'별점 삭제',plus.length?'추가  '+plus.join(', '):'',drop.size?'제거  '+remove.value:''].filter(Boolean).join('\n'),()=>{
+   if(!stable())return;
+   const merged={...labels};
+   for(const k of modified){
+    if(next[k])merged[k]=next[k];else delete merged[k]
+   }
+   if(updateCatalogLabels(merged))toast(count+'곡을 수정했습니다.');
   });
  },'check','accent'));
 }
@@ -59,6 +82,22 @@ function manageTags(){
  const box=sheet('태그 관리','tags'),names=splitTags([...tagChoices(tracks),...rules.flatMap(r=>r.tags)].join(',')).sort(collator.compare);
  box.append(node('p','',names.length?'이름을 변경할 태그를 선택하세요. 기존 태그 이름을 입력하면 하나로 합칩니다. 스마트 목록의 태그 조건도 바뀝니다.':'곡 옆 더 보기에서 태그를 먼저 추가하세요.'));
  pageActions(box,names,t=>action(box,'#'+t,'pen',()=>renameTag(t,names)));
+}
+// Only rewrite explicit tag references. Leave free-text queries untouched.
+function retargetTag(old,name,retag){
+ const seen=new Set();
+ function visit(page){
+  if(!page||seen.has(page))return;
+  seen.add(page);
+  if(page.discovery==='tag'&&normalizeTerm(page.term)===old){
+   page.term=name;page.name='#'+name
+  }
+  if(page.advanced?.tag)page.advanced.tag=retag(splitTags(page.advanced.tag)).join(', ');
+  visit(page.inside);visit(page.parent);visit(page.category);visit(page.listParent);
+  if(page.feed==='all'&&page.parent?.inside?.discovery==='tag')page.name=page.parent.inside.name
+ }
+ visit(snapshotShelf());for(const s of librarySlots.values())visit(s);
+ renderLibrary(true);savePlace()
 }
 function renameTag(from,names){
  const old=normalizeTerm(from),box=sheet('#'+from+' 변경','renameTag'),field=node('input');
@@ -78,7 +117,7 @@ function renameTag(from,names){
    affected++;return {...r,tags:retag(r.tags)};
   });
   confirmSheet(count+'곡과 스마트 목록 '+affected+'개의 #'+from+' 태그를 #'+name+(existing?' 태그로 병합할까요?':' 태그로 변경할까요?'),()=>{
-   if(updateCatalogLabels(next,revised))manageTags();
+   if(updateCatalogLabels(next,revised)){retargetTag(old,name,retag);manageTags()}
   });
  },'check','accent'));
  box.append(node('h3','','기존 태그로 병합'));

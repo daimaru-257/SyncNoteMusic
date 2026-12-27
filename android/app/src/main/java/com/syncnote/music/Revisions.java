@@ -53,6 +53,31 @@ final class Revisions {
         }
         throw new IOException();
     }
+    // A timestamp is a storage slot, not proof that two edits are identical.
+    // Keep the source time when moving an edit so repeat imports are idempotent.
+    void merge(JSONObject incoming)throws Exception{
+        long requested=incoming.getLong("when");
+        long source=incoming.optLong("sourceWhen",requested);
+        if(source<1000000000000L||source>9999999999900L)source=requested;
+        String name=incoming.optString("name","");
+        int named=0;
+        for(File f:files()){
+            long saved=date(f);
+            JSONObject local=get(f);
+            if(!local.optString("name","").isEmpty())named++;
+            if(local.optLong("sourceWhen",saved)==source &&
+               name.equals(local.optString("name","")) &&
+               incoming.getInt("delta")==local.getInt("delta") &&
+               incoming.getString("raw").equals(local.getString("raw")))return;
+        }
+        if(!name.isEmpty()&&named>=12)throw new Backup.HistoryFull();
+        long target=requested;
+        while(new File(folder,target+".gz").exists()){
+            if(++target>9999999999900L)throw new Backup.HistoryFull();
+        }
+        if(target!=requested)incoming.put("sourceWhen",source).put("when",target);
+        install(incoming);
+    }
     void install(JSONObject o)throws Exception{
         folder.mkdirs();
         long now=o.getLong("when");

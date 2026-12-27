@@ -10,9 +10,9 @@ function refreshCurated(kind){
 function openCurated(kind,period=''){
  if(!Object.prototype.hasOwnProperty.call(mixNames,kind))return;
  closeSide();closeSheet();clearTimeout(searchTimer);
- const parent=snapshotShelf();
+ const parent=snapshotShelf(),originTab=musicDestination();
  if(kind==='replay')replayRows=null;
- tab=5;inside={curated:kind,name:mixNames[kind],parent,period};
+ tab=5;inside={curated:kind,name:mixNames[kind],parent,period,originTab};
  awayScroll=pendingShelf=null;
  $('searchbox').hidden=true;$('query').value='';renderLibrary();
  refreshCurated(kind)
@@ -20,14 +20,24 @@ function openCurated(kind,period=''){
 function receiveReplay(data){
  if(!Array.isArray(data))return;
  replayRows=data.slice(0,3000);
- if(inside?.curated==='replay')renderLibrary(true)
+ if(inside?.curated==='replay'||inside?.feed==='replay')requestShelfUpdate()
+}
+function favoriteSongs(items){
+ const result=[],seen=new Set();
+ for(const t of items){
+  const ref=recordingId(t.id);
+  if(seen.has(ref)||!visibleEntry(t))continue;
+  const liked=lookup(likedRegistration(t.id));if(!liked)continue;
+  seen.add(ref);result.push(favoriteVersion(t))
+ }
+ return result
 }
 function makeMixes(items,stats){
  const count=t=>Number(stats['count.'+t.id])||0,last=t=>Number(stats['last.'+t.id])||0;
  const available=items.filter(t=>!t.missing&&!t.temporary&&inShelf(t));
- const favorites=items.filter(t=>likes.has(t.id)&&!t.temporary&&inShelf(t));
+ const favorites=favoriteSongs(items);
  const artists=new Set(),genres=new Set();
- for(const t of available)if(likes.has(t.id)||starred(t)||count(t)>1){
+ for(const t of available)if(likedRecording(t.id)||starred(t)||count(t)>1){
   if(t.artist)artists.add(artistKey(t));
   if(t.genre)genres.add(normalizeTerm(t.genre))
  }
@@ -42,10 +52,10 @@ function makeMixes(items,stats){
  const discover=fresh.flat().slice(0,25);
  const sing=[];
  for(const t of available){
-  if(link(t))sing.push(t);
+  const selected=lyricVersion(t);if(selected)sing.push(selected);
   if(sing.length===25)break
  }
- sing.sort((a,b)=>Number(likes.has(b.id))-Number(likes.has(a.id))||last(b)-last(a));
+ sing.sort((a,b)=>Number(likedRecording(b.id))-Number(likedRecording(a.id))||last(b)-last(a));
  return {favorites,rotation,discover,rewind,sing}
 }
 function mixCover(kind,items,label){
@@ -134,19 +144,24 @@ function replayData(rows,items,period){
  const records=[],months=new Set(),years=new Set();
  for(const row of rows){
   if(typeof row!=='string'||!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]) ([01]\d|2[0-3]):[0-5]\d /.test(row))continue;
-  const t=index.get(row.slice(17));if(!t)continue;
+  const t=historyTrack(row.slice(17),index);if(!t)continue;
   records.push({t,date:row.slice(0,10)});years.add(row.slice(0,4));months.add(row.slice(0,7))
  }
  const periods=['all'];
  for(const year of [...years].sort().reverse())periods.push(year,...[...months].filter(m=>m.startsWith(year)).sort().reverse());
- if(!periods.includes(period))period=periods[1]||'all';
+ // A saved period may temporarily have no visible tracks. Never borrow another period.
+ if(!periods.includes(period)){
+  if(/^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/.test(period))periods.push(period);
+  else period=periods[1]||'all'
+ }
  const days=new Set(),songs=new Map(),artists=new Map(),albums=new Map();let plays=0;
  function inc(map,key,t){if(!map.has(key))map.set(key,{t,n:0});map.get(key).n++}
  for(const {t,date} of records){
   if(period!=='all'&&!date.startsWith(period))continue;
-  plays++;days.add(date);inc(songs,t.id,t);
-  if(t.artist)inc(artists,artistKey(t),t);
-  if(t.album)inc(albums,albumKey(t),t)
+  plays++;days.add(date);inc(songs,recordingId(t.id),t);
+  const live=index.get(recordingId(t.id));
+  if(live.artist)inc(artists,artistKey(live),live);
+  if(live.album)inc(albums,albumKey(live),live)
  }
  const rank=m=>[...m.values()].sort((a,b)=>b.n-a.n);
  return {period,periods,plays,days:days.size,songs:rank(songs),artists:rank(artists),albums:rank(albums)}
@@ -166,7 +181,7 @@ function replayPage(root){
  period.value=report.period;period.onchange=()=>{inside.period=period.value;renderLibrary()};
  top.append(node('h1','',mixNames.replay),node('b','periodTitle','감상 기간'),period);root.append(top);
  if(!report.plays){
-  root.append(node('p','empty','이 보관함에서 음악을 재생하면 연도별·월별 감상 기록이 여기에 표시됩니다.'),btn('보관함 열기',()=>musicGo('library'),'books'));return
+  root.append(node('p','empty',report.period==='all'?'이 보관함에서 음악을 재생하면 연도별·월별 감상 기록이 여기에 표시됩니다.':periodLabel(report.period)+'에 표시할 감상 기록이 없습니다.'),btn('보관함 열기',()=>musicGo('library'),'books'));return
  }
  const tracks=report.songs.map(x=>x.t);displayed=tracks;
  const banner=node('section','replayHero'),copy=node('div','replayCopy'),metrics=node('div','replayMetrics');

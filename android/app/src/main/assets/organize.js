@@ -51,7 +51,8 @@ function changeLibraryView(change){
  renderLibrary(true);return true;
 }
 function hideSelection(items,hide=true,after=null){
- const keys=items.filter(t=>!isDemo(t)&&inShelf(t)===hide).map(t=>t.id);
+ const targets=hide?libraryEntries(items):items;
+ const keys=targets.filter(t=>!isDemo(t)&&(hide?inShelf(t):hiddenSongs.has(t.id))).map(t=>t.id);
  if(!keys.length)return toast('변경할 내 음악이 없습니다.');
  const perform=()=>{
   const next=new Set(hiddenSongs);
@@ -160,7 +161,7 @@ function aliasPanel(){
 }
 function formatOf(t){return (t.file||'').match(/\.([a-z0-9]{1,8})$/i)?.[1].toLowerCase()||''}
 function fileStem(t){return (t.file||'').split(/[\\/]/).pop().replace(/\.[a-z0-9]{1,8}$/i,'').trim()}
-function gapsFor(t,lyrics=link(t)){
+function gapsFor(t,lyrics=!!lyricVersion(t)){
  const missing=[];
  if(!t.title?.trim()||!t.edited&&normalizeTerm(t.title)===normalizeTerm(fileStem(t)))missing.push('제목 확인');
  if(!t.artist?.trim()||t.artist==='알 수 없는 아티스트')missing.push('아티스트');
@@ -217,7 +218,7 @@ function duplicatePanel(exact=null){
   const card=node('div','duplicateCard');box.append(card);
   card.append(node('h3','',titleOf(grouped[0])));
   for(const t of grouped){
-   const detail=[short(t.duration),formatOf(t).toUpperCase(),t.bytes>0?(t.bytes/1048576).toFixed(1)+' MB':'',link(t)?'가사':'',likes.has(t.id)?'좋아요':''].filter(Boolean).join(' · ');
+   const detail=[short(t.duration),formatOf(t).toUpperCase(),t.bytes>0?(t.bytes/1048576).toFixed(1)+' MB':'',link(t)?'가사':'',likedRecording(t.id)?'좋아요':''].filter(Boolean).join(' · ');
    libraryRow(card,t.file||t.title,detail+(t.folder?'\n폴더  '+t.folder:''),()=>trackMenu(t),'상세');
   }
   action(card,'남길 곡 선택','check',()=>{
@@ -258,7 +259,7 @@ function fieldChoice(box,label,choices,value){
  el.value=value;wrap.append(el);box.append(wrap);return el;
 }
 function batchInfoPanel(items,extract=false){
- const box=sheet(extract?'파일명에서 곡 정보 추출':'여러 곡 정보 편집','organize');
+ const box=sheet(extract?'파일명에서 곡 정보 추출':'여러 곡 정보 편집','organize',items.map(t=>t.id));
  if(!items.length)return;
  box.append(node('p','tiny',items.length+'곡 · 원본 파일은 유지됩니다. 바뀔 항목을 확인하고 적용하세요.'));
  const fields={};let mode,strip;
@@ -313,7 +314,7 @@ function batchInfoPanel(items,extract=false){
  refresh();
 }
 function coverPanel(items){
- const box=sheet('표지 일괄 적용','organize');
+ const box=sheet('표지 일괄 적용','organize',items.map(t=>t.id));
  const custom=items.filter(t=>t.custom),ids=items.map(t=>t.id);
  box.append(node('p','',items.length+'곡에 같은 사진을 적용합니다. 이 중 '+custom.length+'곡에는 이미 직접 지정한 표지가 있습니다.'));
  box.append(node('p','tiny','한 번에 최대 500곡 · 사진 16MB 이하 · 직접 지정한 표지 총 96MB 이내. 원본 음원의 표지는 그대로 유지됩니다.'));
@@ -336,18 +337,19 @@ function matchesAdvanced(t,f){
  if(f.ext&&formatOf(t)!==f.ext)return false;
  if(f.min!==''&&f.min!=null&&!(t.duration>=Number(f.min)*1000))return false;
  if(f.max!==''&&f.max!=null&&!(t.duration<=Number(f.max)*1000))return false;
- if(f.star&&(labels[t.id]?.rating||0)<Number(f.star))return false;
- if(f.tag&& !splitTags(f.tag).every(tag=>(labels[t.id]?.tags||[]).some(x=>normalizeTerm(x)===normalizeTerm(tag))))return false;
- if(f.lyrics&&!!link(t)!==(f.lyrics==='yes'))return false;
+ if(f.star&&(recordingLabels(t.id)?.rating||0)<Number(f.star))return false;
+ if(f.tag&& !splitTags(f.tag).every(tag=>(recordingLabels(t.id)?.tags||[]).some(x=>normalizeTerm(x)===normalizeTerm(tag))))return false;
+ if(f.lyrics&&!!lyricVersion(t)!==(f.lyrics==='yes'))return false;
  if(f.cover&&!!(t.cover||isDemo(t))!==(f.cover==='yes'))return false;
- if(f.status==='lost'&&!t.missing||f.status==='ok'&&t.missing||f.status==='liked'&&!likes.has(t.id)||f.status==='edited'&&!t.edited)return false;
+ if(f.status==='lost'&&!t.missing||f.status==='ok'&&t.missing||f.status==='liked'&&!likedRecording(t.id)||f.status==='edited'&&!t.edited)return false;
  return true;
 }
 function advancedPanel(initial={}){
  const box=sheet('상세 검색','organize'),fields={},area=node('div','advancedGrid');
  const bar=group(box),apply=btn('결과 보기',()=>{
   const f=read();if(+f.min<0||+f.max<0||f.max!==''&&+f.min>+f.max)return toast('재생 길이 범위를 확인하세요.');
-  closeSheet();chooseView('library');tab=4;inside={name:'상세 검색',advanced:f};$('query').value='';$('searchbox').hidden=true;renderLibrary();
+  const parent=inside?.advanced?inside.parent:snapshotShelf(),originTab=musicDestination();
+  closeSheet();chooseView('library');tab=4;inside={name:'상세 검색',advanced:f,parent,originTab};$('query').value='';$('searchbox').hidden=true;renderLibrary();
  },'search','accent');
  bar.append(btn('초기화',()=>advancedPanel()),apply);
  box.append(node('p','tiny','현재 보관함에서 입력한 조건을 모두 만족하는 곡을 찾습니다.'),area);
@@ -376,7 +378,7 @@ function catalogueCSV(items,paths=false){
  if(paths)headings.push('폴더');
  const lines=[headings.map(csvCell).join(',')];
  for(const t of items){
-  const row=[t.title,t.artist,credited(t),t.album,t.duration,t.file,formatOf(t),t.bytes>0?t.bytes:'',labels[t.id]?.rating||0,(labels[t.id]?.tags||[]).join(' / '),likes.has(t.id)?'Y':'N',link(t)?'Y':'N',t.cover||isDemo(t)?'Y':'N',t.temporary?(t.missing?'읽기 권한 필요':'임시 접근'):t.missing?'연결 끊김':'연결됨',inShelf(t)?'표시':'제외'];
+  const row=[t.title,t.artist,credited(t),t.album,t.duration,t.file,formatOf(t),t.bytes>0?t.bytes:'',recordingLabels(t.id)?.rating||0,(recordingLabels(t.id)?.tags||[]).join(' / '),likedRecording(t.id)?'Y':'N',lyricVersion(t)?'Y':'N',t.cover||isDemo(t)?'Y':'N',t.temporary?(t.missing?'읽기 권한 필요':'임시 접근'):t.missing?'연결 끊김':'연결됨',recordingVisible(t)?'표시':'제외'];
   if(paths)row.push(t.folder||'');lines.push(row.map(csvCell).join(','));
  }
  return '\uFEFF'+lines.join('\r\n')+'\r\n';

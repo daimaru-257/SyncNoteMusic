@@ -1,0 +1,9 @@
+const mk=(i,folder,file='Song.flac')=>({...repo[i],folder,file,title:'S'+i,album:'Disc'+i,artist:'Group'});
+const songA=mk(1,'내장 저장소/1234-ABCD/Music'),songB=mk(3,'1234-ABCD/Music'),songC=mk(4,'1234-ABCD/'),songD=mk(5,'내장 저장소/'),songE=mk(7,'내장 저장소/Music');
+const bank=[only,songA,songB,songC,songD,songE];cat(bank);
+const twins=[mk(8,'내장 저장소/Same','Alpha.mp3'),mk(9,'내장 저장소/Same','Alpha.mp3'),mk(10,'내장 저장소/Same','Beta.mp3'),mk(11,'내장 저장소/Same','Beta.mp3')];
+cat([...bank,...twins]);home();
+const msg={name:'mix.m3u8',text:'#EXTM3U\nSame/Alpha.mp3\nSame/Beta.mp3\nMusic/Song.flac\n'};
+const transit=key=>{data.id=key;window.receive('state',{...data,queue:[only.id,songA.id,songB.id],playing:true})};
+const selectCandidate=k=>[...$('content').querySelectorAll('button')].find(b=>b.textContent.includes(k)).click();
+

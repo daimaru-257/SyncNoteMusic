@@ -38,13 +38,7 @@ function layerPanel(){
   const {mask,lead}=layerPrefs();
   controls.replaceChildren(node('h3','','표시할 줄'));
   const enabled=group(controls),primary=[];
-  const available=[true,false,false],reading=twoLineReading();
-  for(const r of doc.rows){
-   const [,a,b]=layersOf(r);
-   if(a||b&&reading&&r.text.split('||').length===2)available[1]=true;
-   if(b&&(!reading||r.text.split('||').length>2))available[2]=true;
-   if(available[1]&&available[2])break
-  }
+  const available=availableLyricLayers();
   layerNames.forEach((name,i)=>{
    const bit=1<<i,on=!!(mask&bit);
    const b=btn(name,()=>{
@@ -195,4 +189,45 @@ function pinEditor(){
    prefs.pinSequence=keys.concat(rest);renderLibrary(true)
   }
  })
+}
+
+function availableLyricLayers(){
+ const available=[true,false,false],reading=twoLineReading();
+ for(const r of doc.rows){
+  const [,a,b]=layersOf(r,reading);
+  if(a)available[1]=true;
+  if(b)available[2]=true;
+  if(available[1]&&available[2])break;
+ }
+ return available;
+}
+function quickLyricLayers(){
+ const box=sheet('가사 표시','quickLayers'),available=availableLyricLayers();
+ const toggles=node('div','layerToggles');box.append(toggles);
+ const choices=[];
+ function sync(){
+  const {mask}=layerPrefs();
+  for(const [button,bit] of choices){
+   const on=!!(mask&bit);
+   button.setAttribute('aria-pressed',String(on));
+   button.classList.toggle('on',on);
+  }
+ }
+ for(const i of [1,2]){
+  if(!available[i])continue;
+  const bit=1<<i;
+  const button=btn(layerNames[i],()=>{
+   const {lead,mask}=layerPrefs();
+   let next=mask^bit;
+   if(!available.some((v,n)=>v&&(next&(1<<n))))next|=1;
+   const shown=[lead,0,1,2].find(n=>available[n]&&(next&(1<<n)));
+   prefs.layerView={mask:next,lead:shown};store('prefs',prefs);
+   stopBrowsing();renderLines();paint(true);sync();
+  },'check');
+  choices.push([button,bit]);toggles.append(button);
+ }
+ if(!choices.length)toggles.append(node('small','','발음·번역이 없는 가사입니다.'));
+ sync();
+ action(box,'가사 표시 설정','settings',layerPanel);
+ if(!doc.rows.length)action(box,'가사 연결','add',()=>pickLyrics(song));
 }

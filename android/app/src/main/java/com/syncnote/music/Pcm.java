@@ -10,7 +10,7 @@ import java.io.IOException;
 import java.util.function.BooleanSupplier;
 
 /** Sample a bounded region, using presentation timestamps so codec pre-roll is excluded. */
-final class Pcm {
+class Pcm {
     final int[] peaks;
     long count;
     double sum;
@@ -35,10 +35,12 @@ final class Pcm {
         }
     }
     static Pcm read(Context ctx,Catalog.Song song,long startMs,int durationMs,int bins,BooleanSupplier cancel)throws Exception{
+        return decode(ctx,song,startMs,durationMs,new Pcm(bins),cancel);
+    }
+    static Pcm decode(Context ctx,Catalog.Song song,long startMs,int durationMs,Pcm result,BooleanSupplier cancel)throws Exception{
         MediaExtractor ex=new MediaExtractor();
         MediaCodec codec=null;
         long start=1000L*startMs,span=1000L*durationMs;
-        Pcm result=new Pcm(bins);
         try{
             if(song.uri.isEmpty()){
                 try(AssetFileDescriptor fd=ctx.getAssets().openFd("demo"+song.id.substring(1)+".wav")){
@@ -51,7 +53,8 @@ final class Pcm {
                 if(m!=null&&m.startsWith("audio/")){ex.selectTrack(i);format=f;mime=m;break;}
             }
             if(format==null||span<=0)throw new IOException();
-            ex.seekTo(start,MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+            boolean streaming=result instanceof StreamLoop;
+            ex.seekTo(streaming?Math.max(0,start-300000):start,MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
             boolean raw="audio/raw".equals(mime),eof=false,done=false;
             ByteBuffer buf=raw?ByteBuffer.allocateDirect(524288):null;
             if(!raw){codec=MediaCodec.createDecoderByType(mime);codec.configure(format,null,null,0);codec.start();}
@@ -83,6 +86,9 @@ final class Pcm {
                 }
                 int encoding=pcm.containsKey(MediaFormat.KEY_PCM_ENCODING)?pcm.getInteger(MediaFormat.KEY_PCM_ENCODING):AudioFormat.ENCODING_PCM_16BIT;
                 if(buf!=null)result.accept(buf,encoding,pcm.getInteger(MediaFormat.KEY_CHANNEL_COUNT),pcm.getInteger(MediaFormat.KEY_SAMPLE_RATE),pts,start,span);
+                // Streaming waits for bounded sink space. Watch for no progress,
+                // rather than expiring during a valid multi-minute pass.
+                if(streaming&&buf!=null&&buf.hasRemaining())until=SystemClock.elapsedRealtime()+15000;
                 if(index>=0)codec.releaseOutputBuffer(index,false);
             }
             if(result.count==0)throw new IOException();

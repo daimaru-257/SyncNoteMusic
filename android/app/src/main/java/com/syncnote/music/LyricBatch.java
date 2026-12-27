@@ -50,10 +50,10 @@ final class LyricBatch {
         return linked+"곡 연결 · "+(ids.length()-linked-failed)+"곡 건너뜀 · "+failed+"곡 실패";
     }
     int export(JSONArray ids,JSONObject edits)throws Exception{
-        int count=0;long total=0;Set<String> names=new HashSet<>();
+        int count=0;long total=0;Set<String> names=new HashSet<>(),written=new HashSet<>();
         try(ZipOutputStream out=new ZipOutputStream(new BufferedOutputStream(new FileOutputStream(file("export.zip"))))){
             for(int i=0;i<ids.length();i++){
-                String id=ids.getString(i);Catalog.Song t=library.songs.get(id);if(t==null)continue;
+                String id=ids.getString(i);Catalog.Song t=library.songs.get(id);if(t==null||!written.add(id))continue;
                 String raw=edits.has(id)?edits.getString(id):library.lyrics(id);
                 if(raw.trim().isEmpty())continue;
                 String ext=raw.trim().matches("(?is)^(?:<\\?xml\\b.*?\\?>\\s*)?<(?:\\w+:)?tt[\\s>].*")?".ttml":raw.trim().startsWith("WEBVTT")?".vtt":raw.contains(" --> ")?".srt":".lrc";

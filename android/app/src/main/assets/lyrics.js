@@ -120,7 +120,7 @@ function cueBody(body,vtt){
 function parseLyrics(source){
   if(/^\s*(?:<\?xml\b|<!DOCTYPE\b|<(?:\w+:)?tt[\s>])/i.test(source)&&typeof parseTTML==='function')return parseTTML(source);
   const raw=source.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
-  const rows=[],notes=[],noteKeys=new Map(),meta=[],cueSources=[],lines=raw.split('\n');
+  const rows=[],notes=[],noteKeys=new Map(),meta=[],cueSources=[],skippedCues=[],lines=raw.split('\n');
   const vtt=/^\s*WEBVTT\b/.test(raw);
   const sub=vtt||/^\s*\d+:\d+[:.,\d]*\s*-->/m.test(raw);
   const subTime=s=>parseTime(/^\d+:\d\d:\d\d$/.test(s.trim())?s.trim()+'.000':s);
@@ -146,7 +146,7 @@ function parseLyrics(source){
        const identity=k<0?part:block.slice(0,k+1).join('\n');
        noteKeys.set(note,JSON.stringify([message,identity,previous>a?previous:null]));
       };
-      if(!isFinite(a)||!isFinite(b)||b<=a){problem('번째 자막의 시간을 읽을 수 없습니다.');continue}
+      if(!isFinite(a)||!isFinite(b)||b<=a){skippedCues.push(id);problem('번째 자막의 시간을 읽을 수 없습니다.');continue}
       // Another cue timing line inside the body means the separator was lost.
       // A literal arrow or a multiline caption alone is not a cue boundary.
       if(block.slice(k+1).some(line=>{
@@ -203,7 +203,7 @@ function parseLyrics(source){
     voices.set(voice,i);
     row.others=[...voices.values()].filter(k=>k!==i&&(view.rows[k].start===row.start||(view.rows[k].until??view.rows[k].end)>row.start));
   });
-  return {raw,...view,meta,notes,noteKeys,cueSources,sub,vtt,adjust,title,artist};
+  return {raw,...view,meta,notes,noteKeys,cueSources,skippedCues,sub,vtt,adjust,title,artist};
 }
 // A timestamp ends the preceding span and anchors the next one. Empty
 // spans mark gaps. A visible word must have positive duration.
@@ -229,7 +229,7 @@ function timedSpans(text,start,stop,issue,emit=null,limit=Infinity,shift=0){
 function exceedsTrack(r,sub,start,limit){
  return start>limit||start===limit&&(sub||!!r.text.trim());
 }
-function diagnose(doc,delta,length,{editing=false}={}){
+function diagnose(doc,delta,length,{editing=false,reading=false}={}){
  const messages=doc.notes.slice(),bad=new Set(),details=[];
  const shift=doc.adjust+delta,limit=length?length-shift:Infinity;
  const voices=new Map(),ends=new Map();
@@ -248,7 +248,7 @@ function diagnose(doc,delta,length,{editing=false}={}){
   if(!doc.sub){
    const parts=r.text.replace(duetTag,'').split('||');
    parts.forEach((text,k)=>{
-    const label=k===0?'원문':k===parts.length-1?'번역':'발음';
+    const label=k===0?'원문':k===parts.length-1&&!(reading&&parts.length===2)?'번역':'발음';
     const issue=(msg,absolute=false)=>report(parts.length>1?label+' · '+msg:msg,absolute,'word');
     if(!text.includes('<'))return;
     timedSpans(text,r.start,boundary,issue,null,limit,shift);
@@ -270,8 +270,8 @@ function diagnose(doc,delta,length,{editing=false}={}){
 }
 // All export actions use the same diagnostics as editor preview and commit.
 // Plain line formats can keep a source warning. TTML needs real time spans.
-function exportCheck(d,offset,length,format){
- const result=diagnose(d,offset,length);
+function exportCheck(d,offset,length,format,reading=false){
+ const result=diagnose(d,offset,length,{reading});
  const issue=result.details.find(x=>x.kind==='time'||x.kind==='word');
  if(format==='ttml'&&issue)throw Error((issue.i+1)+'번째 줄 · '+issue.msg);
  return result;
@@ -303,6 +303,7 @@ function validateLyricEdit(before,previousOffset,raw,offset,length,policy={}){
  if(!Number.isSafeInteger(offset))throw Error('보정값을 확인하세요.');
  // Restores must reproduce the original, even a partially malformed import.
  if(policy.restore)return next;
+ if(policy.converted&&before.skippedCues?.length)throw Error('시간 오류가 있는 자막을 먼저 수정하세요.');
  if(!next.rows.length)throw Error('적용할 시간 가사가 없습니다.');
  if(policy.expected!=null&&next.rows.length!==policy.expected)
   throw Error('예상한 가사 줄 수와 다릅니다. 시간 태그를 확인하세요.');

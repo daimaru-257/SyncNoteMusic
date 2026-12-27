@@ -36,7 +36,7 @@ function repairPairs(all,protectedIDs){
 }
 function protectedSongs(){
  const keys=new Set([id,...hiddenSongs,...libraryView.orders.flatMap(x=>x.ids),...likes,...Object.keys(marks),...Object.keys(labels),...Object.keys(lyricStyles),...Object.keys(trims),...lists.flatMap(l=>l.ids)]);
- for(const k of [...Object.keys(localStorage),...transientDrafts.keys()])if(k.includes('.'))keys.add(k.split('.')[1]);
+ for(const k of [...recordKeys(),...transientDrafts.keys()])if(k.includes('.'))keys.add(k.split('.')[1]);
  return keys;
 }
 function repairPreview(){
@@ -65,19 +65,66 @@ function repairPreview(){
 // A native atomic checkpoint supplements WebView's asynchronous storage.
 let pendingDraft=null;
 function checkpoint(key,value){
+ if(value!==null&&window.Android.checkpointAt){
+  try{return Android.checkpointAt(key,JSON.stringify(value),generation)}catch{return false}
+ }
  try{return window.Android.checkpoint?.(key,value===null?'':JSON.stringify(value))??true}
  catch{return false}
 }
 function draftList(){
- const all=new Set([...Object.keys(localStorage),...transientDrafts.keys()]);
+ const all=new Set([...recordKeys(),...transientDrafts.keys()]);
  return [...all].filter(k=>/^(draft|tap|line|words)\./.test(k)&&lookup(k.split('.')[1]));
 }
 function offerDrafts(){
- try{
-  const saved=JSON.parse(window.Android.lastDraft?.()||'null');
-  if(saved&&dataKey.test(saved.key)&&validBackup({prefs,[saved.key]:saved.value})){
-   if(!store(saved.key,saved.value))transientDrafts.set(saved.key,saved.value);
+ function recover(saved,legacy){
+  if(!saved||!dataKey.test(saved.key)||!validBackup({prefs,[saved.key]:saved.value}))return;
+  // A pre-4.3.1 emergency copy has no revision. Never overwrite a
+  // different committed draft with it, even when copying between versions.
+  let k=saved.key;
+  if(deletedRegistrations.has(k.split('.')[1]))return;
+  if(legacy&&nativeRecords){
+   const existing=readDraft(k);
+   if(existing!=null&&JSON.stringify(existing)===JSON.stringify(saved.value)){checkpoint(k,null);return}
+   if(existing!=null||recordValue('edit.'+k.split('.')[1])!=null)k=newDraftKey(k.split('.')[0],k.split('.')[1])
   }
+  if(!store(k,saved.value))transientDrafts.set(k,saved.value);
+  else checkpoint(saved.key,null)
+ }
+ try{
+  // Read the whole group before changing stamps. File order is arbitrary.
+  const pending=new Map();
+  for(const key of JSON.parse(window.Android.draftKeys?.()||'[]')){
+   try{
+    const file=JSON.parse(Android.readDraftFile(key)||'null');
+    if(file?.key===key&&dataKey.test(key)&&!deletedRegistrations.has(key.split('.')[1]))pending.set(key,file)
+   }catch{}
+  }
+  const pairs=new Map();
+  for(const k of new Set([...recordKeys(),...pending.keys()])){
+   if(!k.startsWith('tap.'))continue;
+   const tap=pending.has(k)?pending.get(k).value:readDraft(k);
+   if(!(tap?.version<0)||!lyricRecord(k,tap)||!tap.source)continue;
+   const source=pending.get(tap.source)?.value;
+   if(source?.token!==tap.version||tap.raw!==source.text)continue;
+   if(!pairs.has(tap.source))pairs.set(tap.source,[]);
+   pairs.get(tap.source).push([k,tap])
+  }
+  for(const [key,{value}] of pending){
+   if(!key.startsWith('draft.')||typeof value?.text!=='string'||!Number.isSafeInteger(value.token)||value.token>=0)continue;
+   const group=pairs.get(key)||[],changes={[key]:value.text};
+   for(const [k,tap] of group)changes[k]={...tap,version:generation+1};
+   // A recovered source and all of its taps must receive the same stamp,
+   // even when the text is byte-for-byte identical to an older record.
+   if(writeRecords(changes,[],true,group.length?[key]:[])){
+    for(const k of Object.keys(changes))releaseDraft(k)
+   }else{
+    emergencyVersions.set(key,value.token);transientDrafts.set(key,value.text);
+    for(const [k,tap] of group)transientDrafts.set(k,tap)
+   }
+   for(const k of Object.keys(changes))pending.delete(k)
+  }
+  for(const file of pending.values())recover(file,false);
+  recover(JSON.parse(window.Android.lastDraft?.()||'null'),true)
  }catch{}
  const n=draftList().length;
  if(n)toast('이어 쓸 초안 '+n+'개 · 설정에서 편집을 계속할 수 있습니다.');
@@ -88,7 +135,7 @@ function offerDrafts(){
 function newDraftKey(kind,track=id){
  let key;
  do{key=kind+'.'+track+'.'+Array.from(crypto.getRandomValues(new Uint32Array(2)),x=>String(x).padStart(10,'0')).join('')}
- while(transientDrafts.has(key)||localStorage.getItem(key)!==null);
+ while(transientDrafts.has(key)||recordValue(key)!==null);
  return key;
 }
 function rowDraftIndex(kind){
@@ -147,7 +194,7 @@ function continueDraft(key){
  const d=readDraft(key);
  if(d==null)return toast('저장된 초안이 없습니다.');
  if(kind==='draft')return rawEditor(undefined,key);
- if(kind==='tap')return tapEditor(d.raw);
+ if(kind==='tap')return tapEditor(d.raw,d.source??null,key);
  const match=rowDraftIndex(kind).positions.get(key);
  if(match)return kind==='line'?editLine(match.i,key):wordEditor(match.i,key);
  const box=sheet('원본과 달라진 초안');
@@ -160,8 +207,9 @@ function draftPanel(){
  box.append(node('p','',keys.length?'곡을 선택하면 저장한 위치에서 이어 씁니다. 적용하기 전까지 기존 가사는 유지됩니다.':'이어 쓸 초안이 없습니다.'));
  pageActions(box,keys,key=>{
   const [type,track]=key.split('.'),d=readDraft(key);
+  if(!lyricRecord(key,d))return;
   const hint=type==='tap'?' · '+d.stamps.length+'줄 · '+d.raw.trim().split('\n')[0].slice(0,32):
-    type==='line'||type==='words'?' · '+clock(d.start,true)+' · '+(d.original||d.text||'').slice(0,28):key.split('.').length===3?' · 이전 파일 · '+d.trim().split('\n')[0].slice(0,32):'';
+    type==='line'||type==='words'?' · '+(Number.isSafeInteger(d.start)?clock(d.start,true):'이전 초안')+' · '+(d.original||d.text||'').slice(0,28):key.split('.').length===3?' · 이전 파일 · '+d.trim().split('\n')[0].slice(0,32):'';
   action(box,lookup(track).title+' · '+({draft:'원문',tap:'줄 시간 찍기',line:'줄 편집',words:'단어 시간 찍기'})[type]+hint,'pen',()=>continueDraft(key));
   action(box,'이 초안 삭제','trash',()=>confirmSheet('이 초안만 삭제할까요?',()=>{forget(key);draftPanel()}));
  });

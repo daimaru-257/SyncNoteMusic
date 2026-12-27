@@ -2,7 +2,7 @@
 #musicTop,#musicNav,#localFind{display:none}
 body.musicUI:not(.contrast){--bg:#fff;--ink:#0b0b0c;--muted:#76767b;--line:#00000018;--soft:#efeff1;--coral:#e72c49;--tint:#ffedf0;--selected:#1674cb;--frost:#f6f6f7de;--chip:#e6e6e9}
 body.musicUI.dark:not(.contrast){--bg:#000;--ink:#fff;--muted:#aaaab0;--line:#ffffff24;--soft:#212124;--coral:#ff5a71;--tint:#502027;--selected:#65b2ff;--frost:#242426e3;--chip:#414145}
-body.musicUI #library{background:var(--paper,var(--bg));--edge:clamp(18px,2.7vw,42px);--g:clamp(14px,1.52vw,24px);max-width:1800px}
+body.musicUI #library{background:var(--bg);--edge:clamp(18px,2.7vw,42px);--g:clamp(14px,1.52vw,24px);max-width:1800px}
 body.musicUI:not(.split) #library>header,body.musicUI:not(.split) #tabs{display:none}
 body.musicUI:not(.split) #musicTop{display:flex;flex:none;align-items:center;justify-content:flex-end;height:77px;gap:10px;padding-inline:var(--edge)}
 #musicHeading{display:none}
@@ -11,7 +11,7 @@ body.musicUI:not(.split) #musicTop{display:flex;flex:none;align-items:center;jus
 #musicQuick.enabled{color:var(--selected,var(--coral))}
 body.musicUI:not(.split) #musicNav{position:absolute;display:flex;align-items:center;justify-content:center;top:13px;left:50%;transform:translateX(-50%);z-index:6;border-radius:40px;min-height:50px;padding:3px 5px;gap:1px;border:1px solid var(--line);background:var(--frost,var(--card));backdrop-filter:blur(28px) saturate(1.85)}
 #musicNav button{font-size:14px;letter-spacing:-.35px;padding:0 18px;min-width:44px;min-height:42px;border-radius:28px;white-space:nowrap;line-height:1.1}
-#musicNav button.chosen{background:var(--chip,var(--tint));color:var(--selected,var(--coral))}
+#musicNav button.chosen{background:transparent;color:var(--selected,var(--coral));font-weight:700}
 #musicNav button span{max-width:116px;overflow:hidden;text-overflow:ellipsis}
 #musicNav button svg{width:21px;height:21px}
 #musicNav button:not(#musicSide):not(#dest-search) svg,#dest-search span{display:none}
@@ -92,7 +92,7 @@ body.musicUI #library #mini :is(#miniPlay,#miniNext,#miniPrev,#miniRepeat,#miniM
 body.musicUI #library #mini :is(#miniLyrics,#miniQueue,#miniMore){order:2;display:inline-flex}
 body.musicUI #library #mini :is(#miniEdit,#miniLoop,#miniTools){display:none}
 body.musicUI #library #mini .art{width:41px;height:41px;border-radius:6px}
-body.musicUI #library #mini #miniProgress{opacity:.25;left:16px;right:16px}
+body.musicUI #library #mini #miniProgress{display:none}
 body.musicUI #library #mini button:not(#miniOpen){width:48px;min-width:44px}
 body.musicUI #mini :is(#miniMix,#miniRepeat):not(.on){opacity:.55}
 body.musicUI #library #mini :is(#miniPlay,#miniNext,#miniPrev) svg{width:27px;height:27px}
@@ -176,13 +176,11 @@ body.musicUI #library #mini #miniMore svg{width:18px}
  body.musicUI:not(.split) #library #musicTop{height:39px}
 }
 @media(orientation:portrait) and (min-width:701px){
- body.musicUI:not(.split) #library #mini :is(#miniQueue,#miniLyrics){display:none}
- body.musicUI:not(.split) #library #mini :is(#miniMix,#miniRepeat){display:inline-flex}
- body.musicUI #library #mini{width:78%}
+body.musicUI #library #mini{width:78%}
 }
 @media(min-height:660px) and (max-width:620px){
- body.musicUI #player.lyric:not(.reading) #info #thumb{width:clamp(52px,14.7vw,75px);height:clamp(52px,14.7vw,75px);border-radius:6px}
- body.musicUI #player.lyric:not(.reading) #info #coverMode{width:auto}
+ body.musicUI #player.lyric #info #thumb{width:clamp(52px,14.7vw,75px);height:clamp(52px,14.7vw,75px);border-radius:6px}
+ body.musicUI #player.lyric #info #coverMode{width:auto}
  body.musicUI:not(.split) #player #info #listen{display:none}
 }
 body.musicUI.contrast #player #lines button{opacity:1}
@@ -237,16 +235,10 @@ body.musicUI #library #shelf .musicTile .listPicture.collage{display:grid;grid-t
  body.musicUI:not(.immersive):not(.split) #player.sleeve #info #listen{display:none}
 }
 @media(min-height:680px) and (orientation:portrait){
- body.musicUI:not(.immersive) #player.lyric:not(.reading) #info{margin-top:clamp(25px,6vh,65px)}
- body.musicUI:not(.immersive) #player.lyric:not(.reading) #info #thumb{width:clamp(54px,14.75vw,78px);height:clamp(54px,14.75vw,78px)}
+ body.musicUI:not(.immersive) #player.lyric #info{margin-top:clamp(25px,6vh,65px)}
+ body.musicUI:not(.immersive) #player.lyric #info #thumb{width:clamp(54px,14.75vw,78px);height:clamp(54px,14.75vw,78px)}
  body.musicUI:not(.immersive) #player #lines button:not(.active):not(.current){color:#ffffffce}
  body.musicUI:not(.immersive) #player #lines:not(.browsing) button:not(.active){opacity:.37}
-}
-@media(max-width:700px) and (min-height:551px){
- body.musicUI:not(.split) #library #musicNav #dest-library span{max-width:100%}
- body.musicUI:not(.split) #library #musicNav #dest-library span{font-size:11px}
- body.musicUI:not(.split) #library #musicNav #dest-library span:before{content:"보관함";display:block}
- body.musicUI:not(.split) #library #musicNav #dest-library span{height:13px}
 }
 
 @media(min-width:850px){
@@ -261,4 +253,236 @@ body.musicUI.contrast #player.lyric #lines:not(.browsing) button[data-index]:not
 body.musicUI:not(.split) #library[data-surface=album] #shelf .detailPin{color:var(--ink)}
 body.musicUI #library #shelf .albumHero .group:last-child{display:flex}
 body.musicUI:not(.split) #library #shelf .albumHero .group:last-child{display:none}
+
+
+/* Playback: the slide lives on transform, the text emphasis on scale.
+   Neither changes the measured line height or an author's alignment. */
+body:not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index]:not(.cloze){
+ transform-origin:left top;
+ scale:.959;
+ transition:color .28s ease-out,opacity .28s ease-out,filter .28s ease-out,scale .34s var(--ease,ease-out)
+}
+body:not(.immersive) #player.lyric #lines:not([data-align]) button[data-voice="B"],
+body:not(.immersive) #player.lyric #lines[data-align=right] button[data-index]{transform-origin:right top!important}
+body:not(.immersive) #player.lyric #lines:not([data-align]) button[data-voice="AB"],
+body:not(.immersive) #player.lyric #lines[data-align=center] button[data-index]{transform-origin:center top!important}
+body:not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index].active:not(.cloze){
+ scale:1;opacity:1;filter:none;transition-delay:85ms,0s,0s,75ms
+}
+body[data-speed=fast] #player.lyric #lines button[data-index]{transition-duration:.18s!important;transition-delay:35ms!important}
+body:not(.contrast):not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index]:not(.active):not(.cloze):not(:focus-visible){
+ opacity:.58;color:#ffffff87;filter:blur(1.2px)
+}
+body:not(.contrast):not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index][data-depth="2"]:not(.active):not(.cloze):not(:focus-visible){
+ opacity:.81;color:#ffffff91;filter:blur(.55px)
+}
+body:not(.contrast):not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index][data-depth="1"]:not(.active):not(.cloze):not(:focus-visible){
+ opacity:1;color:#ffffffaa;filter:none
+}
+body.contrast #player.lyric #lines button[data-index]{filter:none!important;opacity:1!important}
+body:not(.contrast) #player.lyric #lines button[data-index] small[data-layer="0"]{opacity:.94}
+body:not(.contrast) #player.lyric #lines button[data-index] small[data-layer="1"]{opacity:.82;font-weight:600}
+body:not(.contrast) #player.lyric #lines button[data-index] small[data-layer="2"]{opacity:.69;font-size:.57em;font-weight:500}
+#player.lyric #lines button[data-index] small{transition:opacity .25s ease-out}
+#player.lyric #lines button[data-index]:not(.active) [data-start]{color:inherit}
+#player.lyric #lines button.active [data-start].singing{
+ background-image:linear-gradient(90deg,#fff calc(var(--fill,0%) - 6%),#ffffff55 calc(var(--fill,0%) + 6%));
+}
+#player.lyric #lines button.active [data-start].singing:dir(rtl){
+ background-image:linear-gradient(270deg,#fff calc(var(--fill,0%) - 6%),#ffffff55 calc(var(--fill,0%) + 6%))
+}
+body[data-speed=off] #player.lyric :is(#lines button,#lines button *,#interlude i,#transport,#translate),
+body.economy #player.lyric #lines button[data-index]{transition:none!important;animation:none!important}
+/* Trailing space belongs to the scrolling content. Padding would force the
+   flex item to grow under the translate button, especially on short screens. */
+body:not(.immersive):not(.listening) #player.lyric:not(.wideLyrics) #lines:not(.emptyLyrics){
+ padding-bottom:0;margin-bottom:calc(44px + 2%);margin-bottom:calc(44px + 2cqh);
+}
+body:not(.immersive):not(.listening) #player.lyric:is(.reading,.scanning):not(.wideLyrics) #lines:not(.emptyLyrics){
+ margin-bottom:0
+}
+body:not(.immersive):not(.listening) #player.lyric:not(.wideLyrics) #lines:not(.emptyLyrics)::after{
+ content:"";display:block;height:88vh;height:88cqh;pointer-events:none
+}
+#player.lyric #interlude{font-variant-numeric:tabular-nums;gap:7px}
+#player.lyric #interlude i{height:8px;width:8px}
+#player.lyric #interlude time{font-weight:500;opacity:.75}
+#player.lyric:not(.wideLyrics) #interlude{bottom:auto;top:var(--cue-top,1%);z-index:3}
+body:not(.immersive) #player.lyric #lines.inGap:not(.browsing){mask-image:linear-gradient(transparent 35px,#000 64px,#000 66%,transparent 98%);-webkit-mask-image:linear-gradient(transparent 35px,#000 64px,#000 66%,transparent 98%)}
+
+
+/* Compact playback controls. Scale is independent of button positioning. */
+body :is(#controls button,#mini button:not(#miniOpen),.tools button,#heart,#more,#listen,#translate,#quality,#back,#fold,.queueActions button){
+ -webkit-tap-highlight-color:transparent;transition:scale .22s cubic-bezier(.16,1.52,.35,1),filter .2s,background-color .19s;
+}
+body :is(#controls button,#mini button:not(#miniOpen),.tools button,#heart,#more,#listen,#translate,#quality,#back,#fold,.queueActions button).touching{
+ scale:.89;filter:brightness(.83);background-color:#9898a133;transition:scale .065s ease-out,background-color .05s,filter .06s
+}
+body[data-speed=off] :is(#player,#mini) button{transition:none!important}
+body[data-speed=off] :is(#player,#mini) button.touching{scale:1}
+#player #scrub.scrubbing #scrubTip{width:min(198px,100%);min-width:0;padding:9px 12px;box-sizing:border-box}
+#player #scrub.scrubbing #scrubTip b{font-size:clamp(12px,3.5vw,15px)}
+#player #scrub.scrubbing #seek::-webkit-slider-runnable-track{height:13px;border-radius:12px}
+#player #scrub.scrubbing #seek::-webkit-slider-thumb{width:17px;height:17px;margin-top:-2px}
+#player #scrub #seek::-webkit-slider-thumb{transition:width .14s,height .14s,margin-top .14s}
+#player #upScroll{position:relative;flex:1 1 0;overflow-anchor:none}
+#player #upScroll.hasHistory #nextTracks{min-height:calc(100% - var(--queue-heading,48px))}
+#player #upScroll>h3{margin-top:0;min-height:48px}
+body #shade[data-page=qualitySummary]{align-items:center;background:#08081566}
+body #shade[data-page=quickLayers]{align-items:flex-end;justify-content:flex-start;padding-inline:clamp(12px,5vw,72px);padding-bottom:calc(var(--safe-bottom) + 18px);background:#09091b1c}
+body.split #shade[data-page=quickLayers]{padding-left:calc(var(--rail) + 12px)}
+body #shade #sheet:is([data-page=qualitySummary],[data-page=quickLayers]){
+ width:min(325px,calc(100% - 24px));max-height:95%;background:var(--card);color:var(--ink);border-radius:23px;box-shadow:0 12px 36px #0909202b;
+}
+body #shade #sheet:is([data-page=qualitySummary],[data-page=quickLayers]) header{
+ position:static;display:flex;flex:none;height:49px;padding:4px 8px 2px 18px;border:0
+}
+body #shade #sheet:is([data-page=qualitySummary],[data-page=quickLayers]) #content{padding:3px 15px 12px}
+body #shade #sheet:is([data-page=qualitySummary],[data-page=quickLayers]) .action{min-height:44px;padding:6px 4px;font-size:14px;border-top:1px solid var(--line);border-radius:0;gap:9px}
+.qualityGrid>div{display:flex;min-height:36px;align-items:center;justify-content:space-between;gap:8px;padding-inline:4px;font-size:14px}
+.qualityGrid span{color:var(--muted);white-space:nowrap}
+.qualityGrid b{font-size:16px;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.qualityGrid small{display:block;min-height:3.6em;font-size:12px;color:var(--muted);padding:6px 4px 10px}
+.layerToggles{display:flex;gap:8px;padding:4px 0 12px}
+.layerToggles button{flex:1;gap:6px;min-height:44px;border-radius:13px;background:var(--tint,#8882);font-size:15px}
+.layerToggles button svg{width:18px;visibility:hidden}
+.layerToggles button.on{background:var(--ink);color:var(--card)}
+.layerToggles button.on svg{visibility:visible}
+.layerToggles small{padding-left:4px;color:var(--muted);font-size:14px}
+@media(max-height:500px) and (orientation:landscape){
+ body #shade[data-page=quickLayers]{justify-content:flex-start;padding-inline:9px}
+ body #shade #sheet[data-page=quickLayers]{width:min(42%,280px)}
+}
+
+/* All five destinations share one touch surface. Keep each label intrinsic. */
+body.musicUI #musicNav button[id^=dest-]{background:transparent;transform:none;scale:1;opacity:1;touch-action:manipulation;font-weight:450}
+body.musicUI #musicNav button.chosen{font-weight:700}
+body.musicUI:not(.dark):not(.contrast) #musicNav button.chosen{color:#0089fa}
+#musicNav button[id^=dest-] svg:not(.navAir){fill:currentColor;fill-rule:evenodd;stroke:none}
+#musicNav svg.navAir{stroke-width:2;stroke:currentColor;fill:none;stroke-linecap:round;overflow:visible}
+body.musicUI:not(.split) #library :is(#musicNav,#mini){
+ background:var(--card);box-shadow:0 1px 4px #00000004;backdrop-filter:none;-webkit-backdrop-filter:none
+}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+ @media not all and (prefers-reduced-transparency:reduce){
+  body.musicUI:not(.split,.contrast,.economy) #library :is(#musicNav,#mini){
+   background:var(--frost);backdrop-filter:blur(26px) saturate(1.35);-webkit-backdrop-filter:blur(26px) saturate(1.35)
+  }
+ }
+}
+@media(prefers-contrast:more){
+ body.musicUI:not(.split,.contrast,.economy) #library :is(#musicNav,#mini){background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media(max-width:700px) and (min-height:551px){
+ body.musicUI:not(.split) #library #musicNav{width:min(455px,90.2%);bottom:10px;height:62px;gap:0;padding:0 clamp(4px,calc(9vw - 25px),12px)}
+ #musicNav button:not(#musicSide){min-height:100%;gap:2px;padding:0}
+ #musicNav button:not(#musicSide) span{white-space:nowrap;line-height:1.18;font-size:clamp(10px,2.8vw,11.5px);letter-spacing:-.35px}
+ #musicNav button:not(#musicSide):not(#dest-search) svg,#musicNav #dest-search svg{width:26px;height:26px}
+ #musicNav button#dest-radio svg{width:29px}
+ body.musicUI:not(.split) #library #mini{width:min(455px,90.2%);bottom:80px}
+}
+@media(max-width:700px),(orientation:portrait){
+ body.musicUI:not(.split) #library #mini{min-height:48px;height:48px;padding:1px 10px 1px 15px;gap:0}
+ body.musicUI:not(.split) #library #mini #miniOpen{order:0;height:44px;min-height:44px;padding:0;margin:0;gap:8px}
+ body.musicUI:not(.split) #library #mini .art{width:30px;height:30px;min-width:30px;border-radius:5px}
+ body.musicUI:not(.split) #library #mini .desc b{font-size:12px;font-weight:500;line-height:16px}
+ body.musicUI:not(.split) #library #mini .desc small{font-size:11px;line-height:14px;margin:0}
+ body.musicUI:not(.split) #library #mini button:not(#miniOpen,#miniPlay,#miniNext){display:none}
+ body.musicUI:not(.split) #library #mini :is(#miniPlay,#miniNext){order:1;min-height:44px;height:44px;width:44px;min-width:44px}
+ body.musicUI:not(.split) #library #mini #miniPlay svg{width:23px;height:23px}
+ body.musicUI:not(.split) #library #mini #miniNext svg{width:27px;height:27px}
+}
+
+/* Listening home. Keep these changes local to the root page. */
+body.musicUI:not(.split) #library[data-surface=home] #musicQuick{position:relative;isolation:isolate}
+#musicQuick>.art{position:absolute;inset:-1px;width:auto;height:auto;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 0 1px #0002}
+#musicQuick>.art>svg{width:50%;height:50%}
+#musicQuick>.art+.add{position:absolute;right:-1px;bottom:-1px;background:var(--ink);stroke:var(--bg);width:17px;height:17px;stroke-width:2.6;padding:1px;border-radius:50%;box-shadow:0 0 0 1.5px var(--bg)}
+body.musicUI #library[data-surface=home] #shelf .musicRail{
+ scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scroll-padding-inline:var(--edge)
+}
+body.musicUI #library[data-surface=home] #shelf .musicRail :is(.musicTile,.mixCard){transition:transform .25s var(--ease,ease-out),filter .22s ease-out;transform-origin:center;touch-action:manipulation}
+body.musicUI #library[data-surface=home] #shelf .musicTile.cardDown{transform:scale(.976);filter:brightness(.91);transition-duration:90ms}
+body.musicUI #library[data-surface=home] #shelf .mixCard:active{transform:none;filter:brightness(.91);transition-duration:90ms}
+body.musicUI #library[data-surface=home] #shelf .musicTile.holdHint{transform:scale(.95);transition-duration:160ms}
+body.musicUI[data-speed=off] #library[data-surface=home] #shelf .musicRail :is(.musicTile,.mixCard){transform:none;transition:none}
+body.musicUI #library[data-surface=home] #shelf .homeSlot{min-width:0;flex:none;scroll-snap-align:start;width:calc((100% - 5 * var(--g))/6)}
+body.musicUI #library[data-surface=home] #shelf .features .homeSlot{width:calc((100% - 4 * var(--g))/4.42);scroll-snap-stop:always}
+@container(max-width:1050px){
+ body.musicUI #library[data-surface=home] #shelf .homeSlot{width:calc((100% - 4 * var(--g))/4.26)}
+ body.musicUI #library[data-surface=home] #shelf .features .homeSlot{width:calc((100% - 3 * var(--g))/3.22)}
+}
+@container(max-width:700px){
+ body.musicUI #library[data-surface=home] #shelf .homeSlot{width:calc((100% - 2 * var(--g))/2.36)}
+ body.musicUI #library[data-surface=home] #shelf .features .homeSlot{width:calc((100% - 2 * var(--g))/2.15)}
+}
+body.musicUI #library[data-surface=home] #shelf .homeSlot>.musicTile{width:100%;scroll-snap-align:none}
+body.musicUI #library[data-surface=home] #shelf .features .musicTile{
+ align-self:flex-start;aspect-ratio:3/4;border-radius:clamp(12px,1.2vw,19px);
+ box-shadow:inset 0 0 0 1px #1111
+}
+body.musicUI #library[data-surface=home] #shelf .features .musicTile:after{
+ background:linear-gradient(transparent 52%,#0001 63%,#0007 83%,#0009);
+ pointer-events:none
+}
+@supports (mask-image:linear-gradient(transparent,black)) or (-webkit-mask-image:linear-gradient(transparent,black)){
+ @media not all and (prefers-reduced-transparency:reduce){
+  body.musicUI:not(.economy,.contrast) #library[data-surface=home] #shelf .features .musicTile>.art:not(.blank):after{
+   content:"";position:absolute;inset:0;background:inherit;pointer-events:none;
+   filter:blur(12px) saturate(1.12);transform:scale(1.06);
+   -webkit-mask-image:linear-gradient(transparent 56%,#000 78%);mask-image:linear-gradient(transparent 56%,#000 78%)
+  }
+ }
+}
+body.musicUI.contrast #library[data-surface=home] #shelf .features .musicTile:after{background:linear-gradient(transparent 40%,#000e 74%)}
+body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc{
+ padding:clamp(14px,1.65vw,25px);text-shadow:0 1px 3px #0002;line-height:1.25
+}
+body.musicUI #library[data-surface=home] #shelf .features .musicTile .eyebrow{color:#fffffff5;font-weight:480;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc b{
+ font-size:clamp(14px,1.28vw,19px);font-weight:550;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical
+}
+body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc small{font-size:13px;letter-spacing:0;color:#ffffffdc}
+body.musicUI #library[data-surface=home] #shelf .musicSection h2 button svg{color:var(--muted);width:18px;stroke-width:3.3}
+body.musicUI #library[data-surface=home] #shelf .squares .musicTile>.art{border-radius:5%}
+@media(min-width:701px) and (min-height:630px){
+ body.musicUI:not(.split) #library[data-surface=home] #musicTop #musicHeading{display:block;font-size:27px;letter-spacing:-1px;font-weight:780;margin-right:auto}
+ body.musicUI:not(.split) #library[data-surface=home] #musicTop{background:linear-gradient(var(--bg) 25%,transparent)}
+}
+@media(max-width:700px) and (min-height:551px){
+ body.musicUI:not(.split) #library[data-surface=home]{--edge:4.9vw;--g:clamp(10px,2.96vw,18px)}
+ body.musicUI:not(.split) #library[data-surface=home] #musicTop{height:71px;gap:8px}
+ body.musicUI:not(.split) #library[data-surface=home] #musicTop button{width:40px;height:40px;min-height:40px;min-width:40px}
+ body.musicUI:not(.split) #library[data-surface=home] #musicTop #musicHeading{font-size:clamp(28px,7.6vw,34px);font-weight:790;letter-spacing:-1px}
+ body.musicUI #library[data-surface=home] #shelf .musicSection{margin-bottom:clamp(28px,9.5vw,48px)}
+ body.musicUI #library[data-surface=home] #shelf .musicSection h2{margin:8px 0 15px}
+ body.musicUI #library[data-surface=home] #shelf .musicSection h2,
+ body.musicUI #library[data-surface=home] #shelf .musicSection h2 button{font-size:clamp(16px,4.35vw,21px);letter-spacing:-.65px;line-height:1.3;font-weight:720}
+ body.musicUI #library[data-surface=home] #shelf .features .homeSlot{width:min(61.76vw,43vh)}
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile{border-radius:clamp(11px,3.2vw,17px)}
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc{padding:clamp(12px,3.85vw,20px)}
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile .eyebrow{font-size:clamp(10.5px,2.65vw,13px);margin-bottom:3px}
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc b{font-size:clamp(13px,3.35vw,16px);line-height:1.25}
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc small{font-size:clamp(11px,2.95vw,14px)}
+ body.musicUI #library[data-surface=home] #shelf .squares .homeSlot{width:min(40.2vw,232px)}
+ body.musicUI #library[data-surface=home] #shelf .squares .musicTile .desc{padding-top:8px}
+ body.musicUI #library[data-surface=home] #shelf .squares .musicTile .desc b{font-size:clamp(13px,3.3vw,16px);font-weight:450}
+ body.musicUI #library[data-surface=home] #shelf .squares .musicTile .desc small{font-size:clamp(12px,3vw,15px)}
+}
+#content .recentCount{font-size:14px;margin:0 0 10px;color:var(--muted)}
+#content .recentPlays h3{font-size:15px;letter-spacing:0;margin:18px 0 6px;font-variant-numeric:tabular-nums}
+#content .recentPlays time{flex:none;white-space:nowrap}
+#content .recentPlays .dayEntry{min-width:0;gap:10px}
+#content .recentPlays .dayEntry b{font-size:14px}
+
+
+/* Keep the first caption clear of the floating mini player on short screens. */
+@media (orientation:landscape) and (max-height:550px){
+ body.musicUI #library[data-surface=home] #shelf .features .homeSlot{width:clamp(95px,calc(75vh - 136px),235px)}
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc{padding:9px;gap:2px}
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc b{font-size:13px;line-height:1.18}
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile .desc small,
+ body.musicUI #library[data-surface=home] #shelf .features .musicTile .eyebrow{font-size:11px}
+}
+.recentPlays .dayEntry time{white-space:normal;text-align:right;max-width:9em}
 

@@ -1,0 +1,67 @@
+name: Publish SyncNote Music Android 4.3.15
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-4.3.15.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v4.3.15' && github.run_attempt == 1 && github.event.before == 'ad15cf628d8d97309e92398831ca52102bd539e1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v4.3.15
+    steps:
+      - name: Assemble and verify original signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          for blob in f3362720fc8c0b7fc273018cc0fdf532f6655fe2; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.15-guide.md"
+          done
+          for blob in 328838b99ec900f3b9534f05c2f515cd6ac3631d; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.15-SHA256.txt"
+          done
+          for blob in c52f0fe2b5ce1f1ecaec6072e460a9421aa9e64e; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.15-source.zip"
+          done
+          for blob in e19a0bb7ee8125c8579cb800b21c28e4a2f9fbe3 2d4b047b67d1e292d793931af3e2f038a4b5eacf 153fdaa44dfe4ae5745e0afad738d4fe8989ce20 e59fd3edef7487e3372e7099253cfe4c737154f1 10f308b60cee1da93d460f2a4bffd52e212a7f6d a9bbba6c55f8e2d59920ad56a6bd96a8b1cf188a 4b78db444275b4e978f5d24cc0fd8aa2a8e5b753; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.15.apk"
+          done
+          cd assets
+          sha256sum --check <<'HASHES'
+          c5b0b15f639c76c4990db426ae5f8671459fccb654f8c59008ebbd1ac4da4f7a  SyncNoteMusic-Android-4.3.15-guide.md
+          12793c1818d3f5fed623c77a8405c64b6fc3c697ccb00b5008ad41206cb20d81  SyncNoteMusic-Android-4.3.15-SHA256.txt
+          fb375dc231d6775c53e5478ff8fdcd7e79f1859864109a9b46df1c7dc2b0dc62  SyncNoteMusic-Android-4.3.15-source.zip
+          4bb4379a298e7c08e617ef7b5b70f140627e03d67bb1946f979e6821838609e3  SyncNoteMusic-Android-4.3.15.apk
+          HASHES
+          sha256sum --check SyncNoteMusic-Android-4.3.15-SHA256.txt
+          cd ..
+          cat > notes.md <<'NOTES'
+          30초가 넘는 A–B 반복 구간에서 다음 회차의 소리를 미리 준비해 반복 경계의 끊김과 잡음을 줄였습니다. 30초 이하 구간은 기존 방식을 유지합니다.
+          
+          - 긴 구간에서 배속을 바꾸거나 일시정지 후 다시 재생할 때 원곡 위치를 유지합니다.
+          - Y704에서 30.000초, 30.001초, 31.010초, 63.903초 구간을 재생했습니다. 디지털 출력으로 확인한 경계 7곳에서 버퍼 부족이나 클릭음이 검출되지 않았습니다. 지원하지 않는 음원 형식이나 출력 환경에서는 시스템 재생 방식으로 돌아갈 수 있습니다.
+          
+          기존 앱을 삭제하지 말고 SyncNoteMusic-Android-4.3.15.apk를 열어 업데이트하세요. Android 8.0 이상 · 버전 코드 79
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android v4.3.15" --notes-file notes.md --draft
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -f make_latest=false --jq .html_url

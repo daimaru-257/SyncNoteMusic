@@ -22,22 +22,76 @@ function albumPlace(root){
  const rail=root.querySelector('.albumRail');
  return Number(rail?.dataset.visible)||rail?.scrollLeft||0
 }
+// A delayed statistics response may insert a row before an existing one.
+// Associate offsets with sections, but continue accepting old numeric snapshots.
+let storedRails=null;
+function railPositions(){
+ if($('library').hidden)return storedRails||[];
+ const live=Array.from($('shelf').querySelectorAll('.homeRail,.musicRail,.chartRail'),r=>{
+  const left=r.scrollLeft;
+  if(!r.dataset.rail)return left;
+  const step=left>0&&r.children.length>1?r.children[1].offsetLeft-r.children[0].offsetLeft:0;
+  return {key:r.dataset.rail,left,step}
+ });
+ // Recently played can be missing until the native statistics response arrives.
+ if(tab===5&&!inside&&Array.isArray(storedRails)){
+  const seen=new Set(live.map(p=>p?.key));
+  for(const p of storedRails)if(p?.key&&!seen.has(p.key))live.push(p)
+ }
+ return live
+}
+function restoreRails(saved){
+ if(!Array.isArray(saved)||$('library').hidden)return;
+ const keyed=new Map(saved.filter(x=>x?.key).map(x=>[x.key,x]));
+ $('shelf').querySelectorAll('.homeRail,.musicRail,.chartRail').forEach((r,i)=>{
+  const pos=keyed.get(r.dataset.rail);
+  let left=pos?.left??saved[i];
+  if(!Number.isFinite(left)||left<=0)return;
+  if(pos?.step>0&&r.children.length>1){
+   const step=r.children[1].offsetLeft-r.children[0].offsetLeft;
+   if(step>0)left*=step/pos.step
+  }
+  r.scrollLeft=left
+ })
+}
+let searchCategory=null;
+function openSearchCategory(next){
+ const back=snapshotShelf();goTab(next);searchCategory=back;musicChrome()
+}
+function playlistParent(){
+ return inside&&inside===searchListReturn?.l?searchListReturn.parent:null
+}
 function snapshotShelf(){
  const shelf=$('shelf');
- return {tab,inside,resultKind,songFilter,rails:tab===5?[...shelf.querySelectorAll('.homeRail,.musicRail')].map(r=>r.scrollLeft):null,query:$('query').value,search:!$('searchbox').hidden,
+ return {tab,inside,browser:!inside&&tab===1?{albumFavoriteOnly}:!inside&&tab===3?{listScope,listOrder,listDisplay}:null,category:!inside?searchCategory:null,listParent:playlistParent(),resultKind,songFilter,rails:tab===5?railPositions():null,query:$('query').value,search:!$('searchbox').hidden,
   top:awayScroll??shelf.scrollTop,limit:Number(shelf.dataset.limit)||0,
   side:albumPlace(shelf)};
 }
+// All tab switches and Back operations resolve the current playlist membership.
+function liveShelf(saved){
+ while(saved?.inside?.storedRule&&!rules.includes(saved.inside.rule)){
+  saved=saved.inside.parent||{...saved,inside:null,query:'',search:false,top:0};
+ }
+ if(saved?.inside?.storedRule)saved.inside.name=saved.inside.rule.name;
+ while(saved?.tab===3&&saved.inside?.ids&&!lists.includes(saved.inside)){
+  saved=saved.listParent||{...saved,inside:null,listParent:null,query:'',search:false,top:0}
+ }
+ return saved
+}
 function restoreShelf(saved){
+ saved=liveShelf(saved);
  if(!saved)return;
  clearTimeout(searchTimer);
- tab=saved.tab;inside=saved.inside;
+ restoreBrowserSettings(saved.browser);
+ tab=saved.tab;inside=saved.inside;searchCategory=saved.category||null;
+ searchListReturn=saved.listParent&&lists.includes(inside)?{l:inside,parent:saved.listParent}:null;
  songFilter=Object.keys(songFilters).includes(saved.songFilter)?saved.songFilter:'all';
  resultKind=Object.keys(resultKinds).includes(saved.resultKind)?saved.resultKind:'all';
  $('searchbox').hidden=!saved.search;$('query').value=saved.query;
  renderLibrary(false,saved);
- if(saved.rails&&tab===5)$('shelf').querySelectorAll('.homeRail,.musicRail').forEach((r,i)=>r.scrollLeft=saved.rails[i]||0);
- if((tab===4||tab===5)&&(!inside||inside.hub))send('statistics');
+ if(tab===5)restoreRails(storedRails);
+ refreshListening();
+ if(inside?.facet==='genre'&&inside.key===undefined)loadGenres();
 }
 function visitTab(next){
  if(tab===next){goTab(next);return}
@@ -101,8 +155,8 @@ function shelvesFor(items){
   ['genre','장르','note',items.some(t=>!isDemo(t)&&!t.missing&&t.genre==null)?'태그 확인':new Set(items.map(genreLabel)).size+'개 분류'],
   ['folder','폴더','folder',new Set(items.map(folderLabel)).size+'개 위치'],
   ['artist','아티스트','wave',new Set(items.map(t=>t.artist)).size+'명'],
-  ['linked','가사 있음','words',items.filter(link).length+'곡'],
-  ['absent','가사 없음','pen',items.filter(t=>!link(t)).length+'곡'],
+  ['linked','가사 있음','words',lyricSongs(items).length+'곡'],
+  ['absent','가사 없음','pen',items.filter(t=>!lyricVersion(t)).length+'곡'],
   ['recent','최근 추가','clock',Math.min(50,items.length)+'곡']
  ];
 }
@@ -121,7 +175,8 @@ function shelfCards(root,items){
 }
 function openFacet(kind,name,key){
  const parent=snapshotShelf();
- tab=4;inside={facet:kind,name,key,parent};
+ const originTab=musicDestination();
+ tab=4;inside={facet:kind,name,key,parent,originTab};
  $('query').value='';$('searchbox').hidden=true;
  renderLibrary();
  if(kind==='genre'&&key===undefined)loadGenres();
@@ -153,7 +208,7 @@ function facetItems(group,items){
  const field=facetField[group.facet];
  if(field)return items.filter(t=>field(t)===group.key);
  if(group.facet==='recent')return collection.slice(-50).reverse().filter(t=>trackMatches(t,normalizeTerm($('query').value)));
- return items.filter(t=>!!link(t)===(group.facet==='linked'));
+ return group.facet==='linked'?lyricSongs(items):items.filter(t=>!lyricVersion(t));
 }
 function drawFacets(root,view,q,top,limit){
  if(view.facet==='artist')return artistsPage(root,view,q,top,limit);
@@ -182,11 +237,26 @@ function drawFacets(root,view,q,top,limit){
  more();root.scrollTop=top;
 }
 function albumLine(t,items,i){
+ if(detailLayout()){
+  const el=node('div','row albumLine'),play=btn('',()=>startTrack(t,items),null,'track');
+  el.dataset.id=t.id;el.classList.toggle('current',sameRecording(t.id,id));
+  const liked=likedRecording(t.id),number=node('span','trackNo',String(i+1));
+  if(liked)number.prepend(svg('star'));
+  const issue=t.missing?'다시 연결 필요':t.temporary?'임시 접근':'';
+  const name=desc(t.title,issue);
+  if(!issue)name.lastChild.remove();
+  play.append(number,name);
+  play.setAttribute('aria-label',[(i+1)+'번',t.title,issue,liked?'좋아요':'',t.duration>0?short(t.duration):''].filter(Boolean).join(', '));
+  play.holdMenu=()=>trackMenu(t);play.swipeSong=t;
+  const more=iconBtn('dots',t.title+' 더 보기',()=>trackMenu(t));
+  more.className='trackMore';el.append(play,more);
+  return el
+ }
  const el=row(t,items),play=el.querySelector('.track');
  el.classList.add('albumLine');
  play.firstElementChild.replaceWith(node('span','trackNo',String(i+1).padStart(2,'0')));
- const lyric=link(t);
- if(!t.missing&&!t.temporary)play.querySelector('small').textContent=(lyric?'가사 있음':'가사 없음')+(formatOf(t)?'  ·  '+formatOf(t).toUpperCase():'');
+ const lyric=lyricVersion(t);
+ if(!t.missing&&!t.temporary)play.querySelector('small').textContent=(lyric?(lyric===t?'가사 있음':'다른 등록에 가사 있음'):'가사 없음')+(formatOf(t)?'  ·  '+formatOf(t).toUpperCase():'');
  play.querySelector('.runtime').setAttribute('aria-label','재생 시간');
  return el;
 }

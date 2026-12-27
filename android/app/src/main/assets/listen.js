@@ -12,7 +12,7 @@ function shareSummary(kind,t){
 function radioPool(t){
  const related=[],sameArtist=[],rest=[],genres=new Set(t.genre?[normalizeTerm(t.genre)]:[]);
  for(const item of collection){
-  if(item.missing||item.id===t.id)continue;
+  if(item.missing||sameRecording(item.id,t.id))continue;
   if(t.artist&&t.artist===item.artist)sameArtist.push(item);
   else if(item.genre&&genres.has(normalizeTerm(item.genre)))related.push(item);
   else rest.push(item)
@@ -27,7 +27,7 @@ function radioPool(t){
  return result.concat(order(rest).slice(0,Math.max(0,12-result.length))).slice(0,30)
 }
 function songStation(t){
- const pool=radioPool(t);
+ const pool=uniqueSongs(radioPool(t),t.id);
  if(!pool.length)return toast('재생할 수 있는 곡이 없습니다.');
  const box=sheet('스테이션 생성','stationView');
  box.append(songBadge(t),node('p','','같은 아티스트와 장르를 우선하고 나머지는 보관함에서 오래 듣지 않은 곡으로 채웁니다.'));
@@ -38,15 +38,19 @@ function songTools33(box,t){
  action(box,'노래 정보 공유','share',()=>shareSummary('song',t));
  action(box,'스테이션 생성','air',()=>songStation(t))
 }
+function stationGroups(available){
+ const favorites=available.filter(t=>starred(t)||likedRecording(t.id)).map(favoriteVersion),groups=smartGroups(available,latestStats);
+ const stations=[['내 음악',available],['즐겨찾기',favorites],['다시 듣기',groups[0][1]],['자주 듣는 곡',groups[1][1]],['최근 추가',groups[5][1]],['새로운 발견',groups[3][1]],['가사와 함께',lyricSongs(available)],['오래 들은 곡',groups[2][1]]].filter(([,items])=>items.length);
+ return {stations,groups}
+}
 function localStations(root,available){
- const favorites=available.filter(t=>starred(t)||likes.has(t.id)),groups=smartGroups(available,latestStats);
- const stations=[['내 음악',available],['즐겨찾기',favorites],['다시 듣기',groups[0][1]],['자주 듣는 곡',groups[1][1]],['최근 추가',groups[5][1]],['새로운 발견',groups[3][1]],['가사와 함께',available.filter(link)],['오래 들은 곡',groups[2][1]]].filter(([,items])=>items.length);
+ const {stations,groups}=stationGroups(available);
  const tones=['#ed2534','#1770e6','#db7a15','#e83c97','#353641','#5995c7','#6b52e6','#1c8474'];
  const strip=musicSection(root,'스테이션','stationStrip');
  const wall=musicSection(root,'나의 스테이션','stationWall');
  stations.forEach(([name,items],i)=>{
   const run=()=>startTrack(items[Math.floor(Math.random()*items.length)],items,true);
-  const show=()=>openMusicList(name,items);
+  const show=()=>openMusicList(name,items,'station');
   const mark=()=>{
    const b=node('span','stationMark');
    const title=node('b','',name);
@@ -64,7 +68,7 @@ function localStations(root,available){
  for(const t of available){const key=genreLabel(t);if(!categories.has(key))categories.set(key,[]);categories.get(key).push(t)}
  if(categories.size>1){
   const grid=musicSection(root,'장르별 스테이션','genres');
-  for(const [name,items] of categories)musicCard(grid,items[0],name,items.length+'곡',()=>startTrack(items[Math.floor(Math.random()*items.length)],items,true),()=>openMusicList(name,items))
+  for(const [name,items] of categories)musicCard(grid,items[0],name,items.length+'곡',()=>startTrack(items[Math.floor(Math.random()*items.length)],items,true),()=>openMusicList(name,items,'stationGenre'))
  }
  const artists=groupLibrary(available.filter(t=>t.artist),t=>t.artist);
  if(artists.length){
@@ -74,12 +78,12 @@ function localStations(root,available){
    musicCard(hosts,g.first,g.label,'스테이션 보기',preview,()=>collectionMenu(g.first,'artist'))
   }
  }
- compactSongs(root,'다시 듣기',groups[0][1]);
+ compactSongs(root,'다시 듣기',groups[0][1],'station');
  root.append(node('p','localNote','기기에 있는 곡을 임의 순서로 재생합니다. 카드 아래의 제목을 누르면 수록곡이 열립니다.'))
 }
-function compactSongs(root,title,items){
+function compactSongs(root,title,items,metric){
  if(!items.length)return;
- const rail=musicSection(root,title,'songMatrix',()=>openMusicList(title,items));
+ const rail=musicSection(root,title,'songMatrix',()=>openMusicList(title,items,metric));
  for(const t of items.slice(0,18)){
   const line=node('div','smallSong'),open=btn('',()=>startTrack(t,items),null,'smallTrack');
   open.append(coverPic(t),desc(t.title,t.artist));open.holdMenu=()=>trackMenu(t);
@@ -97,7 +101,7 @@ function releaseStories(root,albums,reverse){
   const shelf=musicSection(root,'최근 추가한 아티스트','squares circleMix',()=>openFacet('artist','아티스트'));
   artists.forEach(t=>musicCard(shelf,t,t.artist,'',()=>openDetail(t,'artist'),()=>collectionMenu(t,'artist')))
  }
- compactSongs(root,'새로 추가한 노래',reverse.slice(0,50));
+ compactSongs(root,'새로 추가한 노래',reverse.slice(0,50),'newest');
  musicSongs(root,'아직 듣지 않은 곡',reverse.filter(t=>!latestStats['count.'+t.id]));
  chartStrip(root)
 }
@@ -108,11 +112,21 @@ function openBrowsePage(kind,name,term=''){
  $('searchbox').hidden=true;$('query').value='';
  renderLibrary();send('statistics')
 }
+function browseSongs(source){
+ const available=collection.filter(t=>!t.missing);
+ if(source.discovery==='chart')return available;
+ return available.filter(t=>source.discovery==='genre'?genreLabel(t)===source.term:
+  (recordingLabels(t.id)?.tags||[]).some(tag=>normalizeTerm(tag)===normalizeTerm(source.term)))
+}
+function sortedRanking(items,key){
+ if(key==='all')return items;
+ return items.filter(t=>Number(latestStats[key+'.'+t.id])>0).sort((a,b)=>
+  (latestStats[key+'.'+b.id]-latestStats[key+'.'+a.id])||collator.compare(a.title,b.title))
+}
 function localRanking(root,items,label,key){
- const tracks=items.filter(t=>Number(latestStats[key+'.'+t.id])>0).sort((a,b)=>
-  (latestStats[key+'.'+b.id]-latestStats[key+'.'+a.id])||collator.compare(a.title,b.title));
+ const tracks=sortedRanking(items,key);
  if(!tracks.length)return;
- const rail=musicSection(root,label,'songMatrix ranking',()=>openMusicList(label,tracks));
+ const rail=musicSection(root,label,'songMatrix ranking',()=>openMusicList(label,tracks,key));
  for(const [i,t] of tracks.slice(0,24).entries()){
   const line=node('div','smallSong'),button=btn('',()=>startTrack(t,tracks),null,'smallTrack');
   button.holdMenu=()=>trackMenu(t);
@@ -124,7 +138,7 @@ function browsePage(root,top){
  root.className='musicLanding browsePage';$('bar').hidden=true;
  const {discovery,name,term}=inside;
  root.append(node('h1','browseTitle',name));
- const available=collection.filter(t=>!t.missing);
+ const available=browseSongs(inside);
  if(discovery==='chart'){
   localRanking(root,available,'인기곡','count');
   localRanking(root,available,'많이 들은 곡','ms');
@@ -144,7 +158,7 @@ function browsePage(root,top){
   if(!root.querySelector('.ranking'))root.append(node('p','empty','이 기기에서 음악을 들으면 재생 횟수와 시간에 따라 차트가 만들어집니다.'));
   action(root,'날짜별 감상 기록','clock',dayPanel)
  }else{
-  const songs=available.filter(t=>discovery==='genre'?genreLabel(t)===term:(labels[t.id]?.tags||[]).some(tag=>normalizeTerm(tag)===normalizeTerm(term)));
+  const songs=available;
   if(!songs.length)root.append(node('p','empty','이 분류에 재생할 곡이 없습니다.'));
   const albums=[...new Map(songs.map(t=>[albumKey(t),t])).values()].reverse();
   if(albums.length){

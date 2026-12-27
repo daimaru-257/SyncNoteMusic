@@ -15,7 +15,7 @@ function syncMotion(hidden=false){
  body.style.setProperty('--motion',motionTiming(260).duration+'ms');
  body.style.setProperty('--ease',motionEase);
  if(quietMotion()||hidden){
-  endTravel();endAlbumFlight();endQueueDrag();stopCascade();resetMenuMotion();$('musicNav')._slide?.cancel();
+  resetPlaybackFeedback();endTravel();endAlbumFlight();endQueueDrag();stopCascade();resetMenuMotion();$('musicNav').clearPress?.();
   for(const el of [$('shelf'),$('content'),$('transport')])el.getAnimations?.().forEach(a=>a.cancel());
   for(const a of coverChanges)a.cancel();
   coverChanges=[];document.querySelectorAll('.retiringArt').forEach(el=>el.remove());
@@ -125,23 +125,33 @@ function lyricsDepth(i){
  }
 }
 function cascadeTo(line,force){
- const root=$('lines');
+ const root=$('lines'),player=$('player');
+ // Sample interrupted rows before disposing of their transforms. Never base a new
+ // scroll target on the previous cascade's animated rectangle.
+ const carry=new Map();
+ if(!force)for(const a of cascade){
+  const row=a.effect.target;
+  if(row.isConnected&&a.playState!=='finished')carry.set(row,row.getBoundingClientRect().top);
+ }
  stopCascade();
- const ratio=immersive ? .36 : listening ? .38 : focusLyrics() ? .09 : innerHeight<620 ? .22 : $('player').classList.contains('wideLyrics') ? .39 : .48;
- const prev=root.scrollTop;
- const bounds=root.getBoundingClientRect();
- const target=Math.max(0,prev+line.getBoundingClientRect().top-bounds.top-bounds.height*ratio);
- root.scrollTop=target;
+ const bounds=root.getBoundingClientRect(),prev=root.scrollTop;
+ if(!bounds.height)return;
+ const anchor=immersive?bounds.height*.36:listening?bounds.height*.38:
+  player.classList.contains('wideLyrics')?bounds.height*.39:
+  Math.min(player.clientHeight*.126,bounds.height*.29);
+ root.scrollTop=Math.max(0,prev+line.getBoundingClientRect().top-bounds.top-anchor);
  const dy=root.scrollTop-prev;
- if(force||Math.abs(dy)<2||Math.abs(dy)>bounds.height*.85||quietMotion()||backdrop.eco)return;
- // Move the scroll position first, then ease only the rows crossing the viewport.
- const index=Number(line.dataset.index);
- for(let i=Math.max(0,index-9);i<=Math.min(root.childElementCount-1,index+12);i++){
-  const item=root.children[i],r=item.getBoundingClientRect();
-  if(Math.min(r.top,r.top+dy)>bounds.bottom||Math.max(r.bottom,r.bottom+dy)<bounds.top)continue;
-  const order=clamp(2+(i-index)*Math.sign(dy),0,7);
-  const anim=item.animate([{transform:'translateY('+dy+'px)'},{transform:'translateY(0)'}],
-   {...motionTiming(360),delay:order*motionTiming(360).duration/16,fill:'backwards'});
+ if(force||Math.abs(dy)<2||Math.abs(dy)>bounds.height*1.2||quietMotion()||backdrop.eco||document.hidden)return;
+ const index=Number(line.dataset.index),timing=motionTiming(380),moves=[];
+ for(let i=Math.max(0,index-10);i<=Math.min(root.childElementCount-1,index+14);i++){
+  const item=root.children[i],rect=item.getBoundingClientRect();
+  const shift=carry.has(item)?carry.get(item)-rect.top:dy;
+  if(Math.min(rect.top,rect.top+shift)>bounds.bottom||Math.max(rect.bottom,rect.bottom+shift)<bounds.top)continue;
+  moves.push({item,shift,delay:clamp(1+(i-index)*Math.sign(dy),0,6)*timing.duration/13});
+ }
+ for(const {item,shift,delay} of moves){
+  const anim=item.animate([{transform:'translateY('+shift+'px)'},{transform:'translateY(0)'}],
+   {...timing,delay,fill:'backwards',easing:'cubic-bezier(.24,.66,.2,1)'});
   cascade.push(anim);
  }
 }
@@ -168,17 +178,30 @@ function cueWindow(rows,at){
 }
 let cueRow=null,cuePlan=null,cueIndex=-2;
 function showInterlude(now){
- const box=$('interlude'),rows=doc.rows;
- if(!rows.length||prefs.cues===false||mode!=='lyric'||$('player').hidden||hold||seeking||document.hidden){box.hidden=true;return}
+ const box=$('interlude'),rows=doc.rows,root=$('lines');
+ function hide(){box.hidden=true;root.classList.remove('inGap')}
+ if(!rows.length||prefs.cues===false||mode!=='lyric'||$('player').hidden||hold||seeking||document.hidden){hide();return}
  const n=activeIndex(rows,now);
  if(rows!==cueRow||n!==cueIndex){
   cueRow=rows;cueIndex=n;
   cuePlan=rows[n+1]?cueWindow(rows,rows[n+1].start-1):null;
  }
  const gap=cuePlan;
- if(!gap||now<gap.start||now>=gap.end){box.hidden=true;return}
- box.hidden=false;
- const left=Math.ceil((gap.end-now)/1000),stage=Math.floor(3*(now-gap.start)/(gap.end-gap.start));
+ if(!gap||now<gap.start||now>=gap.end){hide();return}
+ if(box.hidden||box._origin!==root.offsetTop){
+  box._origin=root.offsetTop;
+  box.style.setProperty('--cue-top',box._origin+'px');
+ }
+ root.classList.add('inGap');box.hidden=false;
+ const progress=clamp((now-gap.start)/(gap.end-gap.start),0,1);
+ const left=Math.ceil((gap.end-now)/1000),stage=Math.min(2,Math.floor(3*progress));
+ // Use the player's clock for each dot so pausing and seeking never drift.
+ for(let i=0;i<3;i++){
+  const p=clamp(progress*3-i,0,1),dot=box.children[i];
+  dot.style.setProperty('--level',(.35+.65*p).toFixed(3));
+  dot.style.setProperty('--rise',(-4*Math.sin(Math.PI*p)).toFixed(2)+'px');
+  dot.style.setProperty('--size',(1+.34*Math.sin(Math.PI*p)).toFixed(3));
+ }
  box.classList.toggle('pulse',playing&&!quietMotion()&&!backdrop.eco);
  if(box.dataset.left!==String(left)){
   box.dataset.left=left;box.lastElementChild.textContent=short(left*1000);
@@ -189,6 +212,7 @@ function showInterlude(now){
 let scrub=null,previewPosition=0;
 function abortScrub(){
  if(!scrub&&!seeking)return;
+ $('scrubTip').style.left='';
  scrub=null;seeking=false;$('scrub').classList.remove('scrubbing');$('scrubTip').hidden=true;
 }
 function precision(distance){return distance>=103?12:distance>=45?4:1}
@@ -203,7 +227,10 @@ function previewSeek(ms,scale){
  const at=sourceTime(displayTime(ms)),index=paintsAt(doc,at).at(-1)??-1,line=doc.rows[index];
  const caption=index>=0&&index===hiddenLine&&!revealed?'•••':line&&(line.end==null||at<line.end)?lineText(line.text):'';
  tip.firstElementChild.textContent=clock(ms,true)+(scale>1?'　1/'+scale+'×':'');
- tip.lastElementChild.textContent=scale===1?'위로 밀어 정밀 탐색':caption||'정밀 탐색';
+ tip.lastElementChild.textContent=caption||(scale===1?'위로 밀어 정밀 탐색':'정밀 탐색');
+ const width=scrub?.width||seekBar.clientWidth;
+ const inset=Math.min(width/2,99);
+ tip.style.left=clamp(width*ms/Math.max(1,lengthMs),inset,width-inset)+'px';
  seekBar.setAttribute('aria-valuetext',clock(ms,true));
 }
 function finishSeek(ms){
@@ -232,7 +259,10 @@ function installScrub(){
   if(!scrub||scrub.pointer!==e.pointerId)return;
   move(e);finishSeek(Math.round(scrub.value));
  });
- function cancel(){if(scrub){abortScrub();paint(true);resetControls()}}
+ function cancel(e){
+  if(scrub&&e?.pointerId!=null&&e.pointerId!==scrub.pointer)return;
+  if(scrub||seeking){abortScrub();paint(true);resetControls()}
+ }
  for(const event of ['pointercancel','lostpointercapture'])pad.addEventListener(event,cancel);
  document.addEventListener('visibilitychange',cancel);window.addEventListener('resize',cancel);
  range.oninput=()=>previewSeek(Math.round(lengthMs*range.value/10000),1);
@@ -293,9 +323,15 @@ function installMenuMotion(){
 
 // A tap and a released drag settle the same two live surfaces. Hidden panes
 // stay inert for the duration of the exit, without cloning a large library.
-let glideEffects=[];
+let glideEffects=[],glideState=null;
+function glidePosition(fallback){
+ if(!glideState)return fallback;
+ const {run,start,goal}=glideState;
+ const t=run.effect.getComputedTiming().progress??(run.playState==='finished'?1:0);
+ return start+(goal-start)*t
+}
 function clearGlide(){
- const old=glideEffects;glideEffects=[];
+ const old=glideEffects;glideEffects=[];glideState=null;
  for(const effect of old){effect.onfinish=effect.oncancel=null;effect.cancel()}
  document.body.classList.remove('gliding');
  for(const el of [$('player'),$('library')])el.inert=false;
@@ -304,27 +340,30 @@ const liftY=p=>(1-p)*Math.max(200,innerHeight-82);
 function liftFrame(p){
  return {transform:'translateY('+liftY(p)+'px)',opacity:clamp(p*3,0,1)}
 }
-function glidePlayer(open,start,from=null){
+function glidePlayer(open,start,from=null,velocity=0){
  if(quietMotion()||document.hidden||splitView()||immersive||!musicLayout()){clearGlide();return}
- const goal=open?1:0;
- if(Math.abs(start-goal)<.001){clearGlide();return}
+ const goal=open?1:0,remaining=Math.abs(start-goal);
+ if(remaining<.001){clearGlide();return}
  const lib=$('library'),player=$('player'),mini=$('mini'),bg=$('backdrop');
  document.body.classList.add('gliding');
  lib.inert=open;player.inert=!open;
- const ms=from?310:Math.abs(start-goal)>.42?270:200;
+ const speed=clamp(velocity*(open?1:-1),0,2.5);
+ const ms=Math.round(clamp(135+Math.sqrt(remaining)*(from?225:194)-speed*51,125,360)*(prefs.transitions==='fast'?.65:1));
+ const timing={duration:ms,easing:speed>.5?'cubic-bezier(.12,.72,.2,1)':'cubic-bezier(.23,.74,.19,1)'};
  const tween=(el,step)=>{
-  const effect=el.animate([step(start),step(goal)],motionTiming(ms));
+  const effect=el.animate([step(start),step(goal)],timing);
   glideEffects.push(effect);return effect
  };
+ // The destination must be read before its parent starts moving.
+ if(from&&!prefs.stillCover){
+  artFlight(from,open?visibleArt():$('miniArt'),ms,timing);
+  tween(open?$('miniArt'):visibleArt(),()=>({opacity:0}));
+ }
  const run=tween(player,liftFrame);
+ glideState={run,start,goal};
  tween(bg,p=>({...liftFrame(p),borderRadius:(1-p)*32+'px '+(1-p)*32+'px 0 0'}));
  tween(lib,p=>({filter:'brightness('+(1-.31*p)+')'}));
  tween(mini,p=>({opacity:1-p}));
- if(from){
-  const target=open?visibleArt():$('miniArt');
-  artFlight(from,target,ms);
-  if(!prefs.stillCover)tween(open?$('miniArt'):visibleArt(),()=>({opacity:0}));
- }
  run.onfinish=run.oncancel=clearGlide;
 }
 window.addEventListener('resize',()=>{if(glideEffects.length)endTravel()});
@@ -345,7 +384,7 @@ function installSheetDrag(){
   bg.style.transform=player.style.transform;
   bg.style.borderRadius=(1-p)*32+'px '+(1-p)*32+'px 0 0';
  }
- function end(commit){
+ function end(commit,velocity=0){
   if(!drag)return;
   const d=drag;drag=null;
   if(!d.live)return;
@@ -360,13 +399,13 @@ function installSheetDrag(){
    if(commit&&!open){lastPane=mode;lastKey=id}
    if(!quietMotion()&&!document.hidden&&Math.abs(d.progress-(open?1:0))>=.001)document.body.classList.add('gliding');
    view=open?'player':'library';panes();resetControls();
-   glidePlayer(open,d.progress);
+   glidePlayer(open,d.progress,null,velocity*(d.open?1:-1));
    if(open)paint(true);
    if(commit)pulse();
    return;
   }
   if(listening){
-   if(commit){setListening(false,true);if(musicLayout()&&!splitView())glidePlayer(false,d.progress);pulse()}
+   if(commit){setListening(false,true);if(musicLayout()&&!splitView())glidePlayer(false,d.progress,null,-velocity);pulse()}
    else{
     panes();
     if(!quietMotion())for(const el of [player,bg])animateStage(el,[{transform:from,opacity},{transform:'none',opacity:1}],205);
@@ -394,6 +433,9 @@ function installSheetDrag(){
   const capture=target===$('info')?$('nowInfo'):target;
   target.addEventListener('pointerdown',e=>{
    if(e.button!==0||!e.isPrimary||drag||immersive||splitView()||prefs.gestures===false||!song)return;
+   // A new primary contact is intentional. Suppress only the synthetic click
+   // following the previous drag, never the next independent tap.
+   blockUntil=suppressJumpUntil=0;
    if(!listening&&(target===$('fold')||!musicLayout()&&(target===$('cover')||bar)))return;
    if(target===$('info')&&e.target.closest('button:not(#nowInfo)'))return;
    if(!bar||!e.target.closest('button'))capture.setPointerCapture(e.pointerId);
@@ -406,7 +448,7 @@ function installSheetDrag(){
     if(Math.abs(e.clientX-d.x)>14&&Math.abs(e.clientX-d.x)>Math.abs(dy)){drag=null;return}
     if(dy<8||dy<Math.abs(e.clientX-d.x))return;
     if(bar)capture.setPointerCapture(e.pointerId);
-    d.live=true;endTravel();
+    d.live=true;d.start=glidePosition(open?0:1);endTravel();
     if(open)changeMode(lastKey===id&&lastPane?lastPane:musicLayout()?'cover':doc.rows.length||song.lyrics?'lyric':'cover');
     document.body.classList.add('dragPane');$('library').hidden=player.hidden=false;
     backdrop.display(true,prefs.backgroundMotion,listening);layoutPlayer();
@@ -415,16 +457,19 @@ function installSheetDrag(){
    d.distance=Math.max(0,dy);
    const now=performance.now(),s=d.samples;
    s.push([now,d.distance]);while(s.length>2&&now-s[1][0]>90)s.shift();
-   const p=clamp(d.distance/Math.max(200,innerHeight-82),0,1);
-   frame(open?p:1-p);
+   const p=d.distance/Math.max(200,innerHeight-82);
+   frame(clamp(d.start+(open?p:-p),0,1));
   });
   target.addEventListener('pointerup',e=>{
    if(!drag||drag.pointer!==e.pointerId)return;
    const n=drag.distance;
    if(musicLayout()){
-    const [time,dist]=drag.samples[0],dt=performance.now()-time;
-    const speed=dt>=12&&dt<170?(n-dist)/dt:0;
-    end(speed>-.36&&(n>Math.min(innerHeight*.095,36)||n>18&&speed>.48));
+    const now=performance.now(),samples=drag.samples;
+    const [time,dist]=samples.find(([t])=>now-t<=110)||samples.at(-1);
+    const dt=now-time;
+    const speed=dt>=10&&dt<=110?(n-dist)/dt:0;
+    const projected=n+clamp(speed,-1.5,1.5)*85;
+    end(n>=16&&speed>-.36&&projected>Math.min(innerHeight*.095,36),speed);
    }else end(n>Math.min(innerHeight*.21,134)||n>44&&n/Math.max(1,performance.now()-drag.at)>.36);
   });
   for(const type of ['pointercancel','lostpointercapture'])target.addEventListener(type,e=>{if(drag?.pointer===e.pointerId)end(false)});
@@ -432,4 +477,57 @@ function installSheetDrag(){
  }
  window.addEventListener('resize',()=>end(false));
  document.addEventListener('visibilitychange',()=>end(false));
+}
+
+// Use a single press owner for primary pointer or keyboard input. Keep seek
+// gestures and navigation ripples independent of button feedback.
+let pressedPlayback=null;
+const playbackFX=new Map();
+function playbackTween(el,frames,ms){
+ playbackFX.get(el)?.cancel();playbackFX.delete(el);
+ if(quietMotion()||document.hidden||!el.getClientRects().length)return;
+ const fx=el.animate(frames,{duration:ms*(prefs.transitions==='fast'?.7:1),easing:motionEase});
+ playbackFX.set(el,fx);
+ fx.onfinish=fx.oncancel=()=>{if(playbackFX.get(el)===fx)playbackFX.delete(el)};
+}
+function resetPlaybackFeedback(){
+ pressedPlayback?.button.classList.remove('touching');pressedPlayback=null;
+ for(const fx of playbackFX.values())fx.cancel();
+ playbackFX.clear();
+}
+function animatePlaybackIcon(el,name){
+ const sign=name==='pause'?1:-1;
+ playbackTween(el.firstElementChild,[
+  {opacity:.32,transform:'scale(.62) rotate('+sign*9+'deg)'},
+  {opacity:1,transform:'scale(1.09)',offset:.68},
+  {opacity:1,transform:'none'}
+ ],216);
+}
+function installPlaybackFeedback(){
+ const selector='#controls button,#mini button:not(#miniOpen),.tools button,#heart,#more,#listen,#translate,#quality,#back,#fold,.queueActions button';
+ function down(e){
+  if(e.type==='keydown'&&(e.repeat||!['Enter',' '].includes(e.key)))return;
+  if(e.isPrimary===false||e.button>0)return;
+  const button=e.target.closest?.(selector);if(!button||button.disabled)return;
+  up();pressedPlayback={button,id:e.pointerId,x:e.clientX,y:e.clientY};button.classList.add('touching');
+ }
+ function up(e){
+  const d=pressedPlayback;if(!d||e?.pointerId!=null&&d.id!==e.pointerId)return;
+  d.button.classList.remove('touching');pressedPlayback=null;
+ }
+ document.addEventListener('pointerdown',down,true);
+ document.addEventListener('keydown',down,true);
+ document.addEventListener('pointermove',e=>{
+  const d=pressedPlayback;if(d&&Math.hypot(d.x-e.clientX,d.y-e.clientY)>18)up(e)
+ },{passive:true,capture:true});
+ for(const event of ['pointerup','pointercancel','keyup','focusout'])document.addEventListener(event,up,true);
+ window.addEventListener('blur',resetPlaybackFeedback);
+ document.addEventListener('visibilitychange',resetPlaybackFeedback);
+ document.addEventListener('click',e=>{
+  const button=e.target.closest?.('#prev,#miniPrev,#next,#miniNext');
+  const glyph=button?.querySelector('svg');if(!glyph||button.disabled)return;
+  const dir=button.matches('#prev,#miniPrev')?-1:1;
+  playbackTween(glyph,[{transform:'translateX(0)'},{transform:'translateX('+dir*6+'px) scale(.89)',offset:.34},
+    {transform:'translateX('+(-dir*1.5)+'px) scale(1.04)',offset:.7},{transform:'none'}],260)
+ },true);
 }

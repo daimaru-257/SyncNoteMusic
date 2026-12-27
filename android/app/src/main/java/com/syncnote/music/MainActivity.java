@@ -47,7 +47,8 @@ public final class MainActivity extends Activity implements Playback.Listener {
     };
     static final String ORIGIN="https://syncnote.invalid/";
     static final int AUDIO=20,FOLDER=21,SUB=22,SAVE=23;
-    static final int READ_LIST=28,WRITE_LIST=29;
+    static final int READ_LIST=28;
+    private final PlaylistExports listExports=new PlaylistExports();
     static final int RELINK=24,IMPORT=25,EXPORT=26,REPORT=27;
     static final int ART=30,LINK_MANY=31,ZIP_LYRICS=32,COMPARE=33,BULK_ART=34,LIST_ART=35,LIST_CAMERA=36;
     static final java.util.concurrent.ExecutorService WAVES=java.util.concurrent.Executors.newSingleThreadExecutor();
@@ -82,12 +83,12 @@ public final class MainActivity extends Activity implements Playback.Listener {
             }catch(Exception e){error("이력을 처리하지 못했습니다. 저장 공간을 확인하세요.");}
         });
     }
-    void editDisplay(String id,JSONObject fields,Uri cover){
+    void editDisplay(String id,JSONObject fields,Uri cover,String request){
         Catalog.WORK.execute(()->{
             try{
                 if(fields!=null)library.updateInfo(id,fields);
                 else library.updateArt(id,cover);
-                JSONObject meta=library.songs.get(id).json(false);
+                JSONObject meta=library.songs.get(id).json(false).put("infoRequest",request);
                 runOnUiThread(()->{
                     if(isDestroyed())return;
                     if(service!=null&&id.equals(service.id))service.publish();
@@ -170,10 +171,19 @@ public final class MainActivity extends Activity implements Playback.Listener {
         if(code==RELINK)intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
         startActivityForResult(intent,code);
     }
-    void restore(Uri uri,int index){
+    // Only Catalog.WORK accesses the token for the shared restore.zip.
+    private static String preparedRestore="",stagedTicket="";
+    private String importTicket="";
+    void restore(Uri uri,int index,String ticket,long date){
         Catalog.WORK.execute(()->{
-            try{post("restoreData",backup.prepare(uri,index));}
-            catch(Exception e){Journal.record(this,"backup_invalid");error("백업을 읽을 수 없습니다. SyncNote ZIP 파일을 확인하세요.");}
+            preparedRestore=stagedTicket="";
+            try{
+                if(ticket.isEmpty()||(uri==null&&(index<0||index>Backup.LAST_RETRY||date<=0||backup.dates().optLong(index)!=date)))throw new IOException();
+                JSONObject payload=backup.prepare(uri,index).put("ticket",ticket);
+                preparedRestore=ticket;
+                post("restoreData",payload);
+            }
+            catch(Exception e){Journal.record(this,"backup_invalid");post("restoreReadFailed",ticket);}
         });
     }
     private String backupToken="";
@@ -200,32 +210,64 @@ public final class MainActivity extends Activity implements Playback.Listener {
     }
     void backup(String raw){
         Catalog.WORK.execute(()->{
+            String point=null,job="";boolean deferred=false,exporting=false;
             try{
                 JSONObject j=new JSONObject(raw);
-                File snapshot=backup.save(j.getJSONObject("values"));
-                if(j.optBoolean("restorePoint"))post("restoreReady",true);
-                post("dates",backup.dates());
-                if(j.optBoolean("export")){
-                    String token=BackupExport.prepare(getCacheDir(),snapshot);
+                if(j.optBoolean("restorePoint")){
+                    String ticket=point=j.getString("ticket");
+                    if(ticket.isEmpty()||!preparedRestore.equals(ticket))throw new IOException();
+                    if(!backup.protect())throw new IOException();
+                    backup.stage(j.getJSONObject("values"));
+                    stagedTicket=ticket;
+                    post("restoreReady",ticket);
+                    return;
+                }
+                exporting=j.optBoolean("export");
+                if(exporting){
+                    String token=backup.exportSnapshot(j.getJSONObject("values"),getCacheDir());
                     runOnUiThread(()->{
                         if(isDestroyed()||!backupToken.isEmpty()){BackupExport.discard(getCacheDir(),token);return;}
                         backupToken=token;
                         try{picker(EXPORT,"application/zip","SyncNote-backup.zip");}
                         catch(Exception e){discardBackup();error("백업 저장 위치를 열 수 없습니다.");}
                     });
+                    return;
                 }
-                else if(j.optBoolean("notify"))post("message","백업을 저장했습니다.");
-            }catch(Exception e){Journal.record(this,"backup_error");post("backupFailed",true);error("백업에 실패했습니다. 저장 공간과 가사 파일 크기를 확인하세요.");}
+                job=j.optString("job","");
+                // Recheck on the serialized writer, including jobs posted with an old UI snapshot.
+                JSONArray stored=backup.dates();
+                boolean replace=j.optBoolean("replaceFull")&&j.optBoolean("notify");
+                if(replace&&!stored.toString().equals(String.valueOf(j.optJSONArray("expectedDates")))){
+                    post("dates",stored);
+                    post("backupFailed",job+"/changed");
+                    return;
+                }
+                deferred=!replace&&(j.optBoolean("deferred")||backup.guarded()||stored.length()>2);
+                if(deferred)backup.saveDeferred(j.getJSONObject("values"));
+                else{backup.save(j.getJSONObject("values"));backup.clearDeferred();}
+                post("snapshotSaved",new JSONObject().put("job",job).put("dates",backup.dates()).put("revision",j.optLong("revision",0)));
+                if(j.optBoolean("notify"))post("message","백업을 저장했습니다.");
+            }catch(Exception e){
+                Journal.record(this,"backup_error");
+                if(point!=null)post("restorePointFailed",point);
+                else if(exporting)post("message","내보낼 ZIP을 만들지 못했습니다. 저장 공간을 확인하세요.");
+                else post(deferred?"deferredBackupFailed":"backupFailed",job+(e instanceof Backup.RetryFull?"/full":"/failed"));
+            }
         });
     }
     WebView web;
     Playback service;
     Catalog library;
     boolean loaded,visible,bound,initialized;
-    String lyricTarget="",saving="",bulkTargets="";
+    private String listPhotoToken="";
+    private void sendListPhoto(String token,String picture){
+        try{post("listArt",new JSONObject().put("token",token).put("picture",picture));}
+        catch(org.json.JSONException ignored){}
+    }
+    String lyricTarget="",saving="",bulkTargets="",artTarget="",artRequest="";
     boolean savingCsv;
     Uri incoming;
-    Runnable pendingResult;
+    final ArrayDeque<Runnable> pendingResults=new ArrayDeque<>();
     final ServiceConnection connection=new ServiceConnection(){
         public void onServiceConnected(ComponentName n,IBinder b){
             service=((Playback.Connection)b).get();if(visible)service.listener=MainActivity.this;publishEnvironment();initialize();
@@ -236,7 +278,14 @@ public final class MainActivity extends Activity implements Playback.Listener {
         super.onCreate(state);
         // Read large indexes on the catalog worker before binding playback.
         Catalog.WORK.execute(()->{
-            Catalog catalog=Catalog.get(this);
+            Catalog catalog;
+            try{catalog=Catalog.get(this);}
+            catch(IllegalStateException failure){
+                runOnUiThread(()->{if(!isDestroyed())new AlertDialog.Builder(this)
+                    .setMessage("복구를 마치지 못했습니다. 저장 공간을 확보하고 다시 열어 주세요.")
+                    .setCancelable(false).setPositiveButton("닫기",(dialog,which)->finish()).show();});
+                return;
+            }
             runOnUiThread(()->{
                 if(isDestroyed())return;
                 library=catalog;backup=new Backup(library);
@@ -285,14 +334,14 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 return response("text/plain",new ByteArrayInputStream(new byte[0]));
             }
         });
-        if(state!=null){lyricTarget=state.getString("target","");saving=state.getString("export","");backupToken=state.getString("backupToken","");bulkTargets=state.getString("bulkTargets","");savingCsv=state.getBoolean("savingCsv");}
+        if(state!=null){listExports.restore(state);lyricTarget=state.getString("target","");artTarget=state.getString("artTarget",lyricTarget);artRequest=state.getString("artRequest","");saving=state.getString("export","");backupToken=state.getString("backupToken","");bulkTargets=state.getString("bulkTargets","");savingCsv=state.getBoolean("savingCsv");}
         else incoming=viewUri(getIntent());
         web.loadUrl(ORIGIN+"index.html");
     }
     static WebResourceResponse response(String type,InputStream stream){
         return new WebResourceResponse(type,type.startsWith("image/")?null:"UTF-8",200,"OK",Collections.singletonMap("Cache-Control","no-store"),stream);
     }
-    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("target",lyricTarget);b.putString("export",saving);b.putString("backupToken",backupToken);b.putString("bulkTargets",bulkTargets);b.putBoolean("savingCsv",savingCsv);}
+    @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);listExports.save(b);b.putString("target",lyricTarget);b.putString("artTarget",artTarget);b.putString("artRequest",artRequest);b.putString("export",saving);b.putString("backupToken",backupToken);b.putString("bulkTargets",bulkTargets);b.putBoolean("savingCsv",savingCsv);}
     Uri viewUri(Intent i){
         if(i==null||!Intent.ACTION_VIEW.equals(i.getAction()))return null;
         Uri u=i.getData();return u!=null&&"content".equals(u.getScheme())?u:null;
@@ -332,10 +381,22 @@ public final class MainActivity extends Activity implements Playback.Listener {
     void post(String kind,Object value){runOnUiThread(()->send(kind,value));}
     public void changed(boolean full){try{if(service!=null&&initialized&&visible)send("state",service.snapshot(full));}catch(Exception ignored){}}
     public void error(String s){Journal.record(this,"operation_error");post("error",s);}
+    // Older versions stored just the token. Keep the exact receipt for the
+    // acknowledgement so a delayed response cannot clear a newer removal.
+    private void notifyRemoved(String key,String receipt){
+        try{
+            JSONArray related=receipt.startsWith("{")?new JSONObject(receipt).getJSONArray("related"):new JSONArray();
+            send("removed",new JSONObject().put("id",key).put("token",receipt).put("related",related));
+        }
+        catch(Exception e){error("삭제 후 설정 정리를 다시 시도합니다.");}
+    }
     void initialize(){
         if(!loaded||service==null||initialized)return;
-        initialized=true;publishList("",false);external();schedule(1200);
-        if(pendingResult!=null){Runnable next=pendingResult;pendingResult=null;next.run();}
+        initialized=true;
+        android.content.SharedPreferences cleanup=getSharedPreferences("registration-cleanup",0);
+        for(String key:cleanup.getAll().keySet())notifyRemoved(key,cleanup.getString(key,""));
+        publishList("",false);external();schedule(1200);
+        while(!pendingResults.isEmpty())pendingResults.removeFirst().run();
     }
     void publishList(String next,boolean play){
         Catalog.WORK.execute(()->{
@@ -351,25 +412,78 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 runOnUiThread(()->{
                     if(isDestroyed()||service==null)return;
                     try{
-                        send("catalog",new JSONObject().put("dates",backup.dates()).put("state",service.snapshot(true)).put("next",next).put("play",play));
+                        service.normalizeRecordings();
+                        send("catalog",new JSONObject().put("protectedBackup",backup.guarded()).put("dates",backup.dates()).put("state",service.snapshot(true)).put("next",next).put("play",play));
                     }catch(Exception e){error("보관함을 불러오지 못했습니다.");}
                 });
             }catch(Exception e){error("보관함을 읽을 수 없습니다.");}
         });
     }
     final class Bridge{
+        @JavascriptInterface public String readRecords(){
+            try{return UserRecords.get(MainActivity.this).snapshot();}
+            catch(Exception failure){Journal.record(MainActivity.this,"read_error");return "";}
+        }
+        @JavascriptInterface public long commitRecords(long expected,String changes){
+            try{return UserRecords.get(MainActivity.this).commit(expected,changes);}
+            catch(Exception failure){Journal.record(MainActivity.this,"write_error");return -1;}
+        }
+        @JavascriptInterface public long migrateRecords(long expected,String clean,String isolated){
+            try{return UserRecords.get(MainActivity.this).apply(expected,clean,null,new JSONObject(isolated));}
+            catch(Exception e){return -1;}
+        }
+        private final File drafts=new File(getFilesDir(),"draft-checkpoints");
         private final android.util.AtomicFile latest=new android.util.AtomicFile(new File(getFilesDir(),"latest-draft.json"));
         @JavascriptInterface public synchronized String lastDraft(){
             try{return new String(latest.readFully(),StandardCharsets.UTF_8);}catch(Exception e){return "";}
         }
+        private boolean draftKey(String key){
+            return key!=null&&key.matches("(?:draft|tap|line|words)[.](?:d[0-5]|[a-f0-9]{32})(?:[.][0-9]{1,48})?");
+        }
+        @JavascriptInterface public long draftRevision(String key){
+            return draftKey(key)?UserRecords.get(MainActivity.this).stamp(key):-1;
+        }
+        @JavascriptInterface public synchronized String draftKeys(){
+            JSONArray keys=new JSONArray();
+            String[] files=drafts.list();
+            if(files!=null)for(String k:files)if(draftKey(k))keys.put(k);
+            return keys.toString();
+        }
+        @JavascriptInterface public synchronized String readDraftFile(String key){
+            if(!draftKey(key))return "";
+            try{
+                JSONObject saved=new JSONObject(new String(new android.util.AtomicFile(new File(drafts,key)).readFully(),StandardCharsets.UTF_8));
+                if(key.equals(saved.optString("key"))&&saved.getLong("base")>=UserRecords.get(MainActivity.this).stamp(key))return saved.toString();
+            }catch(Exception ignored){}
+            return "";
+        }
+        @JavascriptInterface public synchronized boolean checkpointAt(String key,String value,long expected){
+            if(!draftKey(key)||value==null||value.length()>3500000)return false;
+            try{
+                UserRecords records=UserRecords.get(MainActivity.this);
+                if(records.current()!=expected)return false;
+                drafts.mkdirs();
+                String json="{\"key\":"+JSONObject.quote(key)+",\"base\":"+expected+",\"value\":"+value+"}";
+                Catalog.write(new android.util.AtomicFile(new File(drafts,key)),json.getBytes(StandardCharsets.UTF_8));
+                return true;
+            }catch(Exception e){return false;}
+        }
         @JavascriptInterface public synchronized boolean checkpoint(String key,String value){
             if(key==null||value==null||value.length()>3500000)return false;
-            if(key.isEmpty()&&value.isEmpty()){latest.delete();return true;}
+            if(key.isEmpty()&&value.isEmpty()){
+                latest.delete();File[] files=drafts.listFiles();
+                if(files!=null)for(File file:files)if(draftKey(file.getName()))new android.util.AtomicFile(file).delete();
+                return true;
+            }
+            if(value.isEmpty()&&draftKey(key)){
+                android.util.AtomicFile file=new android.util.AtomicFile(new File(drafts,key));
+                file.delete();if(file.getBaseFile().exists())return false;
+            }
             if(!key.matches("(?:draft|tap|line|words)[.](?:d[0-5]|[a-f0-9]{32})(?:[.][0-9]+)?"))return false;
             try{
                 if(value.isEmpty()){
                     String last=lastDraft();
-                    if(!last.isEmpty()&&key.equals(new JSONObject(last).optString("key")))latest.delete();
+                    if(!last.isEmpty()&&key.equals(new JSONObject(last).optString("key"))){latest.delete();if(latest.getBaseFile().exists())return false;}
                 }else{
                     String json="{\"key\":"+JSONObject.quote(key)+",\"value\":"+value+"}";
                     Catalog.write(latest,json.getBytes(StandardCharsets.UTF_8));
@@ -377,14 +491,60 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 return true;
             }catch(Exception e){Journal.record(MainActivity.this,"draft_error");return false;}
         }
+        @JavascriptInterface public boolean protectBackups(){
+            return backup!=null&&backup.protect();
+        }
+        @JavascriptInterface public boolean restoreRecords(long expected,String encoded,String selections){
+            if(backup==null||encoded==null||encoded.length()>32000000)return false;
+            Catalog.WORK.execute(()->restoreTogether(expected,encoded,selections));
+            return true;
+        }
         @JavascriptInterface public void post(String msg){
-            if(msg==null||msg.length()>16000000)return;
+            if(msg==null||msg.length()>21*1024*1024)return;
             if(msg.startsWith("{\"op\":\"backup\",")){if(backup!=null)backup(msg);return;}
+            if(msg.length()>16000000)return;
             runOnUiThread(()->{
                 if(isDestroyed())return;
                 try{dispatch(new JSONObject(msg));}catch(Exception e){error("작업을 완료하지 못했습니다. 다시 시도해 주세요.");}
             });
         }
+    }
+    private void restoreTogether(long expected,String encoded,String selections){
+        RestoreGuard guard=new RestoreGuard(this,library.dir);
+        UserRecords records=UserRecords.get(this);
+        String token=null,ticket="";
+        try{
+            JSONObject parts=new JSONObject(selections);
+            ticket=parts.getString("_ticket");
+            if(ticket.isEmpty()||!preparedRestore.equals(ticket)||!stagedTicket.equals(ticket)||records.current()!=expected)
+                throw new IOException();
+            preparedRestore=stagedTicket="";
+            // Check the Android JSON representation as well as the WebView estimate.
+            JSONObject delta=new JSONObject(encoded),next=new JSONObject();
+            for(java.util.Iterator<String> it=delta.keys();it.hasNext();){
+                String key=it.next();
+                next.put(key,new org.json.JSONTokener(delta.getString(key)).nextValue());
+            }
+            if(next.toString().getBytes(StandardCharsets.UTF_8).length>20*Backup.MB){
+                post("restoreTooLarge",ticket);return;
+            }
+            token=guard.begin(backup.beforeRestore());
+            backup.merge(parts);
+            // Persist source preferences before recording the commit marker.
+            if(!getSharedPreferences("sources",0).edit().putStringSet("trees",new HashSet<>(library.roots))
+                    .putStringSet("excluded",new HashSet<>(library.excluded)).commit())throw new IOException();
+            if(records.apply(expected,encoded,token,null)<0)throw new IOException();
+        }catch(Exception e){
+            Journal.record(this,"restore_error");
+            if(token!=null)try{guard.recover();library.reloadCatalog();}
+            catch(Exception failure){post("recoveryNeeded",true);return;}
+            post(e instanceof Backup.HistoryFull?"restoreHistoryFull":e instanceof Backup.CapacityExceeded?"restoreResourcesTooLarge":"restoreFailed",ticket);return;
+        }
+        try{guard.commit();backup.clearDeferred();}catch(IOException e){
+            Journal.record(this,"restore_cleanup");
+            post("recoveryNeeded",true);return;
+        }
+        runOnUiThread(()->{if(!isDestroyed()){loaded=initialized=false;web.reload();}});
     }
     private long lastFeedback;
     void dispatch(JSONObject j)throws Exception{
@@ -471,11 +631,11 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 else{bulkTargets=ids.toString();picker(BULK_ART,"image/*",null);}
                 return;
             }
-            case "trackInfo":editDisplay(id,j,null);return;
-            case "artReset":editDisplay(id,null,null);return;
+            case "trackInfo":editDisplay(id,j,null,j.optString("infoRequest"));return;
+            case "artReset":editDisplay(id,null,null,j.optString("infoRequest"));return;
             case "pickArt":
                 if(!library.songs.containsKey(id))return;
-                lyricTarget=id;picker(ART,"image/*",null);return;
+                artTarget=id;artRequest=j.optString("infoRequest");picker(ART,"image/*",null);return;
             case "genres":{
                 final int token=j.optInt("token");
                 Catalog.WORK.execute(()->{
@@ -501,10 +661,11 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 });return;
             }
             case "listCamera":
+                listPhotoToken=j.optString("token");
                 try{startActivityForResult(new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE),LIST_CAMERA);}
-                catch(RuntimeException ex){send("listArt","");error("사용할 수 있는 카메라 앱이 없습니다.");}
+                catch(RuntimeException ex){sendListPhoto(listPhotoToken,"");error("사용할 수 있는 카메라 앱이 없습니다.");}
                 return;
-            case "listArt":picker(LIST_ART,"image/*",null);return;
+            case "listArt":listPhotoToken=j.optString("token");picker(LIST_ART,"image/*",null);return;
             case "replayLog":case "dayLog":{
                 SharedPreferences days=getSharedPreferences("daily-plays",0);
                 Catalog.WORK.execute(()->{
@@ -546,12 +707,23 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 String name=j.getString("name").replaceAll("[^가-힣a-zA-Z0-9 _.-]","_");
                 String value=j.getString("text");
                 if(!value.startsWith("#EXTM3U")||value.getBytes(StandardCharsets.UTF_8).length>4*1024*1024)throw new IOException();
+                final int code=listExports.allocate();
+                final File stage=listExports.file(getCacheDir(),code);
                 Catalog.WORK.execute(()->{
                     try{
-                        Catalog.write(new android.util.AtomicFile(new File(getFilesDir(),"playlist.m3u8")),value.getBytes(StandardCharsets.UTF_8));
-                        runOnUiThread(()->{if(!isDestroyed())picker(WRITE_LIST,"application/octet-stream",name.substring(0,Math.min(name.length(),60))+".m3u8");});
-                    }catch(Exception e){error("재생목록을 준비하지 못했습니다.");}
-                });return;
+                        Catalog.write(new android.util.AtomicFile(stage),value.getBytes(StandardCharsets.UTF_8));
+                        runOnUiThread(()->{
+                            try{
+                                if(isDestroyed())throw new IOException();
+                                picker(code,"application/octet-stream",name.substring(0,Math.min(name.length(),60))+".m3u8");
+                            }catch(Exception e){listExports.take(getCacheDir(),code);stage.delete();if(!isDestroyed())error("목록 저장 위치를 열 수 없습니다.");}
+                        });
+                    }catch(Exception e){
+                        stage.delete();
+                        runOnUiThread(()->{listExports.take(getCacheDir(),code);if(!isDestroyed())error("목록을 준비하지 못했습니다.");});
+                    }
+                });
+                return;
             }
             case "refresh":refresh(true);return;
             case "repair":{
@@ -611,16 +783,12 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     catch(Exception e){error("기록을 열지 못했습니다.");}
                 });return;
             case "report":picker(REPORT,"application/json","SyncNote-diagnostics.json");return;
-            case "importBackup":picker(IMPORT,"*/*",null);return;
-            case "restore":restore(null,j.optInt("index"));return;
-            case "merge":
-                Catalog.WORK.execute(()->{
-                    try{
-                        JSONObject parts=j.getJSONObject("parts");backup.merge(parts);
-                        if(parts.optBoolean("library"))library.refresh();
-                        runOnUiThread(()->{if(!isDestroyed()){loaded=initialized=false;web.reload();}});
-                    }catch(Exception e){Journal.record(this,"restore_error");post("restoreFailed",true);}
-                });return;
+            case "importBackup":
+                if(!importTicket.isEmpty()){post("restoreReadFailed",j.optString("ticket"));return;}
+                importTicket=j.optString("ticket");
+                try{picker(IMPORT,"*/*",null);}catch(Exception e){post("restoreReadFailed",importTicket);importTicket="";}
+                return;
+            case "restore":restore(null,j.optInt("index"),j.optString("ticket"),j.optLong("date"));return;
             case "read":read(id,false);return;
             case "lyricAudit":{
                 int token=j.optInt("token");
@@ -675,10 +843,39 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 });
                 return;
             }
+            case "registrationCleaned":{
+                android.content.SharedPreferences cleanup=getSharedPreferences("registration-cleanup",0);
+                final String ack=j.optString("token");
+                Catalog.WORK.execute(()->{
+                    if(ack.equals(cleanup.getString(id,null)))cleanup.edit().remove(id).apply();
+                });
+                return;
+            }
             case "remove":{
                 if(id.equals(service.id)){error("다른 곡으로 바꾼 뒤 제외해 주세요.");return;}
-                service.continuation.clear();service.queue.remove(id);service.linear.remove(id);service.queueDirty=true;service.reprime();service.signal();
-                Catalog.WORK.execute(()->{try{library.remove(id);publishList("",false);}catch(Exception e){error("보관함에서 제외하지 못했습니다.");}});return;
+                final Playback owner=service;
+                Catalog.WORK.execute(()->{
+                    if(id.equals(owner.id)){error("다른 곡으로 바꾼 뒤 제외해 주세요.");return;}
+                    final String receipt;
+                    SharedPreferences cleanup=getSharedPreferences("registration-cleanup",0);
+                    try{
+                        receipt=new JSONObject().put("token",UUID.randomUUID().toString())
+                                .put("related",library.relatedRegistrations(id)).toString();
+                        // Journal first. A restart with this id still in the catalog
+                        // cancels the pending cleanup instead of erasing its edits.
+                        if(!cleanup.edit().putString(id,receipt).commit())throw new IOException();
+                        library.remove(id);
+                    }catch(Exception e){
+                        if(library.songs.containsKey(id))cleanup.edit().remove(id).apply();
+                        error("보관함에서 제외하지 못했습니다.");return;
+                    }
+                    runOnUiThread(()->{
+                        notifyRemoved(id,receipt);
+                        owner.continuation.clear();owner.queue.remove(id);owner.linear.remove(id);
+                        owner.queueDirty=true;owner.reprime();owner.signal();
+                        if(!isDestroyed())publishList("",false);
+                    });
+                });return;
             }
             case "screen":{
                 web.setKeepScreenOn(j.optBoolean("value"));
@@ -738,10 +935,24 @@ public final class MainActivity extends Activity implements Playback.Listener {
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
-        if(!initialized){pendingResult=()->handleResult(code,result,data);return;}
+        if(!initialized){pendingResults.addLast(()->handleResult(code,result,data));return;}
         handleResult(code,result,data);
     }
     void handleResult(int code,int result,Intent data){
+        if(PlaylistExports.owns(code)){
+            File stage=listExports.take(getCacheDir(),code);
+            if(stage==null)return;
+            Uri dest=result==RESULT_OK&&data!=null?data.getData():null;
+            Catalog.WORK.execute(()->{
+                try{
+                    if(dest==null)return;
+                    try(InputStream in=new FileInputStream(stage);OutputStream out=library.resolver.openOutputStream(dest,"wt")){Backup.copy(in,out);}
+                    post("message","M3U8 재생목록을 저장했습니다.");
+                }catch(Exception e){error("재생목록을 저장하지 못했습니다.");}
+                finally{stage.delete();}
+            });
+            return;
+        }
         if(code==LINK_MANY||code==ZIP_LYRICS){
             LyricBatch batch=new LyricBatch(library);
             if(result!=RESULT_OK||data==null){batch.file(code==LINK_MANY?"selection":"export.zip").delete();return;}
@@ -763,10 +974,11 @@ public final class MainActivity extends Activity implements Playback.Listener {
             });return;
         }
         if(code==LIST_CAMERA){
-            if(result!=RESULT_OK||data==null){send("listArt","");return;}
+            final String request=listPhotoToken;
+            if(result!=RESULT_OK||data==null){sendListPhoto(request,"");return;}
             Object resultImage;
             try{resultImage=data.getParcelableExtra("data");}catch(RuntimeException e){resultImage=null;}
-            if(!(resultImage instanceof android.graphics.Bitmap)){send("listArt","");error("촬영한 표지를 받지 못했습니다.");return;}
+            if(!(resultImage instanceof android.graphics.Bitmap)){sendListPhoto(request,"");error("촬영한 표지를 받지 못했습니다.");return;}
             android.graphics.Bitmap image=(android.graphics.Bitmap)resultImage;
             Catalog.WORK.execute(()->{
                 try{
@@ -775,19 +987,20 @@ public final class MainActivity extends Activity implements Playback.Listener {
                     if(side>320)square=android.graphics.Bitmap.createScaledBitmap(square,320,320,true);
                     ByteArrayOutputStream out=new ByteArrayOutputStream();
                     if(!square.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,out)||out.size()>110000)throw new IOException();
-                    post("listArt",android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP));
-                }catch(Exception ex){post("listArt","");error("촬영한 사진을 표지로 변환할 수 없습니다.");}
+                    sendListPhoto(request,android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP));
+                }catch(Exception ex){sendListPhoto(request,"");error("촬영한 사진을 표지로 변환할 수 없습니다.");}
             });return;
         }
         if(code==LIST_ART){
+            final String request=listPhotoToken;
             Uri source=result==RESULT_OK&&data!=null?data.getData():null;
-            if(source==null){send("listArt","");return;}
+            if(source==null){sendListPhoto(request,"");return;}
             Catalog.WORK.execute(()->{
                 try{
                     byte[] jpg=library.readArt(source,420);
                     if(jpg.length>110000)jpg=library.readArt(source,210);
-                    post("listArt",android.util.Base64.encodeToString(jpg,android.util.Base64.NO_WRAP));
-                }catch(Exception e){post("listArt","");error("표지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요.");}
+                    sendListPhoto(request,android.util.Base64.encodeToString(jpg,android.util.Base64.NO_WRAP));
+                }catch(Exception e){sendListPhoto(request,"");error("표지를 읽을 수 없습니다. 다른 이미지를 선택해 주세요.");}
             });return;
         }
         if(code==BULK_ART){
@@ -798,25 +1011,27 @@ public final class MainActivity extends Activity implements Playback.Listener {
             }
             return;
         }
+        if(code==IMPORT){
+            String ticket=importTicket;importTicket="";
+            Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+            if(uri==null)post("restoreCanceled",ticket);
+            else if(!ticket.isEmpty())restore(uri,-1,ticket,0);
+            else error("백업 화면에서 파일을 다시 선택하세요.");
+            return;
+        }
         if(result!=RESULT_OK||data==null||((code==SAVE||code==EXPORT)&&data.getData()==null)){
             if(code==SAVE)discardExport();
             if(code==EXPORT)discardBackup();
             return;
         }
         Uri u=data.getData();
-        if(u!=null&&(code==READ_LIST||code==WRITE_LIST)){
+        if(u!=null&&code==READ_LIST){
             Catalog.WORK.execute(()->{
                 try{
-                    if(code==READ_LIST){
-                        try(InputStream in=library.resolver.openInputStream(u)){
-                            String text=Catalog.decode(Backup.read(in,4*1024*1024));
-                            if(text.indexOf(0)>=0)throw new IOException();
-                            post("playlistFile",new JSONObject().put("text",text).put("name",library.display(u)));
-                        }
-                    }else{
-                        File file=new File(getFilesDir(),"playlist.m3u8");
-                        try(InputStream in=new FileInputStream(file);OutputStream out=library.resolver.openOutputStream(u,"wt")){Backup.copy(in,out);}
-                        file.delete();post("message","M3U8 재생목록을 저장했습니다.");
+                    try(InputStream in=library.resolver.openInputStream(u)){
+                        String text=Catalog.decode(Backup.read(in,4*1024*1024));
+                        if(text.indexOf(0)>=0)throw new IOException();
+                        post("playlistFile",new JSONObject().put("text",text).put("name",library.display(u)));
                     }
                 }catch(Exception e){error("목록 파일을 처리하지 못했습니다. 4MB 이하의 M3U 또는 M3U8을 사용하세요.");}
             });return;
@@ -831,7 +1046,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 }catch(IllegalArgumentException e){error("이미 등록된 파일입니다. 새로 등록된 항목을 먼저 보관함에서 제외하세요.");}
                 catch(Exception e){error("선택한 음원을 연결하지 못했습니다.");}
             });
-        }else if(u!=null&&code==IMPORT)restore(u,-1);
+        }
         else if(u!=null&&(code==REPORT||code==EXPORT))exportTo(u,code);
         else if(code==AUDIO){
             ArrayList<Uri> files=new ArrayList<>();ClipData cd=data.getClipData();
@@ -840,7 +1055,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
             for(Uri v:files)persist(v);
             importTracks(files,null,false);
         }else if(u!=null&&code==FOLDER){persist(u);importTracks(null,u,false);}
-        else if(u!=null&&code==ART){editDisplay(lyricTarget,null,u);}
+        else if(code==ART){if(u!=null)editDisplay(artTarget,null,u,artRequest);artTarget="";artRequest="";}
         else if(u!=null&&code==COMPARE){
             String id=lyricTarget;
             Catalog.WORK.execute(()->{

@@ -17,11 +17,47 @@ final class Backup {
         catalog=c;
         slots=new File[]{new File(c.dir,"snapshot-a.zip"),new File(c.dir,"snapshot-b.zip")};
     }
+    static final class HistoryFull extends IOException {}
+    static final class CapacityExceeded extends IOException {}
+    // A deferred write after a failed restore must not evict either retry source.
+    static final int LAST_RETRY=4;
+    static final class RetryFull extends IOException {}
+    File deferred(int index){
+        if(index<2||index>LAST_RETRY)throw new IllegalArgumentException();
+        return new File(catalog.dir,index==2?"snapshot-retry.zip":"snapshot-retry-"+index+".zip");
+    }
+    // This marker also protects the two regular ZIPs before the first retry exists.
+    private File protection(){return new File(catalog.dir,"restore-protected");}
+    private volatile boolean pendingProtection;
+    boolean guarded(){return pendingProtection||protection().exists();}
+    synchronized boolean protect(){
+        pendingProtection=true;
+        try{return protection().createNewFile()||protection().isFile();}
+        catch(IOException e){return false;}
+    }
+    synchronized void clearDeferred(){
+        for(int i=2;i<=LAST_RETRY;i++)new AtomicFile(deferred(i)).delete();
+        if(!protection().exists()||protection().delete())pendingProtection=false;
+    }
+    File saveDeferred(JSONObject values)throws Exception{
+        // Fail closed even if several different restores failed before one timer fired.
+        for(int i=2;i<=LAST_RETRY;i++){
+            File dest=deferred(i);
+            if(!dest.exists())return saveTo(values,dest);
+        }
+        throw new RetryFull();
+    }
     int latest(){return slots[1].lastModified()>slots[0].lastModified()?1:0;}
     JSONArray dates(){
-        int i=latest();return new JSONArray().put(slots[i].lastModified()).put(slots[1-i].lastModified());
+        int i=latest();JSONArray result=new JSONArray().put(slots[i].lastModified()).put(slots[1-i].lastModified());
+        for(int n=2;n<=LAST_RETRY;n++)if(deferred(n).isFile()){
+            while(result.length()<n)result.put(0);
+            result.put(deferred(n).lastModified());
+        }
+        return result;
     }
     static void entry(ZipOutputStream out,String name,byte[] data)throws Exception{
+        if(out==null)return; // validation pass
         out.putNextEntry(new ZipEntry(name));out.write(data);out.closeEntry();
     }
     static byte[] read(InputStream in,int limit)throws IOException{
@@ -34,10 +70,19 @@ final class Backup {
             return out.toByteArray();
         }
     }
-    File save(JSONObject values)throws Exception{
+    File save(JSONObject values)throws Exception{return saveTo(values,slots[1-latest()]);}
+    // A restore point must not evict either source until the database commits.
+    File beforeRestore(){return new File(catalog.dir,"restore-before.zip");}
+    File stage(JSONObject values)throws Exception{return saveTo(values,beforeRestore());}
+    // External exports must not rotate local snapshots, even if the picker is cancelled.
+    String exportSnapshot(JSONObject values,File cache)throws Exception{
+        String token=UUID.randomUUID().toString().replace("-","");
+        try{saveTo(values,BackupExport.pending(cache,token));return token;}
+        catch(Exception failure){BackupExport.discard(cache,token);throw failure;}
+    }
+    private File saveTo(JSONObject values,File dest)throws Exception{
         byte[] state=values.toString().getBytes(StandardCharsets.UTF_8);
-        if(state.length>20*MB)throw new IOException();
-        File dest=slots[1-latest()];
+        if(state.length>20*MB)throw new CapacityExceeded();
         AtomicFile file=new AtomicFile(dest);FileOutputStream stream=file.startWrite();
         try{
             try(ZipOutputStream zip=new ZipOutputStream(new BufferedOutputStream(stream)){
@@ -45,40 +90,48 @@ final class Backup {
             }){
                 zip.setLevel(1);
                 entry(zip,"syncnote-1.json",state);
-                byte[] data=catalog.db.getBaseFile().exists()?catalog.db.readFully():new byte[]{91,93};
-                if(data.length>32*MB)throw new IOException();
-                entry(zip,"library.json",data);
-                long total=0;
-                for(Catalog.Song t:catalog.songs.values()){
-                    if(t.edited){
-                        byte[] info=new JSONObject().put("title",t.title).put("artist",t.artist).put("album",t.album).toString().getBytes(StandardCharsets.UTF_8);
-                        entry(zip,t.id+".info",info);total+=info.length;
-                    }
-                    if(catalog.custom(t.id).isFile()){
-                        byte[] jpg=new AtomicFile(catalog.custom(t.id)).readFully();
-                        if(jpg.length>4*MB)throw new IOException();
-                        entry(zip,t.id+".jpg",jpg);total+=jpg.length;
-                    }
-                    Revisions history=new Revisions(catalog,t.id);
-                    if(history.folder.isDirectory())for(File f:history.files()){
-                        byte[] revision=history.get(f).toString().getBytes(StandardCharsets.UTF_8);
-                        entry(zip,t.id+"-"+history.date(f)+".rev",revision);total+=revision.length;
-                    }
-                    if(total>128L*MB)throw new IOException();
-                }
-                for(Catalog.Song t:catalog.songs.values())if(t.revision>0||t.uri.isEmpty()&&catalog.lyric(t.id).isFile()){
-                    byte[] lyric=new AtomicFile(catalog.lyric(t.id)).readFully();
-                    total+=lyric.length;if(total>128L*MB||lyric.length>4*MB)throw new IOException();
-                    entry(zip,t.id+(catalog.manual(t.id).exists()?".manual":".lrc"),lyric);
-                }
+                resources(zip);
             }
-            file.finishWrite(stream);return dest;
+            long expected=stream.getChannel().position();
+            file.finishWrite(stream);
+            if(!dest.isFile()||dest.length()!=expected)throw new IOException("Incomplete backup");
+            return dest;
         }catch(Exception e){file.failWrite(stream);throw e;}
+    }
+    // Walk the actual retained revisions (after collision handling and pruning).
+    // A dry run uses the same byte counts and limits as the next ZIP write.
+    private void resources(ZipOutputStream zip)throws Exception{
+        byte[] data=catalog.db.getBaseFile().exists()?catalog.db.readFully():new byte[]{91,93};
+        if(data.length>32*MB)throw new CapacityExceeded();
+        entry(zip,"library.json",data);
+        long total=0;
+        for(Catalog.Song t:catalog.songs.values()){
+            if(t.edited){
+                byte[] info=new JSONObject().put("title",t.title).put("artist",t.artist).put("album",t.album).toString().getBytes(StandardCharsets.UTF_8);
+                entry(zip,t.id+".info",info);total+=info.length;
+            }
+            if(catalog.custom(t.id).isFile()){
+                byte[] jpg=new AtomicFile(catalog.custom(t.id)).readFully();
+                if(jpg.length>4*MB)throw new CapacityExceeded();
+                entry(zip,t.id+".jpg",jpg);total+=jpg.length;
+            }
+            Revisions history=new Revisions(catalog,t.id);
+            if(history.folder.isDirectory())for(File f:history.files()){
+                byte[] revision=history.get(f).toString().getBytes(StandardCharsets.UTF_8);
+                entry(zip,t.id+"-"+history.date(f)+".rev",revision);total+=revision.length;
+            }
+            if(total>128L*MB)throw new CapacityExceeded();
+        }
+        for(Catalog.Song t:catalog.songs.values())if(t.revision>0||t.uri.isEmpty()&&catalog.lyric(t.id).isFile()){
+            byte[] lyric=new AtomicFile(catalog.lyric(t.id)).readFully();
+            total+=lyric.length;if(total>128L*MB||lyric.length>4*MB)throw new CapacityExceeded();
+            entry(zip,t.id+(catalog.manual(t.id).exists()?".manual":".lrc"),lyric);
+        }
     }
     File pending(){return new File(catalog.ctx.getCacheDir(),"restore.zip");}
     JSONObject prepare(Uri uri,int index)throws Exception{
         int last=latest();
-        try(InputStream in=uri!=null?catalog.resolver.openInputStream(uri):new FileInputStream(slots[index==1?1-last:last]);
+        try(InputStream in=uri!=null?catalog.resolver.openInputStream(uri):new FileInputStream(index>=2?deferred(index):slots[index==1?1-last:last]);
             OutputStream out=new FileOutputStream(pending())){
             copy(in,out);
         }
@@ -145,32 +198,15 @@ final class Backup {
     void merge(JSONObject parts)throws Exception{
         try(ZipFile zip=new ZipFile(pending())){
             JSONArray list=new JSONArray(string(zip,"library.json",32*MB));
-            // Check all version slots before changing the library. Never evict a named edit on merge.
-            if(parts.optBoolean("history")){
-                Map<String,Integer> sizes=new HashMap<>();
-                Enumeration<? extends ZipEntry> entries=zip.entries();
-                while(entries.hasMoreElements()){
-                    String name=entries.nextElement().getName();if(!name.endsWith(".rev"))continue;
-                    String id=name.substring(0,name.indexOf('-'));
-                    Revisions h=new Revisions(catalog,id);
-                    if(new File(h.folder,name.substring(id.length()+1,name.length()-4)+".gz").exists())continue;
-                    if(new JSONObject(string(zip,name,24*MB)).optString("name","").isEmpty())continue;
-                    int size=sizes.getOrDefault(id,-1);
-                    if(size<0){
-                        size=0;
-                        for(File f:h.files())if(!h.get(f).optString("name","").isEmpty())size++;
-                    }
-                    if(++size>12)throw new IOException("Too many named versions");
-                    sizes.put(id,size);
-                }
-            }
+            // Each merge checks the actual named slots, including displaced
+            // versions and exact duplicates. RestoreGuard rolls back the batch.
             if(parts.optBoolean("library"))catalog.merge(list);
             if(parts.optBoolean("history")){
                 Enumeration<? extends ZipEntry> all=zip.entries();
                 while(all.hasMoreElements()){
                     String n=all.nextElement().getName();if(!n.endsWith(".rev"))continue;
                     String id=n.substring(0,n.indexOf('-'));
-                    if(catalog.songs.containsKey(id))new Revisions(catalog,id).install(new JSONObject(string(zip,n,24*MB)));
+                    if(catalog.songs.containsKey(id))new Revisions(catalog,id).merge(new JSONObject(string(zip,n,24*MB)));
                 }
             }
             for(Catalog.Song t:catalog.songs.values()){
@@ -188,6 +224,8 @@ final class Backup {
                 t.revision=catalog.lyric(t.id).lastModified();
             }
             catalog.save();
+            // Still inside RestoreGuard. Reject before publishing or committing records.
+            resources(null);
         }finally{pending().delete();}
     }
     static void copy(InputStream in,OutputStream out)throws IOException{

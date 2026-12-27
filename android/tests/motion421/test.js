@@ -1,0 +1,142 @@
+async function test(){
+ try{
+ const $=id=>document.getElementById(id),tap=k=>$(k).click(),rect=el=>el.getBoundingClientRect();
+ const report=s=>log('MEASURE '+s);
+ const ptr=(el,ev,x=10,y=10)=>el.dispatchEvent(new PointerEvent('pointer'+ev,{pointerId:5,isPrimary:true,button:0,clientX:x,clientY:y,bubbles:true}));
+ const after=()=>sleep(480);
+ const shelf=$('shelf'),q=s=>shelf.querySelector(s),all=s=>[...shelf.querySelectorAll(s)],phone=innerWidth<=700;
+ const hero=()=>q('.features .musicTile'),recent=()=>q('.recentAlbums .musicTile'),rail=()=>q('.features .musicRail');
+ const post=window.Android.post,stats={};
+ tracks[0].album=tracks[1].album='여름의 끝';tracks[1].artist=tracks[0].artist;
+ tracks[2].album='여름의 끝';
+ for(const [i,t] of tracks.entries()){stats['last.'+t.id]=100000-i*1000;stats['count.'+t.id]=7-i}
+ window.Android.post=raw=>JSON.parse(raw).op==='statistics'?window.receive('statistics',stats):post(raw);
+ window.receive('catalog',{tracks,state:{...data}});
+ Object.assign(prefs,{editorLayout:false,split:false,transitions:'normal',gestures:true});
+ applyPrefs();closeSheet();chooseView('library');musicGo('home');window.receive('statistics',stats);await after();
+ const tile=rect(hero()),square=rect(recent().querySelector('.art')),gap=rect(all('.features .musicTile')[1]).left-tile.right;
+ report(innerWidth+'x'+innerHeight+' featured='+[tile.x,tile.y,tile.width,tile.height]+' gap='+gap+' recent='+[square.x,square.y,square.width,square.height]);
+ ok($('musicHeading').textContent==='홈'&&$('musicHeading').offsetWidth,'visible home title');
+ ok($('musicQuick').querySelector('.art')&&$('musicQuick').querySelector('.add'),'local artwork import shortcut');
+ ok(rect($('musicQuick')).right<rect($('musicMore')).left,'separate toolbar targets');
+ ok(phone?parseFloat(getComputedStyle($('musicHeading')).fontSize)>28:rect($('musicHeading')).right<=rect($('musicNav')).left,'adaptive top bar');
+ ok(!phone||Math.abs(tile.left/innerWidth-.049)<.003,'outer margin');
+ ok(!phone||Math.abs(tile.width/innerWidth-.6176)<.003,'phone hero width');
+ ok(Math.abs(tile.width/tile.height-.75)<.005,'3 by 4 card ratio');
+ ok(!phone||Math.abs(gap/innerWidth-.0296)<.003,'phone spacing');
+ ok(all('.features .musicTile').filter(x=>rect(x).right<innerWidth+1).length===(phone?1:3),'adaptive complete cards');
+ ok(rect(hero().querySelector('.desc')).bottom<=tile.bottom+1&&rect(hero().querySelector('.eyebrow')).top>tile.top+tile.height/2,'caption inside lower half');
+ ok(getComputedStyle(hero().querySelector('.art'),'::after').filter.includes('blur'),'artwork blur');
+ document.body.classList.add('economy');ok(getComputedStyle(hero().querySelector('.art'),'::after').filter==='none','economy skips blur');document.body.classList.remove('economy');
+ document.body.classList.add('contrast');ok(getComputedStyle(hero().querySelector('.art'),'::after').filter==='none','contrast skips blur');document.body.classList.remove('contrast');
+ ok(rail().scrollWidth>rail().clientWidth&&getComputedStyle(rail()).scrollSnapType.includes('mandatory'),'scroll and snap');
+ ok(shelf.scrollWidth<=shelf.clientWidth+1,'no page horizontal overflow');
+ ok(all('.features .musicTile').length===6&&new Set(all('.features .musicTile .art').map(x=>x.dataset.artId)).size===6,'distinct tracks');
+ ok(!all('.features .musicTile .art').slice(0,5).some(x=>x.dataset.artId==='d1'),'album diversity first');
+ ok(all('.recentAlbums .musicTile').length===5,'same album grouped');
+ ok(recent().querySelector('.art').dataset.artId==='d0'&&all('.recentAlbums .art')[1].dataset.artId==='d2','same title different artists separate');
+ ok(Math.abs(square.width-square.height)<1&&(!phone||Math.abs(square.width/innerWidth-.402)<.003),'square cover sizing');
+ ok(recent().textContent.includes('여름의 끝')&&recent().textContent.includes('서하'),'album title and artist');
+ ok(q('.recentAlbums h2 button').getAttribute('aria-label').includes('전체 곡 기록'),'history affordance');
+ tap('musicQuick');ok($('sheetTitle').textContent==='음악 추가','open import');closeSheet();
+ tap('musicMore');ok(sheetType==='musicMenu','home menu');closeSheet();
+ ptr(hero(),'down');ok(hero().classList.contains('cardDown'),'immediate press');
+ ptr(hero(),'move',70,10);ptr(hero(),'up',70,10);hero().click();ok(!data.playing&&!hero().classList.contains('cardDown'),'drag suppresses click');
+ ptr(hero(),'down');ptr(hero(),'cancel');await after();ok(!hero().classList.contains('cardDown')&&!sheetType,'cancel clears press');
+ const origin=recent().parentElement,offset=origin.parentElement.scrollLeft;
+ ptr(recent(),'down');await sleep(220);
+ ok(Math.abs(origin.parentElement.scrollLeft-offset)<.1,'hold leaves snap point stationary');
+ await sleep(340);ptr(recent(),'up');recent().click();
+ ok(sheetType==='nowMenu'&&$('sheetTitle').textContent==='앨범'&&!inside,'album hold without navigation');closeSheet();
+ const step=rect(all('.features .musicTile')[1]).left-rect(hero()).left;
+ rail().scrollLeft=step;await sleep(220);const left=rail().scrollLeft;
+ ok(left>10,'horizontal scroll');
+ window.receive('statistics',stats);await sleep(180);ok(Math.abs(rail().scrollLeft-left)<2,'statistics preserve position');
+ ptr(recent(),'down');ptr(recent(),'up');recent().click();await after();
+ ok(inside?.detail==='album'&&musicDestination()==='home'&&all('.albumLine').length===2,'open grouped album');
+ tap('musicBack');await after();ok(!inside&&Math.abs(rail().scrollLeft-left)<2,'back preserves carousel');
+ tap('dest-library');ok(!$('musicQuick').querySelector('.art'),'shortcut resets on library');
+ tap('dest-home');await after();ok(Math.abs(rail().scrollLeft-left)<2,'tab round trip');
+ ptr(hero(),'down');await sleep(560);ptr(hero(),'up');hero().click();
+ ok(sheetType==='nowMenu'&&!data.playing,'hold featured track without playback');closeSheet();await sleep(260);
+ q('.recentAlbums h2 button').click();ok(sheetType==='recentPlays','open full history');
+ const records=['2026-12-26 21:59 d0','2026-12-26 21:59 d0','2026-12-26 19:30 d1','2026-12-25 12:00 d2','2026-12-20 02:00 gone','bad'];
+ window.receive('dayLog',records);
+ const history=()=>[...$('content').querySelectorAll('.dayEntry')];
+ ok(history().length===7&&history()[0].textContent===history()[1].textContent,'repeated events retained, stale entries ignored');
+ ok(history()[2].textContent.includes('잔향')&&history()[2].textContent.includes('19:30'),'song and time');
+ ok($('content').querySelectorAll('.recentPlays h3').length===3&&$('content').textContent.includes('이전 기록'),'grouped dates with separate older stats');
+ window.receive('dayLog',Array.from({length:3000},(_,i)=>records[i%3]));
+ ok(history().length===60&&$('content').querySelector('.action'),'bounded first page');
+ $('content').querySelector('.action').click();ok(history().length===120,'load next page');
+ closeSheet();window.receive('dayLog',records);ok(!sheetType&&$('shade').hidden,'ignore late log after dismissal');
+ q('.recentAlbums h2 button').click();window.receive('dayLog',records);history()[2].click();
+ ok(data.playing&&data.id==='d1'&&data.queue.join(',')==='d0,d1,d2','history playback');
+ send('pause');chooseView('library');musicGo('home');await after();
+ window.receive('statistics',{});ok(!q('.recentAlbums')&&hero(),'first run with no plays');
+ window.receive('statistics',stats);
+ prefs.transitions='off';syncMotion();ptr(hero(),'down');ok(getComputedStyle(hero()).transform==='none','reduced motion');ptr(hero(),'up');
+ prefs.transitions='normal';applyPrefs();musicGo('home');await after();
+ ok(recent()&&hero()&&!data.playing,'home restored');
+ ptr(hero(),'down');ptr(hero(),'up');hero().click();
+ ok(data.playing&&data.id==='d0','short tap starts featured song');
+ send('pause');chooseView('library');musicGo('home');await after();
+ const basePost=post;
+
+ // Reproduce late callbacks, restoration and file loss with isolated test data.
+ {
+ 
+ const $=k=>document.getElementById(k),tap=k=>$(k).click(),root=$('shelf'),q=s=>root.querySelector(s),list=s=>[...root.querySelectorAll(s)];
+ const logCase=(k,v)=>log('CASE '+k+' '+JSON.stringify(v)),home=()=>{closeSheet();chooseView('library');musicGo('home')};
+ const repo=Array.from({length:36},(_,i)=>({id:(i+10).toString(16).padStart(32,'0'),file:'t'+i+'.flac',album:'ALB'+i,title:'S'+i,artist:'A'+i,duration:121000,lyrics:false}));
+ const stats={},post=basePost,ops=[];let autoStats=true;
+ for(const [i,t] of repo.entries()){stats['last.'+t.id]=1730000000000-i*10000;stats['count.'+t.id]=200-i}
+ window.Android.post=raw=>{const msg=JSON.parse(raw);ops.push(msg);if(msg.op==='statistics'){if(autoStats)window.receive('statistics',stats);return}post(raw)};
+ Object.assign(data,{id:repo[0].id,queue:repo.map(t=>t.id)});window.receive('catalog',{tracks:repo,state:{...data}});
+ Object.assign(prefs,{editorLayout:false,split:false,transitions:'off',gestures:true,returnHere:true,sort:0});
+ applyPrefs();home();await sleep(130);
+ const rail=()=>q('.recentAlbums .musicRail'),feat=()=>q('.features .musicRail'),pos=()=>[feat()?.scrollLeft,rail()?.scrollLeft,root.scrollTop],scroll=async()=>{feat().scrollLeft=525;rail().scrollLeft=705;root.scrollTop=225;await sleep(170)};
+
+ const sendStats=s=>window.receive('statistics',s);
+ await scroll();const orig=pos(),matches=()=>pos().every((x,i)=>Math.abs(x-orig[i])<2);
+ ok(orig.every(n=>n>0),'both rails and vertical scroll moved');
+ tap('miniOpen');await sleep(240);sendStats(stats);savePlace();
+ ok(JSON.parse(localStorage.lastShelf).rails[1].left>0,'hidden shelf saved with real offsets');
+ chooseView('library');await sleep(195);ok(matches(),'player return offsets');
+ favorite(repo[6]);await sleep(170);ok(matches(),'favorite offsets');favorite(repo[6]);
+ window.receive('catalog',{tracks:repo,state:{...data}});await sleep(170);ok(matches(),'catalog offsets');
+ savePlace();autoStats=false;latestStats={};home();loadPlace();sendStats(stats);await sleep(240);
+ ok(matches(),'delayed recent rail restoration');
+ const pressed=q('.recentAlbums .musicTile');
+ ptr(pressed,'down');await sleep(170);
+ sendStats({...stats,['last.'+repo[8].id]:1900000000000});sendStats({...stats,['last.'+repo[9].id]:1900000000000});
+ await sleep(400);ok(pressed.isConnected&&sheetType==='nowMenu','hold survives two delayed updates');
+ ptr(pressed,'up');closeSheet();await sleep(240);
+ ok(q('.recentAlbums .musicTile b').textContent==='ALB9','pending statistics use latest order');
+ autoStats=true;home();tap('dest-library');q('.libraryRows button:nth-child(3)').click();
+ tap('dest-home');q('.madeRail h2 button').click();ok(musicDestination()==='home'&&inside.curated==='picks','mix keeps home');
+ tap('dest-radio');tap('dest-library');ok(tab===1&&!inside,'album grid after mix');tap('dest-home');tap('musicBack');
+ tap('dest-search');window.goBack();ok(musicDestination()==='home','search cancel returns home');tap('dest-library');ok(tab===1&&!inside,'library grid after search');
+ home();q('.recentAlbums .musicTile').click();savePlace();home();ok(loadPlace()&&inside.detail==='album'&&musicDestination()==='home','restore album origin');window.goBack();ok(!inside&&tab===5,'restore home parent');
+ tap('dest-search');$('query').value='S9';$('query').oninput();await sleep(220);openDetail(repo[9],'album');savePlace();home();loadPlace();window.goBack();ok(musicDestination()==='search'&&$('query').value==='S9','restore search parent and query');
+ home();q('.recentAlbums .musicTile').click();tap('dest-radio');changeLibraryView({hidden:[repo[0].id]});tap('dest-home');ok(!inside&&tab===5&&!q('.albumHero'),'excluded album returns home');changeLibraryView({hidden:[]});
+ home();likes.clear();toggleArtistStar(repo[2]);
+ const fav=()=>list('h2 button').find(b=>b.textContent.includes('즐겨찾는 노래'));
+ ok(!fav()&&!makeMixes(collection,stats).favorites.length,'artist star excluded from favorites');
+ toggleArtistStar(repo[2]);favorite(repo[4]);fav().click();ok(displayed.length===1,'one favorite');
+ favorite(repo[4]);ok(displayed.length===0&&q('.empty'),'removed favorite disappears');
+ home();autoStats=false;
+ const broken=repo.map(t=>({...t,missing:true}));
+ window.receive('catalog',{tracks:broken,state:{...data}});sendStats({['last.'+repo[0].id]:1730000000000});
+ ok(q('.recentAlbums .musicTile').textContent.includes('다시 연결'),'offline album');
+ q('.recentAlbums h2 button').click();window.receive('dayLog',[]);
+ const entry=$('content').querySelector('.dayEntry');
+ ok(entry.textContent.includes('다시 연결')&&entry.querySelector('time').textContent.includes(':'),'offline row and time');
+ entry.click();ok($('sheetTitle').textContent.includes('다시 연결'),'reconnect opens');closeSheet();
+ autoStats=true;window.receive('catalog',{tracks:repo,state:{...data}});home();
+ }
+
+ log('DONE');
+ }catch(e){log('FAIL '+e.message+' '+e.stack)}
+}
+})();

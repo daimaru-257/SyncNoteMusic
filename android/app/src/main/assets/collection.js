@@ -1,13 +1,24 @@
 'use strict';
 // The collection browser uses the same list objects as the editor.
 let listScope='all',listOrder='new',listDisplay='grid';
+function browserSettings(){return {listScope,listOrder,listDisplay,albumFavoriteOnly}}
+function restoreBrowserSettings(v){
+ if(!v)return;
+ if(['all','mine','smart','pin'].includes(v.listScope))listScope=v.listScope;
+ if(['new','name','recent','count'].includes(v.listOrder))listOrder=v.listOrder;
+ if(['grid','lines'].includes(v.listDisplay))listDisplay=v.listDisplay;
+ if(typeof v.albumFavoriteOnly==='boolean')albumFavoriteOnly=v.albumFavoriteOnly
+}
+function saveBrowserSettings(){
+ prefs.browserSettings=browserSettings();store('prefs',prefs)
+}
 function listBrowser(){return detailLayout()&&tab===3&&!inside}
 function listFilterPanel(){
  const box=sheet('필터 기준','shelfOptions');
  const choices=(title,values,current,apply)=>{
   box.append(node('h3','',title));
   for(const [key,label] of values){
-   const b=action(box,label,'check',()=>{apply(key);closeSheet();renderLibrary();if(listOrder==='recent')send('statistics')});
+   const b=action(box,label,'check',()=>{apply(key);saveBrowserSettings();closeSheet();renderLibrary();if(listOrder==='recent')send('statistics')});
    b.setAttribute('aria-pressed',current===key)
   }
  };
@@ -28,10 +39,155 @@ function listCommands(){
 // Group registrations only for membership tests. Keep the selected ID
 // for playback, lyric edits, undo and export.
 function recordingId(key){return lookup(key)?.sameAs||key}
+// sameAs is supplied by the catalog only for registrations of the same file.
+const registrationGroups=new Map();
+function indexRegistrations(){
+ registrationGroups.clear();
+ for(const t of tracks)if(t.sameAs){
+  if(!registrationGroups.has(t.sameAs))registrationGroups.set(t.sameAs,[t.sameAs]);
+  registrationGroups.get(t.sameAs).push(t.id)
+ }
+}
+// Aggregate only rows linked by Catalog. Files sharing a title stay independent.
+// Navigation and library visibility follow the catalog entry. Playback and
+// lyric edits keep the selected registration, including its own history.
+function libraryEntry(t){
+ return t?.sameAs?lookup(t.sameAs):t
+}
+function libraryEntries(items){
+ return [...new Set(items.map(libraryEntry).filter(Boolean))]
+}
+// One row per audio file, but preserve distinct lyric registrations stored
+// in an older playlist. Never deduplicate by title or lyric text.
+function lyricTargets(items,list=null){
+ const sources=items.slice();
+ if(list){
+  const selected=new Set(items.map(t=>recordingId(t.id)));
+  for(const k of list.ids){
+   const t=lookup(k);
+   if(selected.has(recordingId(k))&&visibleEntry(t)&&link(t))sources.push(t)
+  }
+ }
+ const unique=new Map();
+ for(const source of sources){
+  const t=lookup(source.id)||source;
+  const target=lyricVersion(t)||t;
+  unique.set(target.id,target)
+ }
+ return [...unique.values()]
+}
+function listArtwork(key){
+ const t=lookup(key);
+ if(!recordingVisible(t))return null;
+ const main=libraryEntry(t);
+ return t.cover?t:main
+}
+function recordingVisible(t){
+ return visibleEntry(t)&&inShelf(lookup(recordingId(t.id)))
+}
+// Only registrations linked by the Android catalog represent the same audio.
+const sameRecording=(x,y)=>recordingId(x)===recordingId(y);
+function uniqueSongs(items,preferred){
+ return playbackKeys(items.map(t=>t.id),preferred).map(lookup)
+}
+function lyricVersion(t){
+ if(!t)return null;
+ if(link(t)&&(!t.sameAs||visibleEntry(t)))return t;
+ const keys=registrationGroups.get(recordingId(t.id));
+ if(!keys)return null;
+ let best=null;
+ for(const k of keys){
+  const other=lookup(k);
+  if(!visibleEntry(other)||!link(other))continue;
+  if(!other.missing&&likes.has(k))return other;
+  if(!best||best.missing&&!other.missing)best=other
+ }
+ return best
+}
+function lyricSongs(items){return items.map(lyricVersion).filter(Boolean)}
+function recordingLabels(key){
+ const group=registrationGroups.get(recordingId(key));
+ if(!group)return labels[key];
+ const tags=new Map();let rating=0;
+ for(const k of group){
+  const entry=labels[k];if(!entry||!visibleEntry(lookup(k)))continue;
+  rating=Math.max(rating,entry.rating);
+  for(const tag of entry.tags)tags.set(normalizeTerm(tag),tag)
+ }
+ return {rating,tags:[...tags.values()]}
+}
+function recordingStats(raw){
+ if(!registrationGroups.size)return raw;
+ const totals={...raw};
+ for(const group of registrationGroups.values()){
+  for(const metric of ['count','ms','last']){
+   let sum=0;
+   for(const k of group){
+    const x=Number(raw[metric+'.'+k])||0;
+    sum=metric==='last'?Math.max(sum,x):sum+x
+   }
+   for(const k of group)totals[metric+'.'+k]=sum
+  }
+ }
+ return totals
+}
+// The log keeps every event. Use its own registration when playback is possible.
+function historyTrack(key,allowed){
+ const primary=allowed.get(recordingId(key));
+ if(!primary)return null;
+ const actual=lookup(key);
+ if(actual&&actual.sameAs&&!visibleEntry(actual))return null;
+ return actual&&!actual.missing?actual:primary
+}
+function favoriteVersion(t){
+ const selected=lookup(likedRegistration(t.id));
+ return selected&&(!selected.missing||t.missing)?selected:t
+}
+function likedRegistration(key){
+ const siblings=registrationGroups.get(recordingId(key));
+ return siblings?siblings.find(k=>likes.has(k)&&visibleEntry(lookup(k))):(likes.has(key)?key:null)
+}
+function likedRecording(key){return !!likedRegistration(key)}
+function changeLiked(set,key,on){
+ if(on&&(!lookup(key)||deletedRegistrations.has(key)))return;
+ const siblings=registrationGroups.get(recordingId(key))||[key];
+ if(on){
+  if(!siblings.some(k=>set.has(k)&&visibleEntry(lookup(k))))set.add(key)
+ }else for(const k of siblings)set.delete(k)
+}
+// Keep the first slot for each file, but honor a direct tap and the current decoder.
+function playbackKeys(keys,preferred){
+ const chosen=new Map();
+ for(const k of keys){
+  const t=lookup(k);if(!t)continue;
+  const ref=recordingId(k),old=chosen.get(ref);
+  if(!old||k===preferred||old!==preferred&&lookup(old).missing&&!t.missing)chosen.set(ref,k)
+ }
+ return [...chosen.values()]
+}
 function visibleEntry(t){return !!t&&!hiddenSongs.has(t.id)&&!hiddenSongs.has(recordingId(t.id))}
-function listItems(list){return list.ids.map(lookup).filter(visibleEntry)}
-function appendRecordings(existing,keys){
- const taken=new Set(existing.map(recordingId)),next=existing.slice();
+function listItems(list){return uniqueSongs(list.ids.map(lookup).filter(visibleEntry))}
+// Catalog removals can arrive while a playlist dialog is open. Retain
+// temporarily unavailable and hidden tracks; only remove confirmed deletions.
+const deletedRegistrations=new Set();
+function currentMembers(keys){return keys.filter(k=>!deletedRegistrations.has(k))}
+function liveMembers(keys){return currentMembers(keys).filter(k=>lookup(k))}
+function addMembers(list,keys){
+ const live=liveMembers([...keys]);
+ const ids=appendListMembers(list.ids,live),added=ids.length-list.ids.length;
+ if(!added){closeSheet();toast(live.length?'이미 담긴 곡입니다.':'새로 추가할 수 있는 곡이 없습니다.');return}
+ if(patchList(list,{ids})){closeSheet();toast(added+'곡을 추가했습니다.')}
+}
+// A hidden registration retains its lyrics but must not block a visible
+// version from entering this playlist. Playback queues keep their own rules.
+function listedRecordings(keys){
+ return new Set(keys.filter(k=>!lookup(k)||visibleEntry(lookup(k))).map(recordingId))
+}
+function appendListMembers(existing,keys){
+ return appendRecordings(existing,keys,listedRecordings(existing))
+}
+function appendRecordings(existing,keys,taken=new Set(existing.map(recordingId))){
+ const next=existing.slice();
  for(const k of keys){
   const ref=recordingId(k);
   if(!taken.has(ref)){taken.add(ref);next.push(k)}
@@ -40,7 +196,8 @@ function appendRecordings(existing,keys){
 }
 function listCount(list){
  const shown=listItems(list).length;
- return shown===list.ids.length?shown+'곡':'표시 '+shown+'곡 · 전체 '+list.ids.length+'곡'
+ const total=new Set(list.ids.map(recordingId)).size;
+ return shown===total?shown+'곡':'표시 '+shown+'곡 · 전체 '+total+'곡'
 }
 function listGrid(root,q,top,expanded){
  $('bar').hidden=true;
@@ -49,20 +206,20 @@ function listGrid(root,q,top,expanded){
  const entries=[];
  const starName='즐겨찾는 노래';
  if(listScope==='all'&&show(starName)){
-  const liked=collection.filter(t=>likes.has(t.id));
+  const liked=favoriteSongs(collection);
   entries.push({name:starName,items:liked,favorite:true,open:()=>openCurated('favorites')})
  }
  const more=[];
  if(listScope!=='smart'){
   for(let i=lists.length-1;i>=0;i--){
    const l=lists[i];if(!show(l.name)||listScope==='pin'&&!l.pinned)continue;
-   more.push({name:l.name,list:l,items:listItems(l),open:()=>{const parent=snapshotShelf();openListPage(l);searchListReturn={l,parent}},menu:()=>listMenu(l)})
+   more.push({name:l.name,list:l,items:listItems(l),open:()=>{const parent=snapshotShelf();openListPage(l,parent)},menu:()=>listMenu(l)})
   }
  }
  if(listScope==='all'||listScope==='smart'){
   for(const r of rules){
    if(!show(r.name))continue;
-   more.push({name:r.name,smart:true,items:collection.filter(t=>matchesRule(t,r)),open:()=>openRule(r),menu:()=>rulePanel(r)})
+   more.push({name:r.name,smart:true,items:collection.filter(t=>matchesRule(t,r)),open:()=>openRule(r,snapshotShelf()),menu:()=>rulePanel(r)})
   }
  }
  if(listOrder==='name')more.sort((a,b)=>collator.compare(a.name,b.name));
@@ -74,7 +231,7 @@ function listGrid(root,q,top,expanded){
  entries.push(...more);
  if(!entries.length){
   root.append(node('p','empty','표시할 플레이리스트가 없습니다.'));
-  if(listScope!=='all')action(root,'모두 보기','list',()=>{listScope='all';renderLibrary()});
+  if(listScope!=='all')action(root,'모두 보기','list',()=>{listScope='all';saveBrowserSettings();renderLibrary()});
   action(root,'새로운 플레이리스트','add',()=>createList(null))
  }
  let pos=0;
@@ -161,7 +318,7 @@ function albumFilterPanel(){
  const box=sheet('필터 기준','shelfOptions');
  for(const on of [false,true]){
   const b=action(box,on?'즐겨찾는 노래가 있는 앨범':'모든 앨범','check',()=>{
-   albumFavoriteOnly=on;closeSheet();renderLibrary()
+   albumFavoriteOnly=on;saveBrowserSettings();closeSheet();renderLibrary()
   });b.setAttribute('aria-pressed',on===albumFavoriteOnly)
  }
 }
@@ -175,7 +332,7 @@ function orderForBrowser(items,albums){
  const key=albums?'albums':'songs',sort=musicOrderFor(key);
  let sorted=items;
  if(albums&&albumFavoriteOnly){
-  const fav=new Set(collection.filter(t=>likes.has(t.id)).map(albumKey));
+  const fav=new Set(collection.filter(t=>likedRecording(t.id)).map(albumKey));
   sorted=items.filter(t=>fav.has(albumKey(t)))
  }
  if(sort==='editor')return sorted;
@@ -224,27 +381,47 @@ function orderedRecord(root,rows,index,sort){
 }
 
 function inPlaylist(){return detailLayout()&&tab===3&&lists.includes(inside)}
+// A row represents a recording. Its registrations travel together so
+// reordering never changes the preferred audio or drops a lyric version.
+function playlistGroups(keys){
+ const groups=new Map();
+ for(const k of keys){
+  const ref=recordingId(k);
+  if(!groups.has(ref))groups.set(ref,[]);
+  groups.get(ref).push(k)
+ }
+ return [...groups.values()]
+}
+function playlistRepresentative(group){
+ return listItems({ids:group})[0]?.id??group.find(k=>lookup(k))??group[0]
+}
+function orderMembers(list,order){
+ const groups=playlistGroups(list.ids),lookupGroup=new Map(groups.map(g=>[recordingId(g[0]),g]));
+ const chosen=groups.map(g=>lookup(playlistRepresentative(g))).filter(Boolean);
+ const refs=order===-1?[...lookupGroup.keys()].reverse():sortLibrary(chosen,order).map(t=>recordingId(t.id));
+ const next=[];
+ for(const ref of refs)if(lookupGroup.has(ref)){next.push(...lookupGroup.get(ref));lookupGroup.delete(ref)}
+ return next.concat([...lookupGroup.values()].flat())
+}
 function mixSortPanel(list){
  const box=sheet('플레이리스트 정렬','shelfOptions');
  for(const [label,order] of [['제목',1],['아티스트',2],['앨범',4],['재생 시간',6],['역순',-1]]){
   action(box,label,'sort',()=>{
-   const sorted=order===-1?list.ids.slice().reverse():ids(sortLibrary(list.ids.map(lookup).filter(Boolean),order));
-   if(order!==-1)sorted.push(...list.ids.filter(k=>!lookup(k)));
+   const sorted=orderMembers(list,order);
    if(list.ids.every((key,i)=>key===sorted[i])){closeSheet();return}
    confirmSheet('「'+list.name+'」에 '+label+' 정렬을 저장할까요?',()=>{
-    if(patchList(list,{ids:sorted}))closeSheet()
-   })
+    if(patchList(list,{ids:orderMembers(list,order)}))closeSheet()
+   },'listConfirm')
   })
  }
 }
 function addLocalSongs(list){
- const box=sheet('음악 추가','addLocalSongs'),field=node('input'),root=node('section','manyRows'),chosen=new Set(),taken=new Set(list.ids.map(recordingId));
+ const box=sheet('음악 추가','addLocalSongs'),field=node('input'),root=node('section','manyRows'),chosen=new Set(),taken=listedRecordings(list.ids);
  const available=collection.filter(t=>!taken.has(recordingId(t.id)));
  field.type='search';field.placeholder='노래 또는 아티스트';field.setAttribute('aria-label','추가할 음악 검색');
  const save=btn('추가',()=>{
   if(!chosen.size)return;
-  const next=appendRecordings(list.ids,chosen);
-  if(patchList(list,{ids:next})){closeSheet();toast(chosen.size+'곡을 추가했습니다.')}
+  addMembers(list,chosen)
  },null,'accent');
  save.disabled=true;
  const head=group(box);head.append(field,save);box.append(root);
@@ -260,11 +437,18 @@ function addLocalSongs(list){
    b.append(coverPic(t),desc(t.title,t.artist));markPick(b,chosen.has(t.id));return b
   },0)
  }
+ field.refreshMembership=key=>{
+  const idx=available.findIndex(t=>t.id===key);
+  if(idx<0)return;
+  available.splice(idx,1);chosen.delete(key);
+  save.disabled=!chosen.size;save.textContent=chosen.size?chosen.size+'곡 추가':'추가';
+  refresh()
+ };
  field.oninput=refresh;refresh()
 }
 function suggestedSongs(root,list,items){
  if(!$('searchbox').hidden||!items.length)return;
- const taken=new Set(list.ids.map(recordingId)),artists=new Set(),genres=new Set();
+ const taken=listedRecordings(list.ids),artists=new Set(),genres=new Set();
  for(const t of items){if(t.artist)artists.add(t.artist);if(t.genre)genres.add(t.genre)}
  const same=[],similar=[],other=[];
  for(const t of collection){
@@ -283,8 +467,8 @@ function suggestedSongs(root,list,items){
    const b=btn('',()=>trackMenu(t),null,'smallTrack');
    b.append(coverPic(t),desc(t.title,t.artist));
    const add=iconBtn('add',t.title+' 추가',()=>{
-    if(list.ids.some(k=>recordingId(k)===recordingId(t.id)))return;
-    if(patchList(list,{ids:list.ids.concat(t.id)}))toast(t.title+' 추가됨')
+    if(!lists.includes(list)||!visibleEntry(lookup(t.id)))return toast('목록이나 곡을 다시 확인해 주세요.');
+    addMembers(list,[t.id])
    });
    line.append(b,add);body.append(line)
   }

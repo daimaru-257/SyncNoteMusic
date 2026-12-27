@@ -35,8 +35,11 @@ function moveGroup(keys,selected,current,how){
  return next
 }
 function commitOrder(next){
+ // A repeated key is a malformed reorder, not two valid registrations.
+ if(new Set(next).size!==next.length||next.some(k=>!lookup(k)))return false;
+ next=playbackKeys(next,id);
  if(next.length===queue.length&&next.every((k,i)=>k===queue[i]))return false;
- if(id&&!next.includes(id)||new Set(next).size!==next.length)return false;
+ if(id&&!next.includes(id))return false;
  if(!shuffled)putQueue(next);
  else{
   rememberQueue();
@@ -48,21 +51,37 @@ function commitOrder(next){
  return true
 }
 // A queued registration may have its own linked lyrics. Move that entry.
-function moveRecording(t,end=false){
- const ref=recordingId(t.id);
- if(t.missing||ref===recordingId(id))return false;
- const queued=queue.find(k=>recordingId(k)===ref&&lookup(k)&&!lookup(k).missing);
- const next=queue.filter(k=>recordingId(k)!==ref);
- next.splice(end?next.length:next.indexOf(id)+1,0,queued||t.id);
- return commitOrder(next);
-}
-function enqueueMatches(items,how){
- const current=recordingId(id);
- const newKeys=appendRecordings([],items.filter(t=>visibleEntry(t)&&!t.missing&&recordingId(t.id)!==current).map(t=>t.id));
- if(!newKeys.length)return toast('추가할 수 있는 다른 곡이 없습니다.');
+function cannotEnqueue(t){return !t||!!t.missing||sameRecording(t.id,id)}
+function queueInsertion(items,how){
+ const current=recordingId(id),queued=new Map();
+ for(const k of queue){
+  const ref=recordingId(k),t=lookup(k);
+  if(t&&!t.missing&&!queued.has(ref))queued.set(ref,k)
+ }
+ const newKeys=appendRecordings([],items.filter(t=>t&&!t.missing&&recordingId(t.id)!==current)
+  .map(t=>queued.get(recordingId(t.id))||t.id));
+ if(!newKeys.length)return null;
+ // Bulk selection only appends new recordings. Replace an unavailable copy in place.
+ if(how==='append'){
+  const pending=new Map(newKeys.map(k=>[recordingId(k),k]));
+  const next=queue.map(k=>{
+   const ref=recordingId(k),replacement=pending.get(ref);
+   pending.delete(ref);return replacement||k
+  });
+  return {next:next.concat([...pending.values()]),newKeys:[...pending.values()]}
+ }
  const moved=new Set(newKeys.map(recordingId)),rest=queue.filter(k=>!moved.has(recordingId(k)));
  const at=how==='next'?rest.indexOf(id)+1:rest.length;
- const next=rest.slice(0,at).concat(newKeys,rest.slice(at));
+ return {next:rest.slice(0,at).concat(newKeys,rest.slice(at)),newKeys}
+}
+function moveRecording(t,end=false){
+ const move=queueInsertion([t],end?'end':'next');
+ return !!move&&commitOrder(move.next)
+}
+function enqueueMatches(items,how){
+ const move=queueInsertion(items.filter(visibleEntry),how);
+ if(!move)return toast('추가할 수 있는 다른 곡이 없습니다.');
+ const {next,newKeys}=move;
  if(!commitOrder(next))return toast('이미 해당 위치에 있습니다.');
  toast(newKeys.length+'곡을 '+(how==='next'?'다음에 재생합니다.':'대기열 끝에 놓았습니다.'))
 }
@@ -81,7 +100,7 @@ function drawSearch(root,ordered,songs,term,top,limit){
  function result(kind,value){
   const songHit=kind==='song',listHit=kind==='list',t=songHit?value:listHit?null:value[0];
   const r=node('div','searchHit'+(songHit?' row':''));
-  if(songHit){r.dataset.id=t.id;r.classList.toggle('current',t.id===id)}
+  if(songHit){r.dataset.id=t.id;r.classList.toggle('current',sameRecording(t.id,id))}
   const pic=node('i');
   let name,sub,open,menu,items;
   if(listHit){
@@ -92,8 +111,8 @@ function drawSearch(root,ordered,songs,term,top,limit){
    sub=l?'플레이리스트 · '+items().length+'곡':'스마트 목록';
    open=()=>{
     const parent=snapshotShelf();
-    if(l){openListPage(l);searchListReturn={l,parent}}
-    else{openRule(rule);inside.parent=parent}
+    if(l)openListPage(l,parent);
+    else openRule(rule,parent)
    };
    menu=()=>l?listMenu(l):rulePanel(rule)
   }else{
@@ -111,7 +130,7 @@ function drawSearch(root,ordered,songs,term,top,limit){
   main.holdMenu=menu;main.append(pic,desc(name,sub));r.append(main);
   for(const [how,iconName,label] of [['next','insertNext','다음에 재생'],['end','appendEnd','대기열 끝에 추가']]){
    const b=iconBtn(iconName,name+' · '+label,()=>enqueueMatches(items(),how));
-   b.dataset.enqueue=how;b.title=label;b.disabled=songHit&&(t.id===id||!!t.missing);r.append(b)
+   b.dataset.enqueue=how;b.title=label;b.disabled=songHit&&cannotEnqueue(t);r.append(b)
   }
   r.append(iconBtn('more',name+' 더 보기',menu));return r
  }

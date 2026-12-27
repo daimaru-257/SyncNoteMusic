@@ -100,11 +100,11 @@ function parseTTML(source){
   });
   if(!lines.length)return fail();
   const parsed=parseLyrics(['[lang:'+langs.map(x=>x||'und').join(',')+']',...lines].join('\n'));
-  parsed.ttml=true;parsed.notes.push(...notes);return parsed;
+  parsed.ttml=true;parsed.sourceWarnings=new Set(notes);parsed.notes.push(...notes);return parsed;
  }catch{return fail()}
 }
 function exportTTML(d,offset,length,reading=false){
- exportCheck(d,offset,length,'ttml');
+ exportCheck(d,offset,length,'ttml',reading);
  const esc=s=>showTimes(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const shift=d.adjust+offset,langs=(d.meta.find(s=>/^\[lang:/i.test(s))||'').slice(6,-1).split(',');
  const lang=k=>/^[a-zA-Z][\w-]{0,34}$/.test(langs[k]||'')?langs[k]:'und';
@@ -158,16 +158,20 @@ function intervalChange(d,first,last,diff,voice,offset,length){
  if(!changes.size)throw Error('선택한 화자의 줄이 없습니다.');
  return blocks?blocks.join(''):rewriteLines(d,changes);
 }
-function layerChange(d,i,k,value,at,voice,end,offset,length,reading=false){
+function layerChange(d,i,k,value,at,voice,end,offset,length,reading=false,layers=null){
  const r=d.rows[i],parts=layersOf(r,reading),shift=d.adjust+offset,max=length?length-shift:Infinity;
  if(d.sub||!Number.isSafeInteger(at)||at<0||at>=max||value.includes('||')||/[\r\n]/.test(value))throw Error('한 줄의 내용과 시작 시각을 확인하세요.');
- parts[k]=value.trim();
+ const changes=layers||new Map([[k,{value,at}]]);
+ for(const [n,change] of changes){
+  if(!Number.isSafeInteger(change.at)||change.at<0||change.at>=max||change.value.includes('||')||/[\r\n]/.test(change.value))throw Error(layerNames[n]+' 내용과 시작 시각을 확인하세요.');
+  parts[n]=change.value.trim()
+ }
  // All folded languages can carry the same end tag. The shared end is
  // edited separately, and is written back once on the primary layer.
  for(let n=0;n<parts.length;n++)parts[n]=withoutSharedEnd(parts[n],r.start,r.until);
- const anchors=parts.map((s,j)=>!s?Infinity:k===j?at:firstStamp(s,r.start));
+ const anchors=parts.map((s,j)=>!s?Infinity:changes.get(j)?.at??firstStamp(s,r.start));
  const emptyPrimary=!plain(parts[0]).trim();
- if(emptyPrimary&&(k===0||!parts.slice(1).some(s=>plain(s).trim())))throw Error('원문이나 발음·번역을 남겨 주세요.');
+ if(emptyPrimary&&(changes.has(0)||!parts.slice(1).some(s=>plain(s).trim())))throw Error('원문이나 발음·번역을 남겨 주세요.');
  // An existing empty primary still anchors the group at its original start.
  const start=Math.min(...anchors,emptyPrimary?r.start:Infinity);
  if(end!=null&&(!Number.isSafeInteger(end)||end>max||anchors.some(t=>isFinite(t)&&t>=end)))throw Error('종료 시각은 각 트랙의 시작 이후여야 합니다.');
@@ -180,12 +184,15 @@ function layerChange(d,i,k,value,at,voice,end,offset,length,reading=false){
   parts[j]=text;
  }
  if(end!=null)parts[0]+='<'+clock(end,true)+'>';
- const text=(voice?voice+': ':'')+packLayers(parts,reading);
+ const packed=packLayers(parts,reading);
+ if(layersOf({text:packed},reading).some((s,n)=>s!==parts[n]))
+  throw Error('트랙 구분 기호와 겹칩니다. 줄 끝의 | 기호나 화자 표기를 확인하세요.');
+ const text=(voice?voice+': ':'')+packed;
  if(voice===partOf(r.text))checkRowMove(d,i,start,text);
  return rewriteLines(d,new Map([[i,[{start,text}]]]));
 }
 function inspectStudio(d,offset,length,reading=false){
- const result=diagnose(d,offset,length),issues=result.details.slice(),parts=d.rows.map(row=>layersOf(row,reading));
+ const result=diagnose(d,offset,length,{reading}),issues=result.details.slice(),parts=d.rows.map(row=>layersOf(row,reading));
  const visible=s=>(d.sub?s:plain(s)).trim();
  const expected=[1,2].filter(k=>parts.some(p=>visible(p[k])));
  const seen=new Set(),lines=new Map();
@@ -203,6 +210,8 @@ function inspectStudio(d,offset,length,reading=false){
   }
  });
  for(const msg of d.notes){
+  // A skipped TTML paragraph has no equivalent row in the converted LRC.
+  if(d.sourceWarnings?.has(msg)){issues.push({i:-1,msg,sourceOnly:true});continue}
   const number=Number(msg.match(/^\d+/)?.[0])-1;
   const src=d.sub?d.cueSources[number]:number;
   const i=lines.get(src)??-1;
@@ -219,24 +228,27 @@ function voicePicker(box,v,all=false){
  for(const [key,title] of [['*','모든 화자'],['','지정 없음'],['A','화자 A'],['B','화자 B'],['AB','함께 · 코러스']])if(all||key!=='*')el.append(new Option(title,key));
  el.value=v;box.append(el);return el;
 }
-function previewStudio(raw,back,policy={expected:doc.rows.length}){
+function previewStudio(raw,back,policy={expected:doc.rows.length},recover=null){
  try{validateLyricEdit(doc,delta,raw,delta,lengthMs,policy)}
  catch(e){return toast(e.message)}
- const track=id,previous=doc,adjustment=delta;
+ const origin=lyricSession();
  if(raw===doc.raw)return toast('변경된 내용이 없습니다.');
  comparison({raw:doc.raw,delta},{raw,delta},()=>{
-  if(id!==track||doc!==previous||adjustment!==delta)return toast('곡 또는 가사가 바뀌었습니다. 다시 선택해 주세요.');
+  if(!sameLyrics(origin)){
+   if(recover)return recover();
+   return toast('곡 또는 가사가 바뀌었습니다. 다시 선택해 주세요.')
+  }
   back();
  },()=>{
-  if(id!==track||doc!==previous||adjustment!==delta)return toast('곡 또는 가사가 바뀌었습니다. 다시 선택해 주세요.');
+  if(!checkLyricSession(origin))return;
   if(setEdit(raw,delta,policy)){openEditor();toast('변경을 저장했습니다. 취소로 되돌릴 수 있습니다.')}
  });
 }
 function rangePanel(i=currentRow(),voice='*',draft=null){
- const box=sheet('구간별 일괄 보정','range');
+ const session=lyricSession(),box=sheet('구간별 일괄 보정','range');
  box.append(node('p','','시작 줄과 끝 줄을 포함합니다. 단어 시각과 자막 종료 시각도 함께 이동합니다.'));
  const row=group(box),a=studioField(row,'시작 줄',i+1,'number'),b=studioField(row,'끝 줄',doc.rows.length,'number');
- const filter=voicePicker(group(box),voice),ms=studioField(box,'이동량 (ms) · 음수는 앞으로',100,'number');
+ const filter=voicePicker(group(box),voice,true),ms=studioField(box,'이동량 (ms) · 음수는 앞으로',100,'number');
  const info=node('p','tiny');box.append(info);
  function refresh(){
   const r=doc.rows[+a.value-1],s=doc.rows[+b.value-1];
@@ -247,23 +259,45 @@ function rangePanel(i=currentRow(),voice='*',draft=null){
  const g=group(box);
  for(const n of [-100,-10,10,100])g.append(btn(signed(n),()=>ms.value=+ms.value+n));
  group(box).append(btn('검수 도구',studioPanel),btn('보정 미리보기',()=>{
-  const draft={first:a.value,last:b.value,ms:ms.value};
-  try{previewStudio(intervalChange(doc,+a.value-1,+b.value-1,+ms.value,filter.value,delta,lengthMs),()=>rangePanel(i,filter.value,draft))}catch(e){toast(e.message)}
+  const draft={first:a.value,last:b.value,ms:ms.value,voice:filter.value,label:filter.selectedOptions[0]?.textContent||'지정 없음'};
+  if(!checkLyricSession(session))return;
+  const recover=()=>{
+   const panel=sheet('이전 구간 보정 입력','rangeCopy'),copy=node('textarea');
+   panel.append(node('p','','가사가 바뀌어 보정을 적용하지 않았습니다. 이전 입력을 복사하거나 최신 가사에서 범위를 다시 선택하세요.'));
+   copy.readOnly=true;copy.setAttribute('aria-label','이전 구간과 이동량');
+   copy.value=draft.first+'~'+draft.last+'번째 줄 · '+draft.label+' · '+draft.ms+' ms';
+   panel.append(copy);
+   if(doc.rows.length)action(panel,'다시 선택','list',()=>rangePanel(0,draft.voice));
+   action(panel,'최신 가사 열기','pen',openEditor)
+  };
+  try{previewStudio(intervalChange(doc,+a.value-1,+b.value-1,+ms.value,draft.voice,delta,lengthMs),()=>rangePanel(i,draft.voice,draft),undefined,recover)}catch(e){toast(e.message)}
  },'check','accent'));
 }
-function studioStamp(accept){
+function studioStamp(accept,timeline=null){
  if(pendingStamp)return;
  const token=++stampSequence;
- pendingStamp={id,token,accept:ms=>accept(Math.round(ms))};
+ pendingStamp={id,token,timeline,accept:ms=>accept(Math.round(ms))};
  send('stamp',{id,token});
 }
+function timelineCopy(state){
+ const box=sheet('이전 타임라인 입력','timelineCopy');
+ box.append(node('p','','연결 가사가 바뀌어 저장하지 않았습니다. 필요한 입력을 복사하고 새 가사를 확인하세요.'));
+ state.fields.forEach((item,n)=>{
+  box.append(node('h3','',layerNames[n]+' · '+item.start));
+  const input=node('textarea');input.value=item.text;input.readOnly=true;box.append(input)
+ });
+ box.append(node('p','','종료 '+(state.end||'미지정')+' · 화자 '+(state.voice||'미지정')));
+ action(box,'최신 가사 열기','pen',openEditor)
+}
 function timelinePanel(i=currentRow(),k=0,draft=null){
- const box=sheet('트랙 타임라인','timeline'),r=doc.rows[i],reading=twoLineReading(),p=layersOf(r,reading),shift=doc.adjust+delta;
+ if(!doc.rows[i])return toast('가사 줄을 다시 선택하세요.');
+ const resolve=lyricAnchor(i),session=lyricSession(),box=sheet('트랙 타임라인','timeline',null,draft),r=doc.rows[i],reading=twoLineReading(),p=layersOf(r,reading),shift=doc.adjust+delta;
  if(doc.sub){
+  if(blockIncompleteConversion(session,box))return;
   box.append(node('p','','자막을 단어 시간과 화자가 있는 LRC 편집본으로 변환합니다. 자막 서식은 유지되지 않습니다.'));
-  action(box,'변환 미리보기','list',()=>previewStudio(editableSubtitles(doc),studioPanel,{converted:true}));return;
+  action(box,'변환 미리보기','list',()=>{if(checkLyricSession(session))previewStudio(editableSubtitles(doc),studioPanel,{converted:true})});return;
  }
- lineChoice(box,i,n=>timelinePanel(n,k));
+ lineChoice(box,i,n=>leave(()=>timelinePanel(n,k)));
  const rail=node('div','studioTracks'),low=Math.max(0,r.start-3500),high=low+10000;
  const nearby=[];let nextTime;
  for(let n=doc.rows.length-1;n>=0;n--){
@@ -284,7 +318,12 @@ function timelinePanel(i=currentRow(),k=0,draft=null){
    if(!plain(s).trim())continue;
    const t=firstStamp(s,x.v.start),to=Math.min(high,x.v.until??x.v.nextTime??t+2200);
    if(t>=high||to<=low)continue;
-   const b=btn(plain(s),()=>{seekDisplayTime(t+shift);timelinePanel(x.n,j<3?j:0)},null,x.n===i&&(j===k||j>=3)?'picked':'');
+   const b=btn(plain(s),()=>{
+    if(!checkLyricSession(session))return;
+    const target=j<3?j:0;
+    if(x.n===i){seekDisplayTime(t+shift);switchTrack(target)}
+    else leave(()=>{seekDisplayTime(t+shift);timelinePanel(x.n,target)})
+   },null,x.n===i&&(j===k||j>=3)?'picked':'');
    let level=used.findIndex(end=>end<=t);
    if(level<0)level=used.length;
    used[level]=to;
@@ -294,19 +333,70 @@ function timelinePanel(i=currentRow(),k=0,draft=null){
   if(used.length>1)row.style.height=(37+34*(used.length-1))+'px';
  }
  box.append(rail);
- const tabs=group(box);layerNames.forEach((s,j)=>tabs.append(btn(s,()=>timelinePanel(i,j),null,j===k?'on':'')));
- const value=studioField(box,layerNames[k]+' · 단어 시간 포함',withoutSharedEnd(p[k],r.start,r.until));
- const g=group(box),stamp=studioField(g,'트랙 시작',clock(firstStamp(value.value,r.start)+shift,true)),end=studioField(g,'이 줄 종료 (선택)',r.until?clock(r.until+shift,true):'');
- const controls=group(box),part=voicePicker(controls,partOf(r.text));
- if(draft){value.value=draft.text;stamp.value=draft.start;end.value=draft.end;part.value=draft.voice}
- controls.append(btn('현재 시각',()=>studioStamp(t=>stamp.value=clock(t,true)),'clock'),btn('이동',()=>{const t=editTime(stamp.value);if(isFinite(t))seekDisplayTime(Math.max(0,t));else toast('올바른 시각을 입력하세요.')}));
- const step=group(box);for(const n of [-10,-1,1,10])step.append(btn(signed(n),()=>{const t=editTime(stamp.value);if(!isFinite(t))return toast('올바른 시각을 입력하세요.');if(t+n<shift)return toast('파일 시작 시각보다 앞설 수 없습니다.');stamp.value=clock(t+n,true)}));
- box.append(node('p','tiny','다른 화자와 겹치는 줄은 종료 시각을 입력하세요. 선택한 트랙의 단어 시각만 함께 움직입니다.'));
- group(box).append(btn('검수 도구',studioPanel),btn('변경 미리보기',()=>{
-  const draft={text:value.value,start:stamp.value,end:end.value,voice:part.value};
-  try{previewStudio(layerChange(doc,i,k,value.value,editTime(stamp.value)-shift,part.value,end.value?editTime(end.value)-shift:null,delta,lengthMs,reading),()=>timelinePanel(i,k,draft))}catch(e){toast(e.message)}
+ const initial=p.map(s=>{
+  const text=withoutSharedEnd(s,r.start,r.until);
+  return {text,start:clock(firstStamp(text,r.start)+shift,true)}
+ });
+ const initialEnd=r.until?clock(r.until+shift,true):'',initialVoice=partOf(r.text);
+ const state=draft||{fields:initial.map(x=>({...x})),voice:initialVoice,end:initialEnd};
+ const tabs=group(box);
+ layerNames.forEach((s,j)=>tabs.append(btn(s,()=>switchTrack(j),null,j===k?'on':'')));
+ const value=studioField(box,layerNames[k]+' · 단어 시간 포함',state.fields[k].text);
+ const g=group(box),stamp=studioField(g,'트랙 시작',state.fields[k].start),end=studioField(g,'이 줄 종료 (선택)',state.end);
+ const controls=group(box),part=voicePicker(controls,state.voice);
+ function capture(){
+  state.fields[k]={text:value.value,start:stamp.value};
+  state.voice=part.value;state.end=end.value
+ }
+ const changed=n=>state.fields[n].text!==initial[n].text||state.fields[n].start!==initial[n].start;
+ function switchTrack(n){
+  if(n===k)return;
+  capture();
+  if(!sameLyrics(session))return timelineCopy(state);
+  timelinePanel(i,n,state)
+ }
+ function leave(next){
+  capture();
+  if(!state.fields.some((_,n)=>changed(n))&&state.end===initialEnd&&state.voice===initialVoice)return next();
+  const select=box.querySelector('.linePicker');if(select)select.value=i;
+  if(!sameLyrics(session))return timelineCopy(state);
+  if(box.querySelector('.timelineDecision'))return;
+  const panel=node('div','timelineDecision');
+  panel.append(node('p','','저장하지 않은 타임라인 입력이 있습니다. 변경을 버리고 이동할까요?'));
+  group(panel).append(btn('계속 편집',()=>panel.remove()),btn('변경 버리기',()=>{if(checkLyricSession(session))next()}));
+  box.prepend(panel);box.scrollTop=0
+ }
+ state.active=k;state.input=stamp;
+ const cancelTime=()=>{if(pendingStamp?.timeline===state&&pendingStamp.track===k)pendingStamp=null};
+ stamp.addEventListener('input',cancelTime);
+ function requestTime(){
+  if(pendingStamp?.timeline===state)pendingStamp=null;
+  const original=stamp.value;
+  studioStamp(t=>{
+   if(!sameLyrics(session)||!box.isConnected)return;
+   const field=state.active===k?state.input:null;
+   if((field?field.value:state.fields[k].start)!==original)return;
+   state.fields[k].start=clock(t,true);
+   if(field)field.value=state.fields[k].start
+  },state);
+  if(pendingStamp?.timeline===state)pendingStamp.track=k
+ }
+ controls.append(btn('현재 시각',requestTime,'clock'),btn('이동',()=>{const t=editTime(stamp.value);if(isFinite(t))seekDisplayTime(Math.max(0,t));else toast('올바른 시각을 입력하세요.')}));
+ const step=group(box);for(const n of [-10,-1,1,10])step.append(btn(signed(n),()=>{const t=editTime(stamp.value);if(!isFinite(t))return toast('올바른 시각을 입력하세요.');if(t+n<shift)return toast('파일 시작 시각보다 앞설 수 없습니다.');cancelTime();stamp.value=clock(t+n,true)}));
+ box.append(node('p','tiny','다른 화자와 겹치는 줄은 종료 시각을 입력하세요. 탭에서 수정한 내용을 함께 미리 봅니다. 종료 시각과 화자는 한 줄에 공통으로 적용됩니다.'));
+ group(box).append(btn('검수 도구',()=>leave(studioPanel)),btn('변경 미리보기',()=>{
+  capture();
+  if(!sameLyrics(session))return timelineCopy(state);
+  const changes=new Map();
+  state.fields.forEach((f,n)=>{if(changed(n))changes.set(n,{value:f.text,at:editTime(f.start)-shift})});
+  if(!changes.size)changes.set(k,{value:value.value,at:editTime(stamp.value)-shift});
+  const [n,entry]=changes.entries().next().value;
+  try{
+   const raw=layerChange(doc,i,n,entry.value,entry.at,part.value,end.value?editTime(end.value)-shift:null,delta,lengthMs,reading,changes);
+   previewStudio(raw,()=>timelinePanel(i,k,state),undefined,()=>timelineCopy(state))
+  }catch(e){toast(e.message)}
  },'check','accent'));
- action(box,'이 화자만 구간 보정','locate',()=>rangePanel(i,part.value));
+ action(box,'이 화자만 구간 보정','locate',()=>leave(()=>withLyricAnchor(resolve,n=>rangePanel(n,part.value))));
 }
 
 
@@ -338,11 +428,11 @@ function nearestReview(at){
  if(prev<0)return 0;
  return doc.rows[prev+1]&&doc.rows[prev+1].start-t<t-doc.rows[prev].start?prev+1:prev;
 }
-function reviewPanel(showIssues=false){
+function reviewPanel(showIssues=false,memo=reviewState?.note?.value??''){
  const box=sheet('실시간 싱크 검수','review'),key='review.'+id,marks=pref(key,[]),issues=inspectStudio(doc,delta,lengthMs,twoLineReading());
  const el=node('div','liveLyric'),header=node('div','reviewHeader'),stamp=node('b'),play=btn('',toggle),map=node('div','errorMap'),cursor=node('i');
  const total=lengthMs||Math.max(1,(doc.rows.at(-1)?.start||0)+delta+doc.adjust+2000);
- reviewState={el,play,clock:stamp,total,cursor};header.append(node('span','','재생 위치'),stamp);
+ reviewState={el,play,clock:stamp,total,cursor,showIssues};header.append(node('span','','재생 위치'),stamp);
  box.append(header,el);
  const legend=node('div','studioScale');legend.append(node('span','','●  확인 필요 '+issues.length),node('span','','◆  직접 표시 '+marks.length));box.append(legend,map);
  function point(at,custom=false){
@@ -355,13 +445,15 @@ function reviewPanel(showIssues=false){
  for(const m of marks)point(m.at,true);
  map.append(cursor);map.onclick=e=>{if(e.target===map)seekDisplayTime(e.offsetX/map.clientWidth*total)};
  group(box).append(btn('−2초',()=>seek(time-2000)),play,btn('+2초',()=>seek(time+2000)));
- const note=studioField(box,'메모 (선택)','');note.maxLength=180;note.placeholder='예) 발음이 조금 늦음';
+ const note=studioField(box,'메모 (선택)','');note.maxLength=180;reviewState.note=note;note.value=memo;note.placeholder='예) 발음이 조금 늦음';
  const mark=btn('지금 위치 표시',()=>{
   if(marks.length>=500)return toast('이 곡의 표시가 500개입니다. 필요 없는 표시를 지워 주세요.');
-  const message=note.value.trim();
+  const input=note.value,message=input.trim();
   studioStamp(ms=>{
-   const at=clamp(ms,0,total);
-   if(store(key,[...marks,{at,note:message}].sort((a,b)=>a.at-b.at))){pulse(true);reviewPanel(false)}
+   const latest=pref(key,[]),current=reviewState;
+   if(!current||latest.length>=500)return toast('표시를 추가할 수 없습니다. 다시 확인하세요.');
+   const at=clamp(ms,0,current.total),memo=current.note.value;
+   if(store(key,[...latest,{at,note:message}].sort((a,b)=>a.at-b.at))){pulse(true);reviewPanel(false,memo===input?'':memo)}
   });
  },'locate','accent');mark.id='flagMoment';
  group(box).append(mark,btn('검수 도구',studioPanel));
@@ -370,9 +462,11 @@ function reviewPanel(showIssues=false){
  if(!items.length)box.append(node('p','tiny',showIssues?'검사한 항목에서 문제가 발견되지 않았습니다.':'재생 중 위치를 표시하면 여기에 저장됩니다.'));
  pageActions(box,items,item=>{
   const row=node('div','reviewItem'),at=item.at,i=showIssues?item.i:nearestReview(at);
-  const go=btn('',()=>{if(at==null)rawEditor(item.src);else seekDisplayTime(at)});
+  const sourceHelp=()=>toast('원본 TTML에서 해당 문단의 시간을 수정한 뒤 다시 연결하세요.');
+  const go=btn('',()=>{if(item.sourceOnly)sourceHelp();else if(at==null)rawEditor(item.src);else seekDisplayTime(at)});
   go.append(desc(at==null?'시간 미지정':clock(at,true),item.msg||item.note||lineText(doc.rows[i]?.text||'')||'표시한 구간'));row.append(go);
-  row.append(iconBtn('pen','줄 편집',()=>i<0||!doc.rows.length?rawEditor(item.src):timelinePanel(i)));
+  if(item.sourceOnly)row.append(btn('원본 안내',sourceHelp));
+  else row.append(iconBtn('pen','줄 편집',()=>i<0||!doc.rows.length?rawEditor(item.src):timelinePanel(i)));
   if(!showIssues)row.append(iconBtn('trash','표시 삭제',()=>{if(store(key,marks.filter(m=>m!==item)))reviewPanel(false)}));
   box.append(row);
  });

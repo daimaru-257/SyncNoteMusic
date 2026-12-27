@@ -31,6 +31,14 @@ final class Catalog {
         "길을 잃은 오후의 숲|나뭇잎 사이로 웃던|오래된 봄의 목소리|걷던 길을 기억해",
         "시계가 두 시를 가리켜|잠들지 못한 나의 마음|창밖에 별을 세다가|한 줄의 노래로 남겨",
         "천천히 눈을 떠봐|향긋한 차 한 잔과|조금 늦어도 좋아|우리의 느린 일요일"};
+    static String documentFolder(String path,String fallback){
+        int slash=path.lastIndexOf('/');
+        String parent=slash<0?"":path.substring(0,slash);
+        if(slash<0&&path.matches("(?i)^(primary|[a-f0-9]{4}-[a-f0-9]{4}):.*"))
+            parent=path.substring(0,path.indexOf(':')+1);
+        return parent.isEmpty()?(fallback==null?"":fallback):
+            parent.replaceFirst("(?i)^primary:","내장 저장소/").replaceFirst(":","/");
+    }
     static final class Song {
         final String id,originalTitle,originalArtist,originalAlbum;
         volatile String title,artist,album;
@@ -55,9 +63,8 @@ final class Catalog {
             if(!privateData&&!uri.isEmpty()){
                 String path="";
                 try{path=DocumentsContract.getDocumentId(Uri.parse(uri));}catch(Exception ignored){}
-                String folder=path.contains("/")?path.substring(0,path.lastIndexOf('/')):"";
-                if(folder.isEmpty()&&mediaFolder!=null&&!mediaFolder.isEmpty())j.put("folder",mediaFolder);
-                if(!folder.isEmpty())j.put("folder",folder.replaceFirst("^primary:","내장 저장소/").replaceFirst(":","/"));
+                String folder=documentFolder(path,mediaFolder);
+                if(!folder.isEmpty())j.put("folder",folder);
                 if(j.optString("file").isEmpty()&&path.contains("/"))j.put("file",path.substring(path.lastIndexOf('/')+1));
             }
             if(privateData)j.put("uri",uri).put("size",size).put("modified",modified).put("sub",sub);
@@ -80,6 +87,13 @@ final class Catalog {
     private Catalog(Context c){
         ctx=c;resolver=c.getContentResolver();
         dir=new File(c.getFilesDir(),"music");dir.mkdirs();db=new AtomicFile(new File(dir,"index.json"));
+        try{new RestoreGuard(ctx,dir).recover();}
+        catch(Exception e){throw new IllegalStateException("restore recovery failed",e);}
+        reloadCatalog();
+    }
+    void reloadCatalog(){
+        Context c=ctx;
+        indexed=false;images.evictAll();identities.clear();order.clear();songs.clear();roots.clear();excluded.clear();
         for(int i=0;i<6;i++)songs.put("d"+i,applyInfo(new Song("d"+i,TITLES[i],ARTISTS[i],TITLES[i],"",82000)));
         SharedPreferences settings=c.getSharedPreferences("sources",0);
         roots.addAll(settings.getStringSet("trees",Collections.emptySet()));
@@ -115,9 +129,9 @@ final class Catalog {
         try(Cursor c=resolver.query(uri,new String[]{"relative_path","volume_name"},null,null,null)){
             if(c!=null&&c.moveToFirst()&&!c.isNull(0)){
                 String folder=c.getString(0).replaceFirst("/+$","");
-                if(folder.isEmpty())return "";
                 String volume=c.isNull(1)?"":c.getString(1);
                 if("external_primary".equals(volume))volume="내장 저장소";
+                if(folder.isEmpty()&&!"내장 저장소".equals(volume)&&!volume.matches("(?i)[a-f0-9]{4}-[a-f0-9]{4}"))return "";
                 return volume.isEmpty()?folder:volume+"/"+folder;
             }
         }catch(RuntimeException ignored){}
@@ -140,10 +154,11 @@ final class Catalog {
         FileOutputStream out=file.startWrite();
         try{out.write(data);file.finishWrite(out);}catch(IOException e){file.failWrite(out);throw e;}
     }
-    void save()throws Exception{
+    void save()throws Exception{writeCatalog(null);remember();}
+    private void writeCatalog(String omit)throws Exception{
         JSONArray a=new JSONArray();
-        for(String key:order)if(songs.containsKey(key))a.put(songs.get(key).json(true));
-        write(db,a.toString().getBytes(StandardCharsets.UTF_8));remember();
+        for(String key:order)if(!key.equals(omit)&&songs.containsKey(key))a.put(songs.get(key).json(true));
+        write(db,a.toString().getBytes(StandardCharsets.UTF_8));
     }
     static String nameKey(String name){
         int i=name.lastIndexOf('.');
@@ -636,10 +651,26 @@ final class Catalog {
         Song t=songs.get(id);if(t==null||t.uri.isEmpty())throw new IOException();
         register(u,display(u),stat(u),null,"",false,id,new Stats());save();
     }
+    // Capture exact linked registrations before removing the catalog entry.
+    // A new catalog no longer knows the deleted id (even after a clean restart).
+    JSONArray relatedRegistrations(String id){
+        JSONArray related=new JSONArray();
+        Song source=songs.get(id);
+        if(source==null)return related;
+        String primary=source.sameAs==null?id:source.sameAs;
+        if(!id.equals(primary)&&songs.containsKey(primary))related.put(primary);
+        for(String other:order){
+            Song candidate=songs.get(other);
+            if(candidate!=null&&!id.equals(other)&&primary.equals(candidate.sameAs))related.put(other);
+        }
+        return related;
+    }
     void remove(String id)throws Exception{
-        Song t=songs.get(id);if(t==null||t.uri.isEmpty())return;
-        String k=key(Uri.parse(t.uri));excluded.add(k);
-        indexed=false;order.remove(id);songs.remove(id);identities.remove(k,id);save();
+        Song t=songs.get(id);if(t==null||t.uri.isEmpty())throw new IOException("Unknown registration");
+        String k=key(Uri.parse(t.uri));
+        // Publish the new index only after the atomic file write has succeeded.
+        writeCatalog(id);
+        excluded.add(k);indexed=false;order.remove(id);songs.remove(id);identities.remove(k,id);remember();
         forgetExtras(id);dropImage(id);lyric(id).delete();manual(id).delete();
         if(root(Uri.parse(t.uri)).isEmpty())try{resolver.releasePersistableUriPermission(Uri.parse(t.uri),Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(Exception ignored){}
     }

@@ -24,9 +24,9 @@ body.musicUI.gliding main[hidden]{pointer-events:none}
 body.musicUI.dragPane #library{filter:brightness(var(--lift-light,1))}
 body.musicUI.dragPane #mini{opacity:var(--mini-alpha,1)}
 body.musicUI #player header,body.musicUI #sheet>header{touch-action:none}
-body.musicUI #musicNav.sliding button.chosen{background:transparent;transition:none}
-#musicNav .selectionGlide{position:absolute;z-index:-1;pointer-events:none;background:var(--chip,var(--tint));border-radius:28px;transform-origin:left center}
-
+#musicNav{overflow:hidden;isolation:isolate;-webkit-tap-highlight-color:transparent}
+#musicNav .navPress{position:absolute;z-index:-1;pointer-events:none;background:rgba(38,143,240,.19);border-radius:50%}
+.dark #musicNav .navPress{background:rgba(68,165,255,.28)}
 /* Playback interactions. All time labels are driven by the media clock. */
 #miniOpen{touch-action:none}
 .retiringArt{position:fixed!important;z-index:12;pointer-events:none!important;min-width:0;min-height:0;padding:0}
@@ -55,11 +55,8 @@ body:not(.immersive) #player.lyric #lines.browsing button[data-index]:not(.activ
 #interlude{position:absolute;z-index:2;bottom:2%;right:7.8%;display:flex;gap:6px;align-items:center;height:44px;pointer-events:none;color:white;font-size:13px;font-variant-numeric:tabular-nums}
 #interlude time{margin-left:3px;font-weight:700;letter-spacing:0}
 #interlude i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.4}
-#interlude[data-stage="0"] i:first-child,#interlude[data-stage="1"] i:nth-child(2),#interlude[data-stage="2"] i:nth-child(3){opacity:1;transform:scale(1.32)}
-#interlude.pulse i{animation:cueBounce 1.25s infinite ease-in-out}
-#interlude.pulse i:nth-child(2){animation-delay:.14s}
-#interlude.pulse i:nth-child(3){animation-delay:.28s}
-@keyframes cueBounce{0%,65%,100%{translate:0 0}32%{translate:0 -4px}}
+#interlude i{opacity:var(--level,.35);transition:opacity .12s linear}
+#interlude.pulse i{transform:translateY(var(--rise,0)) scale(var(--size,1));transition:opacity .12s linear,transform .12s linear}
 
 #player{max-width:none}
 body.split{--rail:clamp(365px,34vw,510px);grid-template-columns:var(--rail) 1fr}

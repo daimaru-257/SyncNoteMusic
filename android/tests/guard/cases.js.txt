@@ -1,0 +1,102 @@
+
+function verify(key,condition){log((condition?'PASS ':'BROKEN ')+key)}
+prime();fail();saveDraft('draft.'+id,'after failure');await sleep(4380);
+verify('438-01 backup deferred',responses().at(-1)?.deferred&&!!backupJob);
+window.receive('snapshotSaved',{job:backupJob,revision:generation,dates:[1790000000500,1790000000000,1790000001600]});
+saveDraft('draft.'+id,'new');backups();choose('지금 백업');const beforeCount=responses().length;
+await sleep(4260);verify('437-01 hold confirmation',sheetType==='backupReplace'&&responses().length===beforeCount);choose('취소');
+const updateB='[00:00.50]Intro\n[00:02.00]One\n[00:04.00]Two\n[00:09.00]Three';
+const typeText=value=>{const f=sel('textarea');f.value=value;f.oninput();return f};
+const lines='[00:01.00]One\n[00:03.00]Two three four';
+const setTime=(label,at)=>{const sendAt=holdResponse();choose(label);sendAt(at)};
+resetDoc(lines);saveDraft('draft.'+id,lines.replace('One','Earlier'));loadLyrics(lines.replace('One','Corrected'),0);
+rawEditor();choose('시간 찍기');for(const t of [1300,3300])setTime('현재 시간 찍기',t);choose('모두 찍고 편집본에 적용');
+verify('437-02 stale timing',sheetType==='compare'&&doc.raw.includes('Corrected')&&!savedEdit());
+resetDoc();rawEditor();const rawDraft=typeText(oldDoc.replace('One','Draft'));fresh(updateB);choose('적용');
+verify('437-03 raw draft',doc.raw===updateB&&rawDraft.isConnected&&readDraft('draft.'+id)===rawDraft.value&&sel('.sessionWarning'));
+resetDoc();editLine(1);const lineDraft=typeText('Edited');fresh(updateB);choose('이 줄에 적용');
+verify('437-04 line draft',doc.raw===updateB&&lineDraft.value==='Edited'&&lineDraft.isConnected&&sel('.sessionWarning'));
+resetDoc(lines);wordEditor(1);for(const t of [3700,4300,5100])setTime('시간 찍기',t);fresh(updateB);choose('단어 시간 적용');
+verify('437-05 word timing',doc.raw===updateB&&sheetType==='words'&&sel('.sessionWarning'));
+resetDoc();openEditor();fresh(updateB);verify('438-02 editor',sel('#editRows').textContent.includes('Intro'));
+resetDoc();lineLoop(1);fresh(updateB);const startLine=sel('select').value;choose('구간 재생');const loopOp=ops.filter(o=>o.op==='loop').at(-1);
+verify('438-03 loop',startLine==='2'&&loopOp.a===4000&&loopOp.b===9000);
+resetDoc();maskLine(1);fresh(updateB);choose('이 줄 가리기');verify('438-04 mask',doc.rows[hiddenLine]?.text==='Two');
+resetDoc();reviewPanel(true);reviewState.note.value='keep';fresh(updateB+'\n[03:00.00]Late');verify('438-05 review',!!btnOf('완성도 검사 1')&&reviewState.note.value==='keep');
+for(const fn of [structure,wordEditor,timelinePanel]){
+ resetDoc(srt);fn(0);const warning=sheetText();
+ if(btnOf('확인'))choose('확인');if(btnOf('변환 미리보기'))choose('변환 미리보기');
+ verify('4310-01 '+fn.name,warning.includes('2번째')&&doc.sub&&!savedEdit()&&sheetType!=='compare');
+}
+resetDoc(bad);reviewPanel(true);const issue=inspectStudio(doc,delta,lengthMs).find(x=>x.msg.includes('TTML'));
+const pen=sel('.reviewItem [aria-label="줄 편집"]');if(pen)pen.click();
+verify('4310-02 no wrong row',issue?.i===-1&&issue.at==null&&sheetType!=='timeline'&&sheetType!=='raw'&&sheetText().includes('2번째'));
+resetDoc(clean);timelinePanel(0);input().value='First';choose('변경 미리보기');fresh(bad);
+if(btnOf('변경 적용'))choose('변경 적용');
+verify('4310-03 stale commit',!savedEdit()&&doc.notes.some(s=>s.includes('TTML')));
+resetDoc(clean);report();fresh(bad);verify('4310-03 add',sheetText().includes('2번째 TTML'));fresh(clean);verify('4310-03 repair',!sheetText().includes('TTML')&&sheetText().includes('오류가 없습니다'));
+resetDoc(clean);reviewPanel(true);fresh(bad);verify('4310-03 review',!!btnOf('완성도 검사 1'));fresh(clean);verify('4310-03 review repair',!!btnOf('완성도 검사 0'));
+function rangePreview(){resetDoc();rangePanel(1);$('content').querySelectorAll('input')[2].value='543';choose('보정 미리보기')}
+rangePreview();fresh(updateA);choose('변경 적용');verify('4310-04 reject stale',!savedEdit()&&doc.raw===updateA);
+rangePreview();fresh(updateA);choose('돌아가기');verify('4310-04 recover',sheetType!=='compare'&&sel('textarea')?.value.includes('543')&&!savedEdit());
+rangePreview();choose('돌아가기');verify('4310-04 unchanged',sheetType==='range'&&$('content').querySelectorAll('input')[2].value==='543');
+resetDoc('[00:01.00]A: First\n[00:05.00]B: Second');rangePanel(0);
+verify('range all speakers',sel('select').value==='*'&&intervalChange(doc,0,1,100,sel('select').value,0,lengthMs).includes('00:05.10'));
+for(const mode of ['late','early','edited','stale','returned','closed']){
+ resetDoc();timelinePanel(1);const req=holdResponse();choose('현재 시각');if(mode==='early')req(3800);tab(1);
+ if(mode==='edited'||mode==='returned')tab(0);
+ if(mode==='edited'){prop('트랙 시작').value='00:03.55';prop('트랙 시작').dispatchEvent(new Event('input'))}
+ if(mode==='stale')fresh(later);
+ if(mode==='closed'){closeSheet();timelinePanel(1)}
+ if(mode!=='early')req(3800);
+ if(['early','late'].includes(mode))tab(0);
+ const expectedTime={late:3800,early:3800,returned:3800,edited:3550,closed:3000};
+ verify('4310-05 '+mode,mode==='stale'?!savedEdit()&&editTime(prop('트랙 시작').value)!==3800:editTime(prop('트랙 시작').value)===expectedTime[mode]);
+}
+for(const reading of [true,false]){
+ resetDoc();prefs.readingIds=reading?[id]:[];fresh('[00:01.00]First||<00:00.50>pronunciation\n[00:05.00]Next');report();
+ const word=reading?'발음':'번역';verify('4310-06 report '+word,sheetText().includes(word+' ·'));reviewPanel(true);verify('4310-06 review '+word,sheetText().includes(word+' ·'));
+}
+for(const fn of [lineLoop,maskLine]){
+ resetDoc();fn(1);fresh(shorter);fresh('[ar:sample]');verify('4310-07 empty '+fn.name,!btnOf('다시 선택'));
+ fresh(updateA);if(btnOf('다시 선택'))choose('다시 선택');verify('4310-07 select '+fn.name,sheetType===(fn===lineLoop?'lyricLoop':'mask'));
+}
+for(const [k,v] of [[0,'New|'],[1,'New|'],[0,'New|text']]){
+ resetDoc('[00:01.00]Head||Pro||Meaning\n[00:05.00]Next');timelinePanel(0,k);input().value=v;choose('변경 미리보기');if(btnOf('변경 적용'))choose('변경 적용');
+ verify('4310-08 '+k+' '+v,v.endsWith('|')?!savedEdit()&&sheetType==='timeline'&&toastText().includes('|'):layersOf(doc.rows[0])[0]===v&&!!savedEdit());
+}
+closeSheet();
+// LIST FIXTURE
+transit(only.id);importList(msg);selectCandidate('Disc8');transit(songA.id);
+verify('4310-09 pending',sheetType==='listConflict'&&sheetText().includes('Disc10'));
+if(sheetType==='listConflict'){selectCandidate('Disc10');transit(songB.id);if(sheetType==='listConfirm')choose('확인')}
+verify('4310-09 chosen',lists.at(-1)?.ids.join()===[twins[0].id,twins[2].id,songE.id].join());
+closeSheet();importList(msg);selectCandidate('Disc8');cat([...bank,...twins.slice(0,3)]);verify('4310-09 changed catalog',sheetType!=='listConflict'&&sheetType!=='listConfirm');
+closeSheet();cat(bank);
+const parsedPath=path=>parsePlaylist({name:'test.m3u8',text:'#EXTM3U\n'+path+'\n'}).ids.join();
+verify('438-06 SD root',parsedPath('/storage/1234-ABCD/Song.flac')===songC.id);
+verify('438-07 storage names',parsedPath('./1234-ABCD/Music/Song.flac')===songA.id&&parsedPath('/storage/1234-ABCD/Music/Song.flac')===songB.id);
+verify('436-05 internal root',parsedPath('/storage/emulated/0/Song.flac')===songD.id);
+const folder=mk(12,'내장 저장소/내장 저장소/Music'),space=mk(13,'내장 저장소/Music/Live Set','한 글.flac');
+cat([...bank,folder,space]);
+verify('437-07 label is folder',parsedPath('/storage/emulated/0/내장 저장소/Music/Song.flac')===folder.id);
+verify('436-06 encoded space',parsedPath('file:///storage/emulated/0/'+encodeURI('Music/Live Set/한 글.flac'))===space.id);
+verify('437-08 path aliases',['/sdcard/','primary:','/storage/emulated/0/'].every(p=>parsedPath(p+'Music/Song.flac')===songE.id));
+for(const song of [songD,songC]){
+ exportList({name:'Root',ids:[song.id]});const contents=ops.filter(m=>m.op==='writeList').at(-1)?.text||'';
+ // Simulate a new library. Keep the portable root marker when removing device-specific IDs.
+ const moved=contents.replace(/^#SYNCNOTE-ID:.*$/gm,'');
+ verify('437-06 root export '+song.title,!!contents&&parsedPath(moved)===song.id);
+ if(song===songD){
+  const stripped=moved.split(/\r?\n/).filter(s=>s&&!s.startsWith('#')).join('\n');
+  const result=parsePlaylist({name:'stripped.m3u8',text:stripped});
+  verify('bare filename never guesses',!result.ids.length&&result.ambiguous?.candidates.length>1);
+ }
+}
+cat([...bank,...twins.slice(0,2).map(x=>({...x,title:'Same'}))]);
+importList({name:'twins.m3u8',text:'#EXTM3U\nSame/Alpha.mp3\n'});
+verify('437-09 two matches',sheetType==='listConflict'&&sheetText().includes('후보 2곡'));
+verify('438-08 albums',sheetText().includes('Disc8')&&sheetText().includes('Disc9'));
+const countBefore=lists.length;choose('이 곡 건너뛰기');
+verify('438-09 skip',lists.length===countBefore&&toastText().includes('직접 건너뛴')&&!toastText().includes('폴더'));
+
