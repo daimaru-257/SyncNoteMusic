@@ -762,11 +762,11 @@ async function test(){
  ok(field.dataset.moving==='false','activity hidden stops rendering');
  window.receive('environment',{saver:false,visible:true});
  ok(field.dataset.moving==='true','activity foreground resumes rendering');
- themePanel();$('backgroundMotion').children[2].click();
+ motionPanel();$('setting-backgroundMotion').children[2].click();
  ok(field.dataset.moving==='false'&&pref('prefs',{}).backgroundMotion==='off','motion off persisted');
- $('backgroundMotion').children[1].click();
+ $('setting-backgroundMotion').children[1].click();
  ok(field.dataset.moving==='true'&&prefs.backgroundMotion==='eco','economy motion');
- $('backgroundMotion').children[0].click();closeSheet();
+ $('setting-backgroundMotion').children[0].click();closeSheet();
  const before=pixels();
  data.id='d2';window.receive('state',{...data});await sleep(350);
  const midway=pixels();await sleep(800);const cool=pixels(),blue=averages(cool);
@@ -940,11 +940,12 @@ async function test(){
   ok(read('#comment\n#SYNCNOTE-ID:gone').missed===1,'report orphan playlist ID');
   if(prior===undefined)delete t.file;else t.file=prior;
  }
- soundPanel();$('content').querySelectorAll('.group')[1].children[1].click();
+ const setting=k=>$('content').querySelector('[data-setting="'+k+'"]').click();
+ soundPanel();setting('sound');$('content').querySelector('.group').children[1].click();
  ok(soundSent.eq&&soundSent.bands[0]===5,'bass EQ preset');
- $('content').querySelector('.group').children[2].click();ok(soundSent.fade===4,'crossfade duration');
- $('content').querySelector('.action').click();ok(soundSent.level,'leveling toggle');
- $('toast').hidden=true;await snap('sound');closeSheet();themePanel();$('content').querySelector('.group').children[1].click();
+ window.goBack();setting('fade');setting('choice-4');ok(soundSent.fade===4,'crossfade duration');
+ window.goBack();setting('level');ok(soundSent.level,'leveling toggle');
+ $('toast').hidden=true;await snap('sound');closeSheet();settings();setting('theme');setting('theme-ocean');
  ok(document.body.dataset.theme==='ocean','ocean theme applied');
  closeSheet();loadLyrics('[00:01.00]hello||안녕\n[00:04.00]second',0);
  prefs.translation=2;renderLines();ok($('lines').children[0].textContent==='안녕'&&$('lines').children[1].textContent==='second','translation first with fallback');
@@ -1080,7 +1081,7 @@ async function test(){
  hit('대기열 변경 취소');ok(!shuffled&&queue.join()===beforeQueue.join(),'undo shuffle restores original queue');
  closeSheet();loopA=-1;timerLeft=0;sleepPanel();hit('현재 곡이 끝나면 일시 정지');
  ok(lastPractice.op==='sleepAfter'&&lastPractice.enabled,'end of track sleep command');
- settings();hit('이어폰 분리 시 일시 정지  ·  켬');ok(lastPractice.op==='unplug'&&!lastPractice.enabled&&pref('prefs',{}).pauseUnplug===false,'headset pause preference saved');
+ settings();$('content').querySelector('[data-setting=unplug]').click();ok(lastPractice.op==='unplug'&&!lastPractice.enabled&&pref('prefs',{}).pauseUnplug===false,'headset pause preference saved');
  closeSheet();goTab(0);
  const first=lookup(id),other=lookup(many[1].id);
  labelPanel(first);$('content').querySelector('[aria-label="5점"]').click();
@@ -1879,12 +1880,14 @@ async function test(){
   goTab(5);window.receive('statistics',{['count.'+a.id]:12,['count.'+b.id]:2,['ms.'+a.id]:36000,['ms.'+b.id]:92000});
   ok(shelf.querySelectorAll('.chartEntry').length===2&&chartItems('count')[0]===a,'home local chart ranks by plays');
   chartPanel();hit('감상 시간');ok(chartItems('ms')[0]===b&&box.querySelector('.chartEntry').textContent.includes(b.title),'chart by listening time');
-  displayPanel();$('colorMode').firstChild.click();window.receive('environment',{night:true,visible:true,saver:false});
+  settings();$('content').querySelector('[data-setting=theme]').click();$('content').querySelector('[data-setting=appearance-system]').click();window.receive('environment',{night:true,visible:true,saver:false});
   ok(document.body.classList.contains('dark'),'follow Android night mode');
   window.receive('environment',{night:false,visible:true,saver:false});ok(!document.body.classList.contains('dark'),'follow Android day mode');
-  for(const k of ['moreContrast','stillCover','slowBackground']){if(!prefs[k])press(k);ok(pref('prefs',{})[k],'store '+k)}
+  window.goBack();for(const k of ['moreContrast','stillCover','slowBackground']){
+   if(k==='stillCover')$('content').querySelector('[data-setting=motion]').click();
+   if(!prefs[k])$('content').querySelector('[data-setting='+k+']').click();ok(pref('prefs',{})[k],'store '+k)}
   ok(validPersonal(prefs)&&!validPersonal({appearance:'x'})&&!validPersonal({slowBackground:1}),'appearance validation');
-  soundPanel();press('autoMix');ok(soundSent.fade===-1&&pref('audioPrefs',{}).fade===-1,'automatic overlap sent and saved');
+  soundPanel();$('content').querySelector('[data-setting=fade]').click();$('content').querySelector('[data-setting=choice--1]').click();ok(soundSent.fade===-1&&pref('audioPrefs',{}).fade===-1,'automatic overlap sent and saved');
   ok(validBackup({prefs,audioPrefs:pref('audioPrefs',{})}),'backup recognizes automatic overlap');
   ok(mixSpan(-1,82000,125000,false)===3280&&mixSpan(-1,82000,125000,true)===0&&mixSpan(-1,19999,125000,false)===0,'queue automatic overlap');
   ok(mixSpan(-1,21000,30000,false)===1000&&mixSpan(-1,290000,220000,false)===7000,'automatic limits');
@@ -1956,7 +1959,7 @@ async function test(){
    last.querySelector('[aria-label="목록 삭제"]').click();tapLabel('확인');
    ok(lists.includes(list301),'failed save does not delete playlist from memory');
    const before=likes.has(x.id);favorite(x);ok(likes.has(x.id)===before,'failed save does not change favorite');
-   const appearance=prefs.appearance;displayPanel();$('colorMode').children[appearance==='dark'?1:2].click();
+   const appearance=prefs.appearance;settings();$('content').querySelector('[data-setting=theme]').click();$('content').querySelector(appearance==='dark'?'[data-setting=appearance-light]':'[data-setting=appearance-dark]').click();
    ok(prefs.appearance===appearance,'appearance reverted on storage failure');
   }finally{Storage.prototype.setItem=writeKey;closeSheet()}
  }
@@ -2020,7 +2023,7 @@ async function test(){
   $('player').dataset.tone=oldTone;
   ok(Math.abs(bounds('output').left+bounds('output').right-innerWidth)<5,'output control centered under cover');
   chooseView('library');press('musicMore');ok(sheetType==='musicMenu','main menu visible');closeSheet();
-  settings();$('content').firstChild.click();ok(!musicLayout()&&splitView()&&bounds('musicNav').width===0,'editor layout keeps split view');
+  settings();$('content').querySelector('[data-setting=layout]').click();ok(!musicLayout()&&splitView()&&bounds('musicNav').width===0,'editor layout keeps split view');
   changeShell();ok(musicLayout()&&!splitView()&&tab===5&&validPersonal(prefs),'return to music layout');
   const menuPick=text=>Array.from($('content').querySelectorAll('button')).find(b=>b.textContent.startsWith(text)).click();
   const fits=el=>el.scrollWidth<=el.clientWidth+1;

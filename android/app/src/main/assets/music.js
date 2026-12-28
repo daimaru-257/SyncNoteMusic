@@ -603,7 +603,7 @@ function musicCategoriesPanel(){
  draw();action(box,'기본 순서로 복원','undo',()=>update({musicHidden:[],musicOrder:musicCategories.map(r=>r[0])}))
 }
 function updateSystemBars(){
- const light=musicLayout()&&!splitView()&&view==='library'&&!document.body.classList.contains('dark');
+ const light=($('shade').classList.contains('settingView')||(musicLayout()&&!splitView()&&view==='library'))&&!document.body.classList.contains('dark');
  document.documentElement.style.backgroundColor=light?'#ffffff':'#11121a';
  send('screen',{value:!!prefs.screen&&(splitView()||view==='player'),light})
 }

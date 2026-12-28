@@ -4,7 +4,9 @@ const uniqueArray=(a,test)=>Array.isArray(a)&&new Set(a).size===a.length&&a.ever
 const pinKeyPattern=/^[a-f0-9]{24}$/;
 function validCustom(p){
  const v=p.layerView,facets=a=>uniqueArray(a,k=>facetKinds.includes(k));
- return (p.readColumn===undefined||typeof p.readColumn==='boolean')&&
+ return (p.lyricAlign===undefined||['auto','left','center','right'].includes(p.lyricAlign))&&
+ (p.lyricWeight===undefined||[500,700,800].includes(p.lyricWeight))&&
+ (p.readColumn===undefined||typeof p.readColumn==='boolean')&&
  (p.density===undefined||['auto','large','compact'].includes(p.density))&&
  (p.facetOrder===undefined||facets(p.facetOrder)&&p.facetOrder.length===facetKinds.length)&&
  (p.hiddenFacets===undefined||facets(p.hiddenFacets))&&
@@ -30,12 +32,18 @@ function visibleLayers(row,reading=twoLineReading()){
 }
 function layerPanel(){
  const box=sheet('가사 표시','layerPanel');
+ let saved={...prefs};
+ const refresh=versePreview(box,()=>lyricStyles[id]);
  const controls=node('div','layerChoices');box.append(controls);columnSwitch(box);
  function save(){
-  store('prefs',prefs);renderLines();hold=0;paint(true);draw();syncPresets()
+  if(!store('prefs',prefs)){
+   for(const k of ['readingIds','translation','layerView']){if(k in saved)prefs[k]=saved[k];else delete prefs[k]}
+   draw();return false
+  }
+  saved={...prefs};renderLines();hold=0;paint(true);draw();syncPresets();return true
  }
  function draw(){
-  const {mask,lead}=layerPrefs();
+  refresh();const {mask,lead}=layerPrefs();
   controls.replaceChildren(node('h3','','표시할 줄'));
   const enabled=group(controls),primary=[];
   const available=availableLyricLayers();
@@ -71,7 +79,7 @@ function layerPanel(){
  }
  draw();
  const presets=['모두 보기','원문만 보기','번역 우선 보기'].map((label,i)=>action(box,label,'words',()=>{
-  delete prefs.layerView;prefs.translation=i;save();closeSheet()
+  delete prefs.layerView;prefs.translation=i;if(save()&&!backFromSettings())closeSheet()
  }));
  function syncPresets(){
   presets[2].hidden=!doc.rows.some(r=>layersOf(r)[2]&&(!twoLineReading()||r.text.split('||').length>2))

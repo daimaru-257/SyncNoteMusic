@@ -41,7 +41,7 @@ function refreshMotionStatus(){
  el.textContent=[s.power,'배경 '+s.label,backdrop.limited?(lyricSlideEnabled()?'가사만 가볍게 이동':'화면 전환 효과 꺼짐'):s.paused?'정지 중 효과 없음':''].filter(Boolean).join('   ·   ');
 }
 function motionPanel(){
- const box=sheet('움직임과 터치','motion');
+ const box=sheet('모션과 제스처','motion');
  const status=node('div','motionStatus');status.id='motionStatus';status.setAttribute('role','status');box.append(status);
  const grid=node('div','motionGrid');box.append(grid);
  function options(key,title,values,selected,save){
@@ -50,8 +50,7 @@ function motionPanel(){
   const g=group(card);g.id='setting-'+key;g.setAttribute('role','group');g.setAttribute('aria-label',title);
   for(const [value,label] of values){
    const b=btn(label,()=>{
-    if(save)save(value);else prefs[key]=value;
-    applyPrefs();
+    if(!saveAppearance(save?save(value):{[key]:value}))return;
     for(const n of g.children){
      n.setAttribute('aria-pressed',n===b);n.classList.toggle('on',n===b)
     }
@@ -64,7 +63,7 @@ function motionPanel(){
  }
  options('transitions','화면 전환',[['normal','기본'],['fast','빠르게'],['off','끄기']],prefs.transitions||'normal');
  options('feedback','터치 진동',[['normal','기본'],['gentle','가볍게'],['off','끄기']],prefs.haptics===false?'off':prefs.feedback||'normal',v=>{
-  prefs.haptics=v!=='off';if(prefs.haptics)prefs.feedback=v
+  return v==='off'?{haptics:false}:{haptics:true,feedback:v}
  });
  options('backgroundMotion','앨범 배경 움직임',[['auto','기본'],['eco','절약'],['off','끄기']],prefs.backgroundMotion||'auto');
  options('idleMotion','일시정지 중 배경',[ [true,'천천히 움직임'],[false,'정지'] ],prefs.idleMotion!==false);
@@ -75,6 +74,11 @@ function motionPanel(){
   test.disabled=prefs.haptics===false;test.textContent=test.disabled?'터치 진동 꺼짐':'터치 진동 확인'
  }
  box.append(node('p','','배터리가 선택한 잔량 이하이면 기본 배경을 절약 모드로 바꿉니다. 절약 중에는 재생할 때만 배경이 느리게 움직입니다. 기기 절전 또는 동작 줄이기가 우선합니다.'));
+ const rows=settingsSection(box,'표지와 배경');
+ settingFlag(rows,'stillCover','표지 움직임 끄기','표지 확대와 곡 전환 애니메이션을 줄입니다.');
+ settingFlag(rows,'slowBackground','배경 속도 낮추기','기본 속도의 35%로 움직입니다. 절전 설정이 우선합니다.');
+ settingFlag(rows,'gestures','표지 제스처','표지를 좌우로 밀어 곡을 바꿉니다.',true);
+ box.append(node('p','prefFoot','미니 플레이어를 위로 밀어 열고 곡 정보를 아래로 밀어 접을 수 있습니다. 진행 막대를 잡고 위로 올릴수록 세밀하게 탐색합니다. 앨범 표지를 왼쪽으로 밀면 다음 곡, 오른쪽으로 밀면 이전 곡을 재생합니다. 위로 밀면 전체 화면 가사, 아래로 밀면 일반 화면에서는 재생 또는 일시 정지하고, 전체 화면 감상 중에는 화면을 접습니다. 한 번 누르면 가사가 열립니다.'));
  showFeedback();refreshMotionStatus()
 }
 function layoutPlayer(){

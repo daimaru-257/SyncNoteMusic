@@ -327,7 +327,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 Uri u=r.getUrl();String p=u.getPath();
                 if("https".equals(u.getScheme())&&"syncnote.invalid".equals(u.getHost())&&p!=null)try{
                     if(p.matches("/(art|small)/([a-f0-9]{32}|d[0-5])"))return response("image/jpeg",library.image(u.getLastPathSegment(),p.startsWith("/small/")));
-                    if(p.matches("/(index\\.html|stage\\.css|stage\\.js|stability\\.js|motion\\.js|studio\\.js|studio\\.css|organize\\.js|organize\\.css|personal\\.js|custom\\.js|context\\.js|discover\\.js|complete\\.js|complete\\.css|music\\.css|detail\\.js|detail\\.css|collection\\.js|collection\\.css|listen\\.js|listen\\.css|mixes\\.js|interactions\\.js|mixes\\.css|music\\.js|discover\\.css|context\\.css|custom\\.css|personal\\.css|library\\.css|library\\.js|motion\\.css|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
+                    if(p.matches("/(index\\.html|stage\\.css|stage\\.js|stability\\.js|motion\\.js|studio\\.js|studio\\.css|organize\\.js|organize\\.css|personal\\.js|custom\\.js|context\\.js|discover\\.js|complete\\.js|complete\\.css|music\\.css|detail\\.js|detail\\.css|collection\\.js|collection\\.css|listen\\.js|listen\\.css|mixes\\.js|interactions\\.js|mixes\\.css|settings\\.css|settings\\.js|music\\.js|discover\\.css|context\\.css|custom\\.css|personal\\.css|library\\.css|library\\.js|motion\\.css|mobile\\.css|mobile\\.js|backdrop\\.js|tools\\.js|lyrics\\.js|icons\\.js|albums\\.png)")){
                         String type=p.endsWith(".css")?"text/css":p.endsWith(".js")?"application/javascript":p.endsWith(".png")?"image/png":"text/html";
                         return response(type,getAssets().open(p.substring(1)));
                     }
@@ -1113,4 +1113,5 @@ public final class MainActivity extends Activity implements Playback.Listener {
         }
     }
 }
+
 

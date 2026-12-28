@@ -19,27 +19,6 @@ function saveAppearance(changes){
  if(!store('prefs',{...prefs,...changes}))return false;
  Object.assign(prefs,changes);applyPrefs();return true
 }
-function displayPanel(){
- const box=sheet('테마와 모션','appearance');
- box.append(node('h3','','보관함과 메뉴'));
- const modes=group(box);modes.id='colorMode';
- for(const [v,title] of [['system','시스템'],['light','라이트'],['dark','다크']]){
-  const current=(prefs.appearance||(prefs.dark?'dark':'light'))===v;
-  const b=btn(title,()=>{if(saveAppearance({appearance:v,dark:v==='dark'}))displayPanel()},null,current?'on':'');
-  b.setAttribute('aria-pressed',current);modes.append(b)
- }
- for(const [k,title,sub] of [
-  ['moreContrast','대비 증가','보조 문구와 구분선을 선명하게 하고 메뉴 배경을 불투명하게 합니다.'],
-  ['stillCover','표지 움직임 끄기','표지를 확대하거나 화면 사이에서 이동하는 효과와 곡 변경 애니메이션을 줄입니다.'],
-  ['slowBackground','배경 속도 낮추기','앨범 색 배경만 기본 속도의 35%로 움직입니다. 배경 끄기와 기기 절전 설정이 우선합니다.']
- ]){
-  const b=action(box,title+' · '+(prefs[k]?'켬':'끔'),prefs[k]?'check':'settings',()=>{
-   const top=box.scrollTop;if(saveAppearance({[k]:!prefs[k]})){displayPanel();box.scrollTop=top}
-  });
-  b.id=k;b.setAttribute('aria-pressed',!!prefs[k]);box.append(node('p','optionHelp',sub))
- }
- action(box,'컬러 테마와 가사 설정','words',themePanel)
-}
 const artistKey=t=>(isDemo(t)?'d:':'m:')+normalizeTerm(t.artist);
 function artistStarKeys(t){
  const key=artistKey(t),members=!isDemo(t)&&aliasMembers.get(normalizeTerm(t.artist));

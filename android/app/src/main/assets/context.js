@@ -87,7 +87,7 @@ function artistInfo(t){
 }
 function columnSwitch(box){
  const b=btn('',()=>{
-  prefs.readColumn=!prefs.readColumn;store('prefs',prefs);
+  if(!saveSettings({readColumn:!prefs.readColumn}))return;previewUpdate?.(true);
   layoutPlayer();hold=0;paint(true);requestAnimationFrame(()=>paint(true));update()
  },null,'columnSwitch');
  function update(){

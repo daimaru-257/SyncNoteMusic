@@ -1,0 +1,132 @@
+/* Settings use the full safe viewport in both navigation layouts. */
+#shade.settingView{
+ --pref-bg:#fff;--pref-row:#f2f2f7;--pref-text:#101013;--pref-muted:#818187;
+ --pref-line:#d6d6dc;--pref-tint:#0088ff;--pref-track:#dedee4;--pref-back:#f6f6f7;
+ --pref-pad:clamp(16px,4.17vw,64px);
+ background:var(--pref-bg);align-items:stretch;padding:var(--safe-top) 0 var(--safe-bottom);
+}
+body.dark #shade.settingView{
+ --pref-bg:#000;--pref-row:#1c1c1e;--pref-text:#fff;--pref-muted:#aaaab0;
+ --pref-line:#38383a;--pref-tint:#0a84ff;--pref-track:#48484a;--pref-back:#202024
+}
+body.contrast #shade.settingView{--pref-muted:#49494e;--pref-line:#a2a2a7;--pref-track:#aaaab2}
+body.dark.contrast #shade.settingView{--pref-muted:#dedee2;--pref-line:#85858c;--pref-track:#72727a}
+body #shade.settingView #sheet{
+ width:100%;max-width:none;min-width:0;height:100%;max-height:none;margin:0;padding:0;overflow:hidden;
+ background:var(--pref-bg);color:var(--pref-text);border-radius:0;border:0;box-shadow:none;
+ backdrop-filter:none;-webkit-backdrop-filter:none
+}
+body #shade.settingView #sheet>header{
+ position:relative;display:flex;justify-content:center;align-items:center;
+ height:64px;flex:0 0 64px;min-height:0;padding:0 59px;gap:0;
+ border:0;background:var(--pref-bg);box-shadow:none
+}
+body #shade.settingView #sheet #sheetTitle{
+ display:block;text-align:center;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+ font-size:17px;color:var(--pref-text);font-weight:600;letter-spacing:-.35px
+}
+body #shade.settingView #sheet #close{
+ position:absolute;left:3px;top:50%;translate:0 -50%;height:52px;width:52px;min-width:0;padding:0;
+ border-radius:50%;background:none;color:var(--pref-text);border:none;box-shadow:none
+}
+#shade.settingView #close:before{
+ content:"";box-sizing:border-box;position:absolute;width:38px;height:38px;
+ border-radius:50%;background:var(--pref-back);border:1px solid var(--line)
+}
+#shade.settingView #close svg{width:21px;height:21px;position:relative;color:inherit;stroke-width:2}
+body #shade.settingView #sheet #content{
+ flex:1 1 auto;width:100%;min-height:0;max-height:none;overflow-y:auto;overflow-x:hidden;
+ padding:0 var(--pref-pad) 36px;overscroll-behavior:contain;scroll-padding-block:14px
+}
+#shade.settingView #content .prefSection{display:block;margin:0;padding:0}
+#shade.settingView #content .prefSection+.prefSection{margin-top:16px}
+#shade.settingView #content .prefSection h3{
+ display:flex;align-items:center;min-height:34px;padding:0 16px;margin:0;
+ color:var(--pref-muted);font-size:15.5px;line-height:1.4;font-weight:400;letter-spacing:-.2px
+}
+#shade.settingView .prefRows{overflow:hidden;border-radius:14px;background:var(--pref-row)}
+#shade.settingView #sheet .prefRow{
+ color:var(--pref-text);width:100%;display:flex;align-items:center;justify-content:space-between;
+ padding:15px 20px;gap:14px;position:relative;margin:0;min-height:66px;height:auto;
+ font-size:17px;font-weight:400;line-height:1.42;text-align:left;letter-spacing:-.22px;
+ background:transparent;border:0;border-radius:0;box-shadow:none;transform:none;white-space:normal
+}
+#shade.settingView #sheet .prefRow+.prefRow:before{
+ content:"";height:1px;position:absolute;top:0;left:20px;right:0;background:var(--pref-line);
+ transform:scaleY(.5);transform-origin:top
+}
+#shade.settingView #sheet .prefRow:active{background:#80808024}
+#shade.settingView .prefCopy{min-width:0;display:flex;flex-direction:column;gap:4px;word-break:keep-all;overflow-wrap:anywhere}
+#shade.settingView .prefName{font:inherit}
+#shade.settingView .prefNote{color:var(--pref-muted);font-size:13px;line-height:1.35;font-weight:400;letter-spacing:-.12px}
+#shade.settingView #sheet .prefRow[role=switch]{min-height:78px;padding-block:18.5px}
+#shade.settingView .prefTrack{
+ flex:0 0 52px;height:32px;border-radius:18px;position:relative;background:var(--pref-track);transition:background-color .16s
+}
+#shade.settingView .prefTrack:after{
+ content:"";width:16px;height:16px;position:absolute;left:8px;top:8px;
+ background:white;border-radius:50%;transition:transform .19s cubic-bezier(.2,.75,.3,1)
+}
+#shade.settingView [aria-checked=true] .prefTrack{background:var(--pref-tint)}
+#shade.settingView [aria-checked=true] .prefTrack:after{transform:translateX(20px) scale(1.5)}
+#shade.settingView #sheet .prefRow[role=radio]{padding-inline:16px 18px}
+#shade.settingView #sheet .prefRow[role=radio]:before{display:none}
+#shade.settingView .prefDot{flex:0 0 20px;height:20px;border-radius:50%;border:2px solid var(--pref-track);display:grid;place-items:center}
+#shade.settingView [aria-checked=true] .prefDot{border-color:var(--pref-tint)}
+#shade.settingView [aria-checked=true] .prefDot:after{content:"";width:11px;height:11px;border-radius:50%;background:var(--pref-tint)}
+#shade.settingView #content p.prefFoot{
+ color:var(--pref-muted);font-size:14px;line-height:1.45;font-weight:400;white-space:pre-line;margin:8px 16px
+}
+#shade.settingView:not(.settingList) #sheet #content{padding-top:10px}
+#shade.settingView:not(.settingList) #content .action{min-height:56px;font-weight:450}
+#shade.settingView #content .action svg{color:var(--pref-tint)}
+@media(max-height:540px){body #shade.settingView #sheet>header{height:52px;flex-basis:52px}}
+@media(max-width:480px){#shade.settingView #sheet .prefRow{padding-inline:16px;gap:10px}#shade.settingView .prefNote{font-size:13px;line-height:1.35}}
+@media(prefers-reduced-motion:reduce){#shade.settingView .prefTrack,#shade.settingView .prefTrack:after{transition:none}}
+body[data-speed=off] #shade.settingView .prefTrack,body[data-speed=off] #shade.settingView .prefTrack:after{transition:none}
+
+
+
+
+#shade.settingView #content :is(.action,.columnSwitch,.feedbackTest,.motionStatus,.releaseCard){
+ background:var(--pref-row);border:0;border-radius:14px;color:var(--pref-text);box-shadow:none;padding:14px 16px;margin:8px 0
+}
+#shade.settingView #content .action{text-align:left;font-size:17px;line-height:1.4;white-space:normal}
+#shade.settingView #content .action:has(+ .action:not([hidden])){border-bottom-left-radius:0;border-bottom-right-radius:0;margin-bottom:0}
+#shade.settingView #content .action:not([hidden])+.action{border-top-left-radius:0;border-top-right-radius:0;margin-top:0;border-top:.5px solid var(--pref-line)}
+#shade.settingView #content :is(.group,.band){background:var(--pref-row);padding:4px;gap:4px;border-radius:14px;margin:8px 0}
+#shade.settingView #content .group button{
+ color:var(--pref-text);background:transparent;border:0;border-radius:11px;box-shadow:none;min-height:44px;font-size:15px;font-weight:500
+}
+#shade.settingView #content .prefSection .group{margin:0;flex-wrap:wrap}
+#shade.settingView #content .group button:is(.on,.accent,[aria-pressed=true]){background:var(--pref-tint);color:white}
+#shade.settingView #content :is(.band,.syncRange){accent-color:var(--pref-tint);padding:12px}
+#shade.settingView #content :is(h3,p,.releaseCard small){color:var(--pref-muted);font-weight:400}
+#shade.settingView #content :is(.feedbackTest,.columnSwitch){color:var(--pref-tint)}
+#shade.settingView #content .prefRow:not([role]):is(button):after{
+ content:"";display:block;width:8px;height:8px;flex:none;transform:rotate(-45deg);
+ border-right:2px solid var(--pref-muted);border-bottom:2px solid var(--pref-muted);opacity:.55
+}
+.lyricSample{
+ background:linear-gradient(138deg,#46546b,#393246 65%,#57404e);border-radius:18px;
+ color:white;padding:17px 20px;margin:4px 0 16px;overflow-wrap:anywhere
+}
+.sampleCaption{font-size:13px;color:#fffd;letter-spacing:0;font-weight:500;margin-bottom:12px}
+.lyricSample .sampleLine{font:var(--lyric-weight,800) var(--row-size)/1.34 system-ui,sans-serif;
+ letter-spacing:var(--row-spacing);font-optical-sizing:none;word-break:keep-all;white-space:pre-wrap}
+.sampleLine small{display:block;font-size:.60em;letter-spacing:-.02em;line-height:1.45;margin-top:6px;font-weight:600;opacity:.82}
+.sampleLine small[data-layer="2"]{font-size:.57em;font-weight:500;opacity:.69}
+body.contrast .sampleLine small{opacity:.96}
+body #player.lyric #lines[data-custom-weight] button[data-index]:not(.cloze){font-weight:var(--lyric-weight)!important}
+#shade.settingView #content .prefSection .prefRows>.group{gap:2px}
+#shade.settingView #content .prefSection .prefRows>.group button{min-width:0;padding-inline:5px}
+#shade.settingView #content :is(.band input,.group button){min-width:0}
+#shade.settingView #content .band input{width:100%}
+#shade.settingView #content .prefRow:focus-visible{outline:2px solid var(--pref-tint);outline-offset:-3px}
+@media(min-height:650px){
+ #shade.settingView .lyricSample{position:sticky;top:0;z-index:2;max-height:32vh;overflow:auto}
+}
+@media(max-width:370px){
+ #shade.settingView #content .group button{padding-inline:5px;font-size:14px}
+}
+
