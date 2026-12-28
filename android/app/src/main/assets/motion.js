@@ -110,9 +110,9 @@ function transitionArt(track){
   coverChanges.push(fade,el.animate([{opacity:.1,transform:'translateX(4%) scale(.95)'},{opacity:1,transform:'none'}],opts));
  }
 }
-let cascade=[],depthNodes=[];
+let cascade=[],depthNodes=[],lyricPress=null;
 function stopCascade(){
- cancelReturn();
+ cancelReturn();lyricPress?.cancel();lyricPress=null;
  for(const a of cascade)a.cancel();
  cascade=[];
 }
@@ -128,7 +128,7 @@ function lyricsDepth(i){
   b.dataset.depth=n<first?first-n:n-i;depthNodes.push(b);
  }
 }
-function cascadeTo(line,force){
+function cascadeTo(line,force,tapped=false){
  const root=$('lines'),player=$('player');
  // Sample interrupted rows before disposing of their transforms. Never base a new
  // scroll target on the previous cascade's animated rectangle.
@@ -145,33 +145,49 @@ function cascadeTo(line,force){
   Math.min(player.clientHeight*.126,bounds.height*.29);
  root.scrollTop=Math.max(0,prev+line.getBoundingClientRect().top-bounds.top-anchor);
  const dy=root.scrollTop-prev;
- if(force||Math.abs(dy)>bounds.height*1.2||!lyricSlideEnabled()||hold||seeking)return;
+ if(force||!lyricSlideEnabled()||hold||seeking)return;
+ if(tapped){
+  // Even a tap on the already aligned row has a visible response.
+  lyricPress=line.animate([{backgroundColor:'#ffffff29'},{backgroundColor:'#ffffff00'}],
+    {duration:prefs.transitions==='fast'?160:280,easing:'ease-out'});
+  lyricPress.onfinish=e=>{if(lyricPress===e.target)lyricPress=null}
+ }
+ if(Math.abs(dy)>bounds.height*1.2)return;
  if(Math.abs(dy)<2&&!carry.size)return;
  const index=Number(line.dataset.index),moves=[];
  // Measure the real distance, including pronunciation, translations and line wraps.
  // The lead row moves first. Keep the lag bounded even on a tablet.
  const light=backdrop.eco||backdrop.limited;
  const rate=(prefs.transitions==='fast'?.66:1)/Math.sqrt(Math.max(1,speed||1));
- const duration=Math.round(clamp(236+Math.abs(dy)*.95,280,light?330:410)*rate);
+ const duration=Math.round(clamp(241+Math.abs(dy)*.82,285,light?330:400)*rate);
+ backdrop.deferLyricFrame(duration);
  const beat=duration*(light?.04:.057);
  const separate='translate' in line.style;
- for(let i=Math.max(0,index-10);i<=Math.min(root.childElementCount-1,index+14);i++){
-  const item=root.children[i],rect=item.getBoundingClientRect();
-  const shift=carry.has(item)?carry.get(item)-rect.top:dy;
-  if(Math.min(rect.top,rect.top+shift)>bounds.bottom||Math.max(rect.bottom,rect.bottom+shift)<bounds.top)continue;
-  if(Math.abs(shift)<.5)continue;
-  const delay=clamp(1+(i-index)*Math.sign(dy),0,5)*beat;
-  moves.push({item,shift,delay});
+ // Walk out from the anchor, stopping at the first row outside both
+ // viewports. Read all geometry before starting any compositor work.
+ const count=root.childElementCount;
+ for(const step of [-1,1]){
+  for(let i=step<0?index-1:index;i>=0&&i<count;i+=step){
+   const item=root.children[i],rect=item.getBoundingClientRect();
+   const shift=carry.has(item)?carry.get(item)-rect.top:dy;
+   if(step>0&&Math.min(rect.top,rect.top+shift)>bounds.bottom||
+      step<0&&Math.max(rect.bottom,rect.bottom+shift)<bounds.top)break;
+   if(Math.abs(shift)<.5)continue;
+   // Never freeze a moving line to reapply the stagger during a rapid cue.
+   const delay=carry.size?0:clamp((tapped?0:1)+(i-index)*Math.sign(dy),0,5)*beat;
+   moves.push({item,shift,delay});
+  }
  }
+ moves.sort((a,b)=>a.delay-b.delay);
  for(const {item,shift,delay} of moves){
   // Individual translate is applied outside the emphasis scale, so a wrapped
   // row starts at its exact previous position even when it was interrupted.
   const from=separate?{translate:'0 '+shift+'px'}:{transform:'translateY('+shift+'px)'};
   const to=separate?{translate:'0 0'}:{transform:'translateY(0)'};
-  if(light&&item.classList.contains('active')&&!document.body.classList.contains('contrast')){
+  if(!carry.size&&light&&item.classList.contains('active')&&!document.body.classList.contains('contrast')){
    from.opacity=.58;to.opacity=1;
   }
-  const anim=item.animate([from,to],{duration,delay,fill:'backwards',easing:'cubic-bezier(.24,.51,.24,1)'});
+  const anim=item.animate([from,to],{duration,delay,fill:'backwards',easing:carry.size?'cubic-bezier(.21,.52,.25,1)':'cubic-bezier(.28,.28,.22,1)'});
   cascade.push(anim);
   anim.onfinish=()=>{const n=cascade.indexOf(anim);if(n>=0)cascade.splice(n,1)};
  }

@@ -26,7 +26,7 @@ function albumBackdrop(canvas){
    economy()?(mode==='eco'?'절약':'배터리 부족으로 절약'):'기본';
   return {label,power,eco:economy(),paused:!idleMotion||economy()||!enabled()}
  }
- let timer=0,raf=0,previous=0;
+ let timer=0,raf=0,previous=0,deferUntil=0;
  const clip=(v,max)=>Math.min(max,Math.max(0,v));
  function fallback(hue){
   const pixels=new Float32Array(side*side*3);
@@ -48,6 +48,8 @@ function albumBackdrop(canvas){
   const src=g.getImageData(0,0,side,side).data;
   let pixels=new Float32Array(side*side*3),tmp=new Float32Array(pixels.length);
   for(let i=0;i<side*side;i++)for(let k=0;k<3;k++)pixels[i*3+k]=src[i*4+k];
+  // Keep a pair of distinct cover accents before the blur washes out small details.
+  const accents=coverAccents(pixels);
   // Repeated, separable box blur. Clamp to the current tile, including sprite edges.
   for(let pass=0;pass<4;pass++){
    for(let y=0;y<side;y++)for(let x=0;x<side;x++){
@@ -60,7 +62,7 @@ function albumBackdrop(canvas){
    }
    const swap=tmp;tmp=pixels;pixels=swap;
   }
-  return pixels
+  pixels.accents=accents;return pixels
  }
  // Three weighted color clusters from the downsampled cover, kept in linear arrays.
  // Midtones and vivid pixels have more influence than bright borders or black bars.
@@ -90,6 +92,17 @@ function albumBackdrop(canvas){
    bins.forEach((bin,j)=>{if(bin[3])for(let k=0;k<3;k++)seeds[j][k]=bin[k]/bin[3]});
   }
   return seeds;
+ }
+ function coverAccents(data){
+  const colors=palette(data);
+  const chroma=c=>Math.max(...c)-Math.min(...c);
+  colors.sort((a,b)=>chroma(b)-chroma(a));
+  const low=colors[0],high=colors[1];
+  function tint(c,base){
+   const l=.213*c[0]+.715*c[1]+.072*c[2],s=.46/(1+chroma(c)/160);
+   return Array.from(c,v=>Math.max(24,Math.min(140,base+.12*(l-120)+(v-l)*s)))
+  }
+  return [tint(high,74),tint(low,88)]
  }
  let tones;
  const rgb=new Float32Array(3);
@@ -135,7 +148,13 @@ function albumBackdrop(canvas){
     const p=(y*w+x)*4;
     for(let k=0;k<3;k++){
      const color=clip(shade+1.5*k+gain*(l+sat*(rgb[k]-l))*(vivid?1.06:scene==='queue' ? .74 : .91),204);
-     dst[p+k]=from?from[p+k]*(1-blend)+color*blend:color
+     let value=color;
+     if(scene==='cover'&&texture.accents){
+      const [top,base]=texture.accents;
+      const f=clip(.56+v*1.23+.08*Math.sin(3*u+t),1);
+      value=.21*color+.79*(top[k]+(base[k]-top[k])*f)
+     }
+     dst[p+k]=from?from[p+k]*(1-blend)+value*blend:value
     }
     dst[p+3]=255;
    }
@@ -152,6 +171,11 @@ function albumBackdrop(canvas){
  function tick(now){
   raf=0;
   if(!texture||!onScreen()){cancel();return}
+  // Do not regenerate the animated canvas while the lyric rows are moving.
+  // Never postpone artwork changes or background refreshes indefinitely.
+  if(scene==='lyric'&&previous&&!from&&enabled()&&now<deferUntil){
+   timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(tick)},deferUntil-now);return
+  }
   const moving=(playing||ambient&&idleMotion&&!economy())&&enabled();
   if(previous&&moving)phase+=Math.min(260,now-previous)*(slow?.35:1)*(playing ? .000145 : .000062);
   previous=now;
@@ -201,7 +225,12 @@ function albumBackdrop(canvas){
  if(reduced.addEventListener)reduced.addEventListener('change',changeMotion);else reduced.addListener(changeMotion);
  return {
   artwork,
+  deferLyricFrame(ms){
+   if(scene!=='lyric'||!enabled()||!previous)return;
+   deferUntil=Math.min(performance.now()+ms,previous+430)
+  },
   scene(value){
+   deferUntil=0;
    if(value===scene)return;
    scene=value;canvas.dataset.scene=value;
    from=texture&&canFade()?out.data.slice():null;

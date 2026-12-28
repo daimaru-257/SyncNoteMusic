@@ -2002,7 +2002,14 @@ function startTrack(t,items,mix=false){
  send('open',{id:t.id,queue:q,shuffled,linear:mix?linear:[]});chooseView('player');changeMode(t.lyrics||pref('edit.'+t.id,null)?'lyric':'cover');
 }
 function toggle(){if(!playing&&song?.missing)return reconnect(song);if(id)send(playing?'pause':'play')}
-function seek(ms){time=clamp(Math.round(ms),0,lengthMs||Number.MAX_SAFE_INTEGER);send('seek',{value:time});paint(true)}
+function seek(ms,tapped=null){
+ time=clamp(Math.round(ms),0,lengthMs||Number.MAX_SAFE_INTEGER);
+ // Paint the requested line once. An immediate state callback from the bridge
+ // must not create a second, forced alignment and cancel the tap in flight.
+ if(tapped)paint(true,tapped);
+ send('seek',{value:time});
+ if(!tapped)paint(true)
+}
 function favorite(t){
  pulse();
  const next=new Set(likes);changeLiked(next,t.id,!likedRecording(t.id));
@@ -2406,7 +2413,7 @@ function trackMenuForAudit(t){
  action(box,'비슷한 파일명 찾기','search',()=>send('lyricCandidate',{id:t.id}));
 }
 
-let releaseState={current:'4.3.17',busy:'',daily:true,wifi:true};
+let releaseState={current:'4.3.18',busy:'',daily:true,wifi:true};
 const updater=(action,value)=>send('updates',{action,value});
 function updateBanner(data){
  releaseState=data;
@@ -2527,7 +2534,7 @@ function settings(){
  if(tracks.some(t=>!isDemo(t)))action(box,showDemos?'내 보관함 열기':'데모 보관함 열기','note',()=>switchLibrary(!showDemos));
  action(box,'음악 추가','add',addMenu);
  action(box,'재생 종료 및 알림 닫기','close',()=>{send('stop');closeSheet()});
- box.append(node('p','','SyncNote Music  ·  Android 4.3.17\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
+ box.append(node('p','','SyncNote Music  ·  Android 4.3.18\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
 }
 function applyPrefs(){
  store('prefs',prefs);
@@ -2653,7 +2660,8 @@ function renderLines(){
  doc.rows.forEach((r,i)=>{
   const b=btn('',()=>{
    if(i===hiddenLine){revealed=!revealed;renderLines();paint(true);return}
-   seekLyric(r)
+   stopBrowsing();
+   seek(playbackTime(r.start+doc.adjust+delta),b)
   });b.dataset.index=i;
   if(i===hiddenLine&&!revealed){b.classList.add('cloze');b.textContent='•••  눌러서 확인';frag.append(b);return}
   const part=partOf(r.text);if(part)b.dataset.voice=part;
@@ -2753,7 +2761,7 @@ function nudge(ms,session=lyricSession()){
  if(Math.abs(delta+ms)>3600000)return toast('1시간 이내로 조정해 주세요.');
  if(setEdit(doc.raw,delta+ms))openEditor()
 }
-function paint(force=false){
+function paint(force=false,tapped=null){
  if(mode==='queue'||sheetType==='queue')paintQueueTime();
  if(!id)return;
  if(!seeking){const pct=lengthMs?clamp(time/lengthMs,0,1):0;$('seek').value=Math.round(pct*10000);$('seek').setAttribute('aria-valuetext',short(time));$('seek').style.setProperty('--pct',pct*100+'%');$('miniProgress').style.width=pct*100+'%';const e=short(time),d=remainingLabel(time);if($('elapsed').textContent!==e)$('elapsed').textContent=e;if($('duration').textContent!==d)$('duration').textContent=d}
@@ -2770,7 +2778,8 @@ function paint(force=false){
   extraPlaying=simultaneous;
   active=i;
   $('caption').textContent=!loaded?'가사를 읽고 있습니다…':!doc.rows.length?'가사를 연결해 보세요':label||'♪';
-  $('miniLine').textContent=musicLayout()?song.artist:label||song.artist;
+  const miniText=musicLayout()?song.artist:label||song.artist;
+  if($('miniLine').textContent!==miniText)$('miniLine').textContent=miniText;
   if($('sample'))$('sample').textContent=$('caption').textContent;
   root.classList.toggle('intro',i<0&&doc.rows.length>0&&now<doc.rows[0].start);
   let line=root.children[i];line?.classList.add('active');
@@ -2780,7 +2789,7 @@ function paint(force=false){
   lyricsDepth(i);
   if(sheetType==='edit')markLine();
   if(!hold&&line&&mode==='lyric'&&(view==='player'||splitView())){
-   alignLyrics(line,force);
+   alignLyrics(tapped||line,force&&!tapped,!!tapped);
   }
  }
  showInterlude(now);

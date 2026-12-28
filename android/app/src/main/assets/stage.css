@@ -23,6 +23,7 @@ body:not(.immersive) #player.reading #transport{display:none}
 body:not(.immersive) #player.reading #translate{display:none}
 body:not(.immersive) #player.reading #lines{mask-image:linear-gradient(transparent,#000 8%,#000 52%,transparent 98%);-webkit-mask-image:linear-gradient(transparent,#000 8%,#000 52%,transparent 98%);padding-bottom:78vh}
 #player #lines{overflow-anchor:none}
+#player.lyric #lines button[data-index]:active{transform:none;background:transparent}
 #player #lines button.active small{color:inherit}
 #player #lines button[data-index] small{font-weight:600}
 #player #lines button[data-index] span{white-space:pre-wrap}

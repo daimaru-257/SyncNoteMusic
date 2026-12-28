@@ -35,8 +35,8 @@ function fillWords(now){
  }
  frame(stamp);
 }
-function alignLyrics(line,force){
- cascadeTo(line,force);
+function alignLyrics(line,force,tapped=false){
+ cascadeTo(line,force,tapped);
 }
 function reading(on){
  if(on===focusLyrics())return;
