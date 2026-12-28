@@ -1,0 +1,81 @@
+name: Publish SyncNote Music Android 4.3.17
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-4.3.17.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v4.3.17' && github.run_attempt == 1 && github.event.before == 'ddc670a0b450983feb448234ff3e0a54a7a49725'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v4.3.17
+    steps:
+      - name: Assemble and verify original signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          gh release download android-v4.3.17-rc.1 --repo "$GH_REPO" --dir assets --pattern 'SyncNoteMusic-Android-4.3.17.apk' --pattern 'SyncNoteMusic-Android-4.3.17-source.zip'
+          cat > assets/SyncNoteMusic-Android-4.3.17-guide.md <<'GUIDE'
+          # SyncNote Music Android 4.3.17
+
+          - 앨범 제목과 곡 목록, 하단 탭의 글자를 키웠습니다. 공유와 더보기 버튼 사이를 넓히고 미니 플레이어 아이콘과 배경을 다듬었습니다.
+          - 가사에 발음과 번역이 있어도 각 줄의 높이에 맞춰 위로 부드럽게 이동합니다. 절전 중에는 효과를 줄이고 앱이나 기기에서 애니메이션을 끄면 즉시 전환합니다.
+
+          ### 업데이트 방법
+
+          설정 → 앱 업데이트 → 지금 확인에서 업데이트하거나, 기존 앱을 삭제하지 않고 SyncNoteMusic-Android-4.3.17.apk를 여세요. 중요한 데이터는 먼저 백업해 주세요. 4.3.17 RC 1과 동일한 APK이므로 해당 버전을 사용 중이라면 다시 설치할 필요가 없습니다.
+
+          ### 검사 범위
+
+          PC WebView2에서 기본 회귀 검사 1,295개, 앨범 화면 검사 51개, 가사 전환 검사 36개가 통과했습니다. 하단 탭의 터치 효과가 늦게 시작한 사례가 있었으며 같은 조건에서 두 차례 재검사를 통과했습니다. **이번 버전에서 실기기 관련 158개 항목은 아직 확인하지 않았습니다.**
+
+          Android 8.0 이상 · 버전 코드 81
+
+          ## 설치 파일 확인
+
+          같은 릴리스의 SyncNoteMusic-Android-4.3.17-SHA256.txt에 있는 APK 해시와 내려받은 파일의 SHA-256 값을 비교하세요.
+          GUIDE
+          cat > assets/SyncNoteMusic-Android-4.3.17-SHA256.txt <<'SUMS'
+          674c688c6f93a7dbcfa0486d30fc20b010483bd4144273bb88c436cd25fd36c9  SyncNoteMusic-Android-4.3.17-guide.md
+          50789f600210abe7bdf0286d437c9c17d316086788e1910a45ae9643d9fe0218  SyncNoteMusic-Android-4.3.17-source.zip
+          dc02748fc9d36085da3add67bd7080b8c3e2565f24a50b525fcc41fd7b095cfd  SyncNoteMusic-Android-4.3.17.apk
+          SUMS
+          cd assets
+          sha256sum --check <<'HASHES'
+          674c688c6f93a7dbcfa0486d30fc20b010483bd4144273bb88c436cd25fd36c9  SyncNoteMusic-Android-4.3.17-guide.md
+          50789f600210abe7bdf0286d437c9c17d316086788e1910a45ae9643d9fe0218  SyncNoteMusic-Android-4.3.17-source.zip
+          dc02748fc9d36085da3add67bd7080b8c3e2565f24a50b525fcc41fd7b095cfd  SyncNoteMusic-Android-4.3.17.apk
+          75c3340ed591944f6d6250c2d52401a842b6b9c6e0aa0eebdd2c45b8e84f58e3  SyncNoteMusic-Android-4.3.17-SHA256.txt
+          HASHES
+          sha256sum --check SyncNoteMusic-Android-4.3.17-SHA256.txt
+          cd ..
+          cat > notes.md <<'NOTES'
+          **SyncNote Music Android 4.3.17 정식 버전**
+
+          - 앨범 제목과 곡 목록, 하단 탭의 글자를 키웠습니다. 공유와 더보기 버튼 사이를 넓히고 미니 플레이어 아이콘과 배경을 다듬었습니다.
+          - 가사에 발음과 번역이 있어도 각 줄의 높이에 맞춰 위로 부드럽게 이동합니다. 절전 중에는 효과를 줄이고 앱이나 기기에서 애니메이션을 끄면 즉시 전환합니다.
+
+          ### 업데이트 방법
+
+          설정 → 앱 업데이트 → 지금 확인에서 업데이트하거나, 기존 앱을 삭제하지 않고 SyncNoteMusic-Android-4.3.17.apk를 여세요. 중요한 데이터는 먼저 백업해 주세요. 4.3.17 RC 1과 동일한 APK이므로 해당 버전을 사용 중이라면 다시 설치할 필요가 없습니다.
+
+          ### 검사 범위
+
+          PC WebView2에서 기본 회귀 검사 1,295개, 앨범 화면 검사 51개, 가사 전환 검사 36개가 통과했습니다. 하단 탭의 터치 효과가 늦게 시작한 사례가 있었으며 같은 조건에서 두 차례 재검사를 통과했습니다. **이번 버전에서 실기기 관련 158개 항목은 아직 확인하지 않았습니다.**
+
+          Android 8.0 이상 · 버전 코드 81
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android v4.3.17" --notes-file notes.md --draft --latest=false
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and .prerelease==false and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -F prerelease=false -f make_latest=false --jq .html_url
