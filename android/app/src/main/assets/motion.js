@@ -110,9 +110,71 @@ function transitionArt(track){
   coverChanges.push(fade,el.animate([{opacity:.1,transform:'translateX(4%) scale(.95)'},{opacity:1,transform:'none'}],opts));
  }
 }
-let cascade=[],depthNodes=[],lyricPress=null;
+let cascade=[],depthNodes=[],lyricPress=null,lyricWipe=null;
+// Recover after a visibility change even when the native clock is paused
+// and the active row number therefore never changes.
+let lyricAway=false,lyricRestore=0;
+function lyricVisibility(visible){
+ if(!visible){
+  lyricAway=true;cancelAnimationFrame(lyricRestore);lyricRestore=0;
+  stopBrowsing();stopCascade();return;
+ }
+ if(!lyricAway||document.hidden)return;
+ lyricAway=false;
+ lyricRestore=requestAnimationFrame(()=>{
+  lyricRestore=0;lyricZoom=0;applySongStyle();
+  if(mode==='lyric'&&!$('player').hidden&&!hold&&!seeking&&!lyricsTouched)paint(true);
+ });
+}
+let nextBoundaryKey='',boundaryTime=-1;
+function requestLyricBoundary(now){
+ if(!playing||seeking||now<boundaryTime||now-boundaryTime>780)nextBoundaryKey='';
+ boundaryTime=now;
+ if(!window.Android?.cueAt||!playing||seeking||hold||mode!=='lyric'||$('player').hidden||document.hidden||
+    !doc.rows.length||lyricAway)return;
+ const row=doc.rows[activeIndex(doc.rows,now)+1];if(!row)return;
+ const ahead=(row.start-now)/Math.max(.1,speed||1);
+ if(ahead>470||ahead<=0)return;
+ const ms=Math.round(playbackTime(row.start+doc.adjust+delta));
+ const key=id+'@'+ms;
+ if(key!==nextBoundaryKey){nextBoundaryKey=key;Android.cueAt(ms)}
+}
+let pressureUntil=0,pressureFrame=0,pressureTimer=0;
+function lyricBudgetLimited(){return pressureUntil>performance.now()}
+function monitorLyricBudget(){
+ if(pressureFrame||!playing||mode!=='lyric'||document.hidden||$('player').hidden)return;
+ const start=performance.now();
+ let count=0,slow=0,prev=start;
+ function sample(now){
+  pressureFrame=0;
+  if(!playing||mode!=='lyric'||document.hidden||$('player').hidden)return;
+  if(now-prev>62)slow++;
+  prev=now;
+  if(slow>=2){
+   pressureUntil=performance.now()+8000;document.body.classList.add('lyricLight');
+   clearTimeout(pressureTimer);
+   pressureTimer=setTimeout(()=>document.body.classList.remove('lyricLight'),8050);return;
+  }
+  if(++count<12){pressureFrame=requestAnimationFrame(sample);return}
+  if(!lyricBudgetLimited())document.body.classList.remove('lyricLight');
+ }
+ pressureFrame=requestAnimationFrame(sample);
+}
+function highlightRow(line,tapped){
+ if(lyricBudgetLimited()||!line||!lyricSlideEnabled()||backdrop.eco||backdrop.limited||document.body.classList.contains('contrast')||
+    line.matches('.cloze,.timed')||line.querySelector('[data-start]')||!CSS.supports('mask-position','0% 0%'))return;
+ // Word-synced rows retain their author-supplied clock. Untimed words brighten once per line.
+ const reverse=getComputedStyle(line).direction==='rtl';
+ const mask='linear-gradient('+(reverse?'270':'90')+'deg,#000 39%,#0007 59%)';
+ const frame=x=>({maskImage:mask,maskSize:'260% 100%',maskPosition:x+'% 0%',maskRepeat:'no-repeat'});
+ const rate=(prefs.transitions==='fast'?.67:1)/Math.sqrt(Math.max(1,speed||1));
+ lyricWipe=line.animate([frame(reverse?0:100),frame(reverse?100:0)],{
+  duration:Math.round((tapped?310:540)*rate),delay:Math.round((tapped?0:95)*rate),
+  fill:'backwards',easing:'cubic-bezier(.28,.1,.3,1)'});
+ lyricWipe.onfinish=e=>{if(lyricWipe===e.target)lyricWipe=null};
+}
 function stopCascade(){
- cancelReturn();lyricPress?.cancel();lyricPress=null;
+ cancelReturn();lyricWipe?.cancel();lyricWipe=null;lyricPress?.cancel();lyricPress=null;
  for(const a of cascade)a.cancel();
  cascade=[];
 }
@@ -143,7 +205,14 @@ function cascadeTo(line,force,tapped=false){
  const anchor=immersive?bounds.height*.36:listening?bounds.height*.38:
   player.classList.contains('wideLyrics')?bounds.height*.39:
   Math.min(player.clientHeight*.126,bounds.height*.29);
- root.scrollTop=Math.max(0,prev+line.getBoundingClientRect().top-bounds.top-anchor);
+ const target=Math.max(0,prev+line.getBoundingClientRect().top-bounds.top-anchor);
+ // On a saturated renderer, let WebView animate one native scroll instead of
+ // rasterizing a separate moving surface for every visible row.
+ if(!force&&!tapped&&!hold&&!seeking&&lyricBudgetLimited()&&lyricSlideEnabled()&&
+    Math.abs(target-prev)>2&&Math.abs(target-prev)<bounds.height&&root.scrollTo){
+  monitorLyricBudget();root.scrollTo({top:target,behavior:'smooth'});return;
+ }
+ root.scrollTop=target;
  const dy=root.scrollTop-prev;
  if(force||!lyricSlideEnabled()||hold||seeking)return;
  if(tapped){
@@ -152,16 +221,18 @@ function cascadeTo(line,force,tapped=false){
     {duration:prefs.transitions==='fast'?160:280,easing:'ease-out'});
   lyricPress.onfinish=e=>{if(lyricPress===e.target)lyricPress=null}
  }
+ monitorLyricBudget();
+ if(Math.abs(dy)>=2||tapped)highlightRow(line,tapped);
  if(Math.abs(dy)>bounds.height*1.2)return;
  if(Math.abs(dy)<2&&!carry.size)return;
  const index=Number(line.dataset.index),moves=[];
  // Measure the real distance, including pronunciation, translations and line wraps.
  // The lead row moves first. Keep the lag bounded even on a tablet.
- const light=backdrop.eco||backdrop.limited;
+ const light=backdrop.eco||backdrop.limited||lyricBudgetLimited();
  const rate=(prefs.transitions==='fast'?.66:1)/Math.sqrt(Math.max(1,speed||1));
- const duration=Math.round(clamp(241+Math.abs(dy)*.82,285,light?330:400)*rate);
+ const duration=Math.round(clamp(280+Math.abs(dy)*.78,310,light?330:410)*rate);
  backdrop.deferLyricFrame(duration);
- const beat=duration*(light?.04:.057);
+ const beat=duration*(light?.03:.038);
  const separate='translate' in line.style;
  // Walk out from the anchor, stopping at the first row outside both
  // viewports. Read all geometry before starting any compositor work.
@@ -187,7 +258,7 @@ function cascadeTo(line,force,tapped=false){
   if(!carry.size&&light&&item.classList.contains('active')&&!document.body.classList.contains('contrast')){
    from.opacity=.58;to.opacity=1;
   }
-  const anim=item.animate([from,to],{duration,delay,fill:'backwards',easing:carry.size?'cubic-bezier(.21,.52,.25,1)':'cubic-bezier(.28,.28,.22,1)'});
+  const anim=item.animate([from,to],{duration,delay,fill:'backwards',easing:carry.size?'cubic-bezier(.21,.52,.25,1)':'cubic-bezier(.19,.48,.23,1)'});
   cascade.push(anim);
   anim.onfinish=()=>{const n=cascade.indexOf(anim);if(n>=0)cascade.splice(n,1)};
  }
@@ -403,7 +474,7 @@ function glidePlayer(open,start,from=null,velocity=0){
  tween(mini,p=>({opacity:1-p}));
  run.onfinish=run.oncancel=clearGlide;
 }
-window.addEventListener('resize',()=>{if(glideEffects.length)endTravel()});
+window.addEventListener('resize',()=>{if(glideEffects.length||travel.length)endTravel()});
 
 // Use the two real panes while dragging so the text and controls follow the finger.
 function installSheetDrag(){

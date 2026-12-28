@@ -57,7 +57,7 @@ function installLyricScroll(){
   if(['PageUp','PageDown','ArrowUp','ArrowDown','Home','End'].includes(e.key))browse()
  });
  click('follow',followLyrics);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stopBrowsing()})
+ document.addEventListener('visibilitychange',()=>lyricVisibility(!document.hidden))
 }
 
 // Retain only the clicked cover's identity and rectangle, never the old shelf.

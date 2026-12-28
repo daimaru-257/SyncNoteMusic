@@ -255,7 +255,7 @@ body.musicUI:not(.split) #library #shelf .albumHero .group:last-child{display:no
    Neither changes the measured line height or an author's alignment. */
 body:not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index]:not(.cloze){
  transform-origin:left top;
- scale:.959;
+ scale:1;
  transition:color .23s ease-out,opacity .26s ease-out,scale .28s var(--ease,ease-out)
 }
 body:not(.immersive) #player.lyric #lines:not([data-align]) button[data-voice="B"],
@@ -505,22 +505,53 @@ body.musicUI #library[data-surface=home] #shelf .squares .musicTile>.art{border-
  body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #info #heart.on svg{color:#322637}
  body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #info #heart svg{width:19px;height:19px;stroke-width:2.2}
  body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #info #more svg{width:18px;height:18px;stroke-width:4.8}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #transport{height:35cqh;padding-inline:7.8%}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #seek{height:4.4cqh;min-height:30px}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #seek::-webkit-slider-runnable-track{background:linear-gradient(#ffffff83,#ffffff83) left center/var(--pct,0%) 100% no-repeat,#ffffff4d}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #scrub.scrubbing #seek::-webkit-slider-runnable-track{background:linear-gradient(#fff,#fff) left center/var(--pct,0%) 100% no-repeat,#ffffff52}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) .times{font-size:11px;line-height:1.25;font-weight:500;color:#ffffff80;margin-top:-8px}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #quality{font-size:10px;line-height:1.25;padding:2px 7px;background:#ffffff14;color:#ffffffbd}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #controls{top:45%;left:15%;right:15%}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #controls :is(#play,#prev,#next){width:18cqw;height:clamp(48px,8cqh,80px)}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #controls #play svg{width:clamp(43px,12.5cqw,63px);height:clamp(43px,12.5cqw,63px);margin:0;overflow:visible}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #controls #play .play{transform-origin:center;scale:1.11 1;stroke:none}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #controls :is(#prev,#next) svg{width:clamp(38px,11.5cqw,57px);height:clamp(38px,11.5cqw,57px)}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #transport .tools{top:82%;color:#ffffffbf}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) .tools .bubble{fill:currentColor;fill-rule:evenodd;stroke:none}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) .tools svg{filter:none}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #transport{height:35cqh;padding-inline:7.8%}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #seek{height:4.4cqh;min-height:30px}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #seek::-webkit-slider-runnable-track{background:linear-gradient(#ffffff83,#ffffff83) left center/var(--pct,0%) 100% no-repeat,#ffffff4d}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #scrub.scrubbing #seek::-webkit-slider-runnable-track{background:linear-gradient(#fff,#fff) left center/var(--pct,0%) 100% no-repeat,#ffffff52}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) .times{font-size:11px;line-height:1.25;font-weight:500;color:#ffffff80;margin-top:-8px}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #quality{font-size:10px;line-height:1.25;padding:2px 7px;background:#ffffff14;color:#ffffffbd}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #controls{top:45%;left:15%;right:15%}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #controls :is(#play,#prev,#next){width:18cqw;height:clamp(48px,8cqh,80px)}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #controls #play svg{width:clamp(43px,12.5cqw,63px);height:clamp(43px,12.5cqw,63px);margin:0;overflow:visible}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #controls #play .play{transform-origin:center;scale:1.11 1;stroke:none}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #controls :is(#prev,#next) svg{width:clamp(38px,11.5cqw,57px);height:clamp(38px,11.5cqw,57px)}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #transport .tools{top:82%;color:#ffffffbf}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) .tools .bubble{fill:currentColor;fill-rule:evenodd;stroke:none}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) .tools svg{filter:none}
 }
 @media (orientation:portrait) and (max-width:700px) and (min-height:610px) and (max-height:720px){
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) #controls #play svg{height:7cqh;width:7cqh}
- body.musicUI:not(.immersive):not(.split):not(.listening) #player.sleeve:not(.portraitTablet) .times{margin-top:-6px}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) #controls #play svg{height:7cqh;width:7cqh}
+ body.musicUI:not(.immersive):not(.split):not(.listening) #player:is(.sleeve,.lyric:not(.queueMode)):not(.portraitTablet) .times{margin-top:-6px}
 }
+
+/* Keep glyph edges stable as a row moves. Only the active line needs the soft wipe. */
+body.musicUI:not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index]:not(.cloze):not(.active):not(:focus-visible){filter:none!important}
+body.musicUI:not(.contrast):not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index]:not(.cloze):not(.active):not(:focus-visible){
+ opacity:.48;color:#fff;scale:1
+}
+body.musicUI:not(.contrast):not(.immersive) #player.lyric:not(.noDepth) #lines:not(.browsing) button[data-index]:not(.cloze):not(.active):not([data-depth]):not(:focus-visible){opacity:.34}
+
+/* One main-line metric in the regular player, independent of orientation,
+   active state, scrolling or the presence of enhanced LRC word tags. */
+body:not(.immersive):not(.listening) #player.lyric #lines button[data-index]:not(.cloze){
+ font-family:system-ui,sans-serif;font-size:var(--row-size,var(--font));font-weight:800;
+ letter-spacing:var(--row-spacing,-.04em);line-height:1.34;font-optical-sizing:none
+}
+body #player.lyric #lines button[data-index]:not(.cloze){scale:1!important}
+body #player.lyric #lines button[data-index] [data-start]{font-family:inherit;font-weight:inherit;transform:none!important;animation:none!important;text-shadow:none}
+body #player.lyric #lines button[data-index] small[data-layer="1"]{font-weight:600}
+body #player.lyric #lines button[data-index] small[data-layer="2"]{font-weight:500}
+body:not(.immersive):not(.listening) #player.lyric:not(.wideLyrics) #lines:not(.emptyLyrics){
+ padding-top:12.6cqh
+}
+body.lyricLight #player.lyric #lines button[data-index]{transition:none!important;filter:none!important}
+
+/* Isolate the playback glyph when the WebView swaps its SVG. */
+body.musicUI #player.lyric #controls #play{filter:none;will-change:transform}
+/* Keep the time display and playback controls on the same surface when
+   dimming. The transparent glyphs need no separate blur passes over lyrics. */
+body.musicUI #player.lyric #transport{will-change:opacity}
+body.musicUI #player.lyric #controls :is(#prev,#next) svg,
+body.musicUI #player.lyric .tools button:not(.on) svg{filter:none}
+body #backdrop[data-scene="lyric"]{transform-origin:0 0}

@@ -1,0 +1,52 @@
+package com.syncnote.stage419;
+import android.app.*;
+import android.os.*;
+import android.webkit.*;
+import android.view.*;
+import android.util.Log;
+import java.io.*;
+public class Probe extends Activity {
+ WebView view;
+ final String tag="Sync419";
+ int top,bottom;
+ public class Device{
+  @JavascriptInterface public String scenario(){return getIntent().getStringExtra("scenario");}
+  @JavascriptInterface public void rotate(boolean wide){runOnUiThread(()->setRequestedOrientation(wide?0:1));}
+  @JavascriptInterface public int top(){return top;}
+  @JavascriptInterface public int bottom(){return bottom;}
+ }
+ @Override public void onCreate(Bundle b){
+  super.onCreate(b);
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  android.widget.FrameLayout frame=new android.widget.FrameLayout(this);
+  view=new WebView(this);frame.addView(view);
+  if(Build.VERSION.SDK_INT>=30){
+   getWindow().setDecorFitsSystemWindows(false);
+   frame.setOnApplyWindowInsetsListener((v,insets)->{
+    android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+    v.setPadding(i.left,0,i.right,0);top=i.top;bottom=i.bottom;
+    view.evaluateJavascript("window.receive&&window.receive('insets',["+top+","+bottom+"])",null);
+    return WindowInsets.CONSUMED;
+   });
+  }
+  setContentView(frame);view.addJavascriptInterface(new Device(),"Device");
+  view.getSettings().setJavaScriptEnabled(true);
+  view.getSettings().setDomStorageEnabled(true);
+  view.getSettings().setAllowFileAccess(false);
+  view.setWebChromeClient(new WebChromeClient(){
+   public boolean onConsoleMessage(ConsoleMessage m){Log.i(tag,m.message()+" @"+m.lineNumber());return true;}
+  });
+  view.setWebViewClient(new WebViewClient(){
+   public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+    String f=r.getUrl().getLastPathSegment();
+    try{
+     if(!"syncnote.invalid".equals(r.getUrl().getHost())||f==null||!f.matches("[a-zA-Z0-9_.]+"))throw new IOException();
+     return new WebResourceResponse(f.endsWith(".css")?"text/css":f.endsWith(".js")?"application/javascript":f.endsWith(".html")?"text/html":"image/png","UTF-8",getAssets().open(f));
+    }catch(IOException e){return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));}
+   }
+  });
+  view.loadUrl("https://syncnote.invalid/index.html");
+ }
+}
+
+

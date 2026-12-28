@@ -28,7 +28,7 @@ class Preview:Form{
     if(msg=="done"){Environment.ExitCode=0;Close();return;}
     if(msg.StartsWith("snap ")){
      string name=msg.Substring(5);
-     ClientSize=name.StartsWith("tall31")||name=="portrait300"||name=="portrait280"?new Size(814,1300):name.StartsWith("tiny31")||name=="small300"||name=="small290"||name=="small280"||name=="tiny250"||name=="tinyHome260"||name=="smallAlbum260"?new Size(320,568):name=="medium250"?new Size(600,880):name=="portrait250"?new Size(762,1216):name=="narrow250"||name=="wide250"?new Size(1024,720):name.StartsWith("y704")?new Size(1300,814):name=="listenPhone"?new Size(360,730):name=="listenSmall"?new Size(320,568):name=="listenSide"?new Size(780,360):name=="portraitTablet"?new Size(762,1216):name=="tablet220"||name=="tablet210"||name=="tabletMusic"||name=="tabletQueue"||name=="split"?new Size(1280,746):(name=="compact"||name=="shortLyrics"||name=="compact220"||name=="compact210")?new Size(320,568):(name=="landscape"||name=="wideLyrics")?new Size(780,360):new Size(412,860);
+     ClientSize=name=="short419"?new Size(694,320):name=="land419"?new Size(854,394):name=="photo419"?new Size(1280,591):name.StartsWith("tall31")||name=="portrait300"||name=="portrait280"?new Size(814,1300):name.StartsWith("tiny31")||name=="small300"||name=="small290"||name=="small280"||name=="tiny250"||name=="tinyHome260"||name=="smallAlbum260"?new Size(320,568):name=="medium250"?new Size(600,880):name=="portrait250"?new Size(762,1216):name=="narrow250"||name=="wide250"?new Size(1024,720):name.StartsWith("y704")?new Size(1300,814):name=="listenPhone"?new Size(360,730):name=="listenSmall"?new Size(320,568):name=="listenSide"?new Size(780,360):name=="portraitTablet"?new Size(762,1216):name=="tablet220"||name=="tablet210"||name=="tabletMusic"||name=="tabletQueue"||name=="split"?new Size(1280,746):(name=="compact"||name=="shortLyrics"||name=="compact220"||name=="compact210")?new Size(320,568):(name=="landscape"||name=="wideLyrics")?new Size(780,360):new Size(412,860);
      await Task.Delay(430);
      using(var f=File.Create(name+".png"))await w.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
      await w.ExecuteScriptAsync("window.nextScreen()");
@@ -38,3 +38,4 @@ class Preview:Form{
   }catch(Exception ex){Console.Error.WriteLine(ex);Close();}
  }
 }
+

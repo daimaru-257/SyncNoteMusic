@@ -358,7 +358,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
         try{getContentResolver().registerContentObserver(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,true,observer);}catch(Exception ignored){}
         schedule(800);
         if(service!=null){service.listener=this;service.wake();changed(true);}}
-    @Override public void onPause(){Updates.pause(this);visible=false;publishEnvironment();main.removeCallbacks(rescan);getContentResolver().unregisterContentObserver(observer);
+    @Override public void onPause(){Updates.pause(this);visible=false;main.removeCallbacks(lyricBoundary);publishEnvironment();main.removeCallbacks(rescan);getContentResolver().unregisterContentObserver(observer);
         if(service!=null){service.listener=null;service.persist();service.wake();}web.onPause();super.onPause();}
     @Override protected void onStop(){Updates.stop(this);super.onStop();}
     @Override public void onDestroy(){
@@ -420,7 +420,28 @@ public final class MainActivity extends Activity implements Playback.Listener {
             }catch(Exception e){error("보관함을 읽을 수 없습니다.");}
         });
     }
+    // A single additional snapshot at the next lyric boundary eliminates
+    // quantization to the service's 110 ms publish interval. Never seek or
+    // predict the position. The playback service remains the sole clock.
+    private int lyricCueMs;
+    private long lyricDeadline;
+    private String lyricOwner="";
+    private final Runnable lyricBoundary=new Runnable(){
+        @Override public void run(){
+            if(!visible||service==null||!service.ready||!service.want||!lyricOwner.equals(service.id)||SystemClock.uptimeMillis()>lyricDeadline)return;
+            int left=lyricCueMs-service.position();
+            if(left<=0){changed(false);return;}
+            if(left<1250)main.postDelayed(this,Math.max(8,Math.round(left/Math.max(.25f,service.speed))));
+        }
+    };
     final class Bridge{
+        @JavascriptInterface public void cueAt(int position){
+            main.post(()->{
+                if(!visible||service==null||!service.ready||!service.want)return;
+                main.removeCallbacks(lyricBoundary);
+                lyricCueMs=position;lyricOwner=service.id;lyricDeadline=SystemClock.uptimeMillis()+900;lyricBoundary.run();
+            });
+        }
         @JavascriptInterface public String readRecords(){
             try{return UserRecords.get(MainActivity.this).snapshot();}
             catch(Exception failure){Journal.record(MainActivity.this,"read_error");return "";}
@@ -1092,3 +1113,4 @@ public final class MainActivity extends Activity implements Playback.Listener {
         }
     }
 }
+

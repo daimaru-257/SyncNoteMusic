@@ -26,7 +26,7 @@ function albumBackdrop(canvas){
    economy()?(mode==='eco'?'절약':'배터리 부족으로 절약'):'기본';
   return {label,power,eco:economy(),paused:!idleMotion||economy()||!enabled()}
  }
- let timer=0,raf=0,previous=0,deferUntil=0;
+ let timer=0,raf=0,previous=0,deferUntil=0,slowFrames=0,recoverAt=0;
  const clip=(v,max)=>Math.min(max,Math.max(0,v));
  function fallback(hue){
   const pixels=new Float32Array(side*side*3);
@@ -164,28 +164,62 @@ function albumBackdrop(canvas){
  }
  const onScreen=()=>visible&&foreground&&!document.hidden;
  const enabled=()=>mode!=='off'&&!battery&&!reduced.matches;
+ // Move one existing texture on the compositor. Color sampling remains on
+ // its own slower clock, separate from audio, lyric timing and drag transforms.
+ let drift=null,hasLines=false;
+ function syncDrift(){
+  const eligible=hasLines&&scene==='lyric'&&texture&&onScreen()&&enabled()&&!economy()&&
+   !animationsOff&&transitions!=='off'&&!!canvas.animate&&'scale' in canvas.style&&!lyricBudgetLimited();
+  if(!eligible){drift?.cancel();drift=null;return}
+  if(!playing){if(drift&&drift.playState!=='paused')drift.pause();return}
+  if(!drift){
+   // Keep the inset edge and the adjacent library pane fixed.
+   drift=canvas.animate([
+    {scale:'1 1'},
+    {scale:'1.065 1.035'},
+    {scale:'1.035 1.065'},
+    {scale:'1 1'}
+   ],{duration:36000,iterations:Infinity,easing:'linear'});
+  }
+  if(drift.playState==='paused')drift.play();
+  const rate=slow?.35:1;
+  if(drift.playbackRate!==rate)drift.playbackRate=rate;
+ }
  function cancel(){
   clearTimeout(timer);cancelAnimationFrame(raf);timer=raf=previous=0;
   canvas.dataset.moving='false'
  }
  function tick(now){
   raf=0;
-  if(!texture||!onScreen()){cancel();return}
+  if(!texture||!onScreen()){cancel();syncDrift();return}
+  if(scene==='lyric'&&playing&&(!drift||lyricBudgetLimited()))syncDrift();
   // Do not regenerate the animated canvas while the lyric rows are moving.
   // Never postpone artwork changes or background refreshes indefinitely.
   if(scene==='lyric'&&previous&&!from&&enabled()&&now<deferUntil){
    timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(tick)},deferUntil-now);return
   }
+  // Back off the full-screen redraw on consistently late frames. Deliberate
+  // pauses for the lyric animation should not count as missed frames.
+  if(scene==='lyric'&&previous&&enabled()&&!economy()&&now>=recoverAt){
+   if(now-Math.max(previous,deferUntil)>175){
+    if(++slowFrames>=2){recoverAt=now+3200;slowFrames=0;from=null}
+   }else slowFrames=0;
+  }
+  // While presentation is late, keep the current artwork and give the
+  // compositor the frame budget. Resume automatically without changing preferences.
+  if(scene==='lyric'&&previous&&!from&&enabled()&&lyricBudgetLimited()){
+   timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(tick)},850);return;
+  }
   const moving=(playing||ambient&&idleMotion&&!economy())&&enabled();
-  if(previous&&moving)phase+=Math.min(260,now-previous)*(slow?.35:1)*(playing ? .000145 : .000062);
+  if(previous&&moving)phase+=Math.min(drift?360:260,now-previous)*(slow?.35:1)*(playing ? .000145 : .000062);
   previous=now;
   draw(now);
   canvas.dataset.moving=String(moving);
-  if(moving||from)timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(tick)},economy()?320:from?30:playing?80:160);
+  if(moving||from)timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(tick)},scene==="lyric"&&now<recoverAt?740:economy()?320:from?30:playing?(drift?245:80):160);
   else previous=0
  }
  function refresh(){
-  cancel();
+  cancel();syncDrift();
   if(!canFade())from=null;
   canvas.dataset.policy=!enabled()?'off':economy()?'eco':'auto';
   document.body.classList.toggle('economy',economy()||battery);
@@ -225,6 +259,10 @@ function albumBackdrop(canvas){
  if(reduced.addEventListener)reduced.addEventListener('change',changeMotion);else reduced.addListener(changeMotion);
  return {
   artwork,
+  lyrics(present){
+   if(hasLines===present)return;
+   hasLines=present;syncDrift()
+  },
   deferLyricFrame(ms){
    if(scene!=='lyric'||!enabled()||!previous)return;
    deferUntil=Math.min(performance.now()+ms,previous+430)
@@ -232,7 +270,7 @@ function albumBackdrop(canvas){
   scene(value){
    deferUntil=0;
    if(value===scene)return;
-   scene=value;canvas.dataset.scene=value;
+   slowFrames=recoverAt=0;scene=value;canvas.dataset.scene=value;
    from=texture&&canFade()?out.data.slice():null;
    fadeStart=performance.now();refresh();
   },
@@ -262,3 +300,4 @@ function albumBackdrop(canvas){
   get reduceLyrics(){return animationsOff||reduced.matches||!foreground}
  }
 }
+

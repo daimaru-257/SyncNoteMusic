@@ -174,6 +174,39 @@ function switchPane(name){
  view=name;panes();resetControls();
  travelView(open,from,rect||$('mini').getBoundingClientRect(),canvas);
 }
+// Only copy visible text into the outgoing layer. Keep controls and the real
+// scroll container live, with a single focus target and one copy of each ID.
+function outgoingStageText(lyrics){
+ const layer=document.createElement('div');
+ layer.className='stageFade';layer.setAttribute('aria-hidden','true');layer.inert=true;
+ const lines=$('lines'),bounds=lines.getBoundingClientRect(),items=[$('title'),$('artist')];
+ if(lyrics&&bounds.height){
+  // Use hit testing to start near the visible window even for very long songs.
+  let row=null;
+  for(const f of [.3,.5,.7]){
+   row=document.elementFromPoint(bounds.x+bounds.width*.5,bounds.y+bounds.height*f)?.closest('#lines button[data-index]');
+   if(row)break
+  }
+  if(row){
+   while(row.previousElementSibling&&row.getBoundingClientRect().top>bounds.top)row=row.previousElementSibling;
+   for(;row&&row.getBoundingClientRect().top<bounds.bottom;row=row.nextElementSibling)items.push(row)
+  }
+ }
+ for(const el of items){
+  const b=el.getBoundingClientRect();if(!b.width||!b.height)continue;
+  const css=getComputedStyle(el),copy=document.createElement('div');
+  const isRow=el.parentElement===lines;
+  const text=isRow?[...el.childNodes].filter(n=>n.nodeName!=='SMALL').map(n=>n.textContent).join(''):el.textContent;
+  copy.textContent=text;
+  Object.assign(copy.style,{position:'absolute',left:b.x+'px',top:b.y+'px',width:b.width+'px',height:b.height+'px',
+   font:css.font,lineHeight:css.lineHeight,letterSpacing:css.letterSpacing,color:css.color,opacity:css.opacity,
+   textAlign:css.textAlign,padding:css.padding,overflow:'hidden',whiteSpace:css.whiteSpace,textOverflow:'ellipsis',
+   overflowWrap:css.overflowWrap,wordBreak:css.wordBreak});
+  if(isRow)copy.style.clipPath='inset('+Math.max(0,bounds.top-b.top)+'px 0 '+Math.max(0,b.bottom-bounds.bottom)+'px 0)';
+  layer.append(copy);
+ }
+ return layer;
+}
 function switchStage(next){
  endQueueDrag();stopBrowsing();
  abortScrub();stopCascade();
@@ -182,6 +215,10 @@ function switchStage(next){
  // Sample the actual in-flight tile before cancellation, including a rapid reversal.
  const inFlight=travel.find(t=>t.temporary&&t.el.classList.contains('flight'))?.el;
  const source=animate?(inFlight||visibleArt()).getBoundingClientRect():null;
+ const morph=animate&&musicLayout()&&!listening&&!splitView()&&!prefs.stillCover&&
+  ((previous==='cover'&&next==='lyric')||(previous==='lyric'&&next==='cover'));
+ const oldControls=morph?$('transport').getBoundingClientRect():null;
+ const outgoing=morph&&!inFlight?outgoingStageText(previous==='lyric'):null;
  if(previous!==next)endTravel();
  cancelAnimationFrame(fillFrame);
  mode=next;
@@ -199,7 +236,31 @@ function switchStage(next){
  $('queue').setAttribute('aria-label',list?'대기열 닫기':'대기열');
  hold=0;panes();backdrop.scene(next);resetControls();
  if(list)drawQueue();
- if(animate){
+ if(morph){
+  const factor=prefs.transitions==='fast'?.65:1;
+  const ms=Math.round((inFlight?270:350)*factor);
+  // The tablet switches between a centered player and a two-column rail.
+  // Follow that change without dragging a stationary phone toolbar.
+  const nextControls=$('transport').getBoundingClientRect();
+  if(oldControls.width&&nextControls.width){
+   const dx=oldControls.x-nextControls.x+(oldControls.width-nextControls.width)/2,dy=oldControls.y-nextControls.y;
+   if(Math.abs(dx)+Math.abs(dy)>2)animateStage($('transport'),[{translate:dx+'px '+dy+'px'},{translate:'0 0'}],ms,false,{duration:ms,easing:motionEase});
+  }
+  const fade={duration:ms,easing:'linear'};
+  if(outgoing){
+   document.body.append(outgoing);
+   animateStage(outgoing,[{opacity:1},{opacity:0}],ms,true,{duration:Math.round(145*factor),easing:'ease-out'});
+  }
+  // Move the sleeve itself. The text fades independently and transport stays still.
+  artFlight(source,visibleArt(),ms,{duration:ms,easing:'cubic-bezier(.21,.72,.23,1)'});
+  const incoming=[{opacity:0},{opacity:.03,offset:.21},{opacity:.8,offset:.68},{opacity:1}];
+  for(const el of [$('nowInfo'),$('heart'),$('more')])animateStage(el,incoming,ms,false,fade);
+  if(lyrics){
+   animateStage($('lines'),[{opacity:0},{opacity:.06,offset:.2},{opacity:1}],ms,false,fade);
+   animateStage($('translate'),incoming,ms,false,fade);
+  }
+  if(!$('transport').hidden)animateStage($('scrub'),[{opacity:.82},{opacity:.4,offset:.32},{opacity:1}],ms,false,fade);
+ }else if(animate){
   const panel=cover?$('visual'):list?$('stageQueue'):$('lines');
   const lateral=listening&&!cover&&previous!=='cover';
   const shift=lateral?'translateX('+(list?'5%':'-5%')+')':'translateY(15px)';

@@ -79,7 +79,7 @@ write(ui+'proberecent.js',recent);
 write(ui+'probeearly.js',init+require('./early.cjs')(read('tests/bridge.js')));
 write(ui+'probelandscape.js',init+read('tests/guard/landscape.js').replace("await snap('landscape');","").replace("log('done')","log('DONE')"));
 if(fs.existsSync('tests/guard/ui-extra.js'))write(ui+'probeextra.js',init+read('tests/guard/ui-extra.js'));
-let uiBuild=read('tests/motion428/build.ps1').replace('4.2.8.apk','4.3.18.apk').replaceAll('com.syncnote.motionqa428','com.syncnote.labui410').replace('build/motion-device428','build/labui')
+let uiBuild=read('tests/motion428/build.ps1').replace('4.2.8.apk','4.3.21.apk').replaceAll('com.syncnote.motionqa428','com.syncnote.labui410').replace('build/motion-device428','build/labui')
 .replace(/Copy-Item tests\/motion428\/Probe\.java[\s\S]*?\$z=\[IO.Compression.ZipFile\]/,'Copy-Item "$dir/probe*.js" "$dir/assets"\n$z=[IO.Compression.ZipFile]');
 write(ui+'compile.ps1',uiBuild.replace('android:authorities=', 'android:grantUriPermissions="true" android:authorities='));
 

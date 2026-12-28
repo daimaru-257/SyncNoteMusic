@@ -122,7 +122,19 @@ function miniState(){
 }
 function bindLibrary(){
  for(const input of ['pointerdown','wheel','keydown'])$('library').addEventListener(input,()=>pendingShelf=null,{passive:true,capture:true});
- if(window.ResizeObserver)new ResizeObserver(settleShelf).observe($('shelf'));
+ if(window.ResizeObserver){
+  const shelf=$('shelf'),mini=$('mini');
+  const sizeAlbum=()=>{
+   if(!shelf.clientHeight)return;
+   // Both boxes use the library pane as their origin, independent of shelf scrolling.
+   const bottom=mini.offsetHeight?mini.offsetTop:shelf.offsetTop+shelf.clientHeight;
+   const room=Math.max(0,Math.min(shelf.clientHeight,bottom-shelf.offsetTop));
+   shelf.style.setProperty('--album-room',room+'px');
+  };
+  const sizes=new ResizeObserver(()=>{sizeAlbum();settleShelf()});
+  window.addEventListener('resize',sizeAlbum);
+  sizes.observe(shelf);sizes.observe(mini);sizes.observe($('library'));
+ }
  click('libraryWidth',()=>{
   const pos=snapshotShelf();
   if(splitView())wideLibrary=true;

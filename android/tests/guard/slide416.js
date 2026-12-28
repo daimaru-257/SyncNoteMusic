@@ -9,7 +9,7 @@
   const anchor=y(n-1),before=y(n);sendTime(n*4000+1050);
   const lead=cascade.find(a=>a.effect.target===lines.children[n]);
   const timing=lead?.effect.getTiming(),start=y(n);
-  log('MEASURE '+name+' '+JSON.stringify({anchor,before,start,count:cascade.length,duration:timing?.duration,delay:timing?.delay,active,quiet:quietMotion(),eco:backdrop.eco}));
+  log('MEASURE '+name+' '+JSON.stringify({anchor,before,start,count:cascade.length,duration:timing?.duration,delay:timing?.delay,active,quiet:quietMotion(),eco:backdrop.eco,underLoad:lyricBudgetLimited(),enabled:lyricSlideEnabled(),hidden:document.hidden,hold,seeking}));
   ok(lead&&cascade.length>1&&active===n,name+' real row animations');
   ok(Math.abs(start-before)<2,name+' continuous start');
   ok(cascade[0].effect.getTiming().delay<timing.delay,name+' previous line leads');
@@ -25,6 +25,24 @@
   return timing.duration;
  };
  ok(lines.children[4].querySelectorAll('small').length===2,'three layers');
+ // The two rendering paths require different assertions. First exercise
+ // scroll animation at high load, then exercise full motion deterministically.
+ const measuredBudget=lyricBudgetLimited;
+ lyricBudgetLimited=()=>true;
+ const origin=y(4),initial=y(5);sendTime(21050);
+ ok(!cascade.length&&!lyricWipe&&active===5,'limited mode native scroll');
+ const travel=[];
+ for(let k=0;k<45;k++){
+  await new Promise(r=>requestAnimationFrame(r));travel.push(y(5));
+  if(Math.abs(travel.at(-1)-origin)<2)break;
+ }
+ log('REDUCED '+travel.join(' '));
+ ok(travel.some(v=>v>origin+2&&v<initial-2),'native intermediate frame');
+ ok(Math.abs(y(5)-origin)<2,'native scroll anchor');
+ sendTime(25050);env(false,false,65,false);env();await sleep(420);
+ ok(Math.abs(y(6)-origin)<2&&!hold,'background interrupts native scroll cleanly');
+ lyricBudgetLimited=()=>false;
+ sendTime(18450);paint(true);await sleep(250);
  const base=await move('normal',5);
  env(true);ok(quietMotion()&&$('player').classList.contains('noDepth'),'saver leaves expensive effects off');
  await move('power',6);
@@ -40,7 +58,10 @@
  sendTime(13100);env(false,false,66,false);ok(!cascade.length,'background cancel');
  env();sendTime(17100);hold=Date.now()+5000;stopCascade();const scroll=lines.scrollTop;sendTime(21100);
  ok(!cascade.length&&scroll===lines.scrollTop,'user scrolling wins');stopBrowsing();paint(true);
+ lyricBudgetLimited=measuredBudget;
  loadLyrics(source,0);await sleep(150);seek(17250);fillWords(17250);
  ok(lines.children[4].querySelector('.singing')?.style.getPropertyValue('--fill')==='25.00%','word sync independent');
 }
+
+
 

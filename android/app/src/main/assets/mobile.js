@@ -1809,9 +1809,25 @@ function styleForSong(){
   if(setEntry(lyricStyles,'lyricStyles',id,v.size||v.align!=='auto'?v:null)){applySongStyle();closeSheet();paint(true)}
  },'save','accent'));
 }
+// WebView scales text without scaling the surrounding CSS layout. Measure
+// it on a neutral probe, without changing zoom or any controls outside the lyrics.
+let lyricZoom=0;
+function measureLyricZoom(){
+ const probe=document.createElement('span');
+ probe.style.cssText='position:fixed;visibility:hidden;pointer-events:none;font-size:100px;line-height:1;contain:strict;width:0;height:0';
+ probe.setAttribute('aria-hidden','true');document.body.append(probe);
+ const zoom=parseFloat(getComputedStyle(probe).fontSize)/100;probe.remove();
+ return Number.isFinite(zoom)&&zoom>0?zoom:1;
+}
 function applySongStyle(){
  const v=lyricStyles[id],root=$('lines');
- root.style.setProperty('--font',(v?.size||prefs.fontsize)+'px');root.dataset.align=v?.align||'auto';
+ const size=v?.size||prefs.fontsize;
+ if(!lyricZoom)lyricZoom=measureLyricZoom();
+ root.style.setProperty('--font',size+'px');
+ // Retain enlarged system text for accessibility. A song-specific size is explicit.
+ root.style.setProperty('--row-size',size/(v?.size?lyricZoom:Math.min(1,lyricZoom))+'px');
+ root.style.setProperty('--row-spacing',(-.04*size)+'px');
+ root.dataset.align=v?.align||'auto';
 }
 let hitsToken=0,hitRequest=null;
 function chooseOccurrence(t,query,results){
@@ -2413,7 +2429,7 @@ function trackMenuForAudit(t){
  action(box,'비슷한 파일명 찾기','search',()=>send('lyricCandidate',{id:t.id}));
 }
 
-let releaseState={current:'4.3.18',busy:'',daily:true,wifi:true};
+let releaseState={current:'4.3.21',busy:'',daily:true,wifi:true};
 const updater=(action,value)=>send('updates',{action,value});
 function updateBanner(data){
  releaseState=data;
@@ -2534,7 +2550,7 @@ function settings(){
  if(tracks.some(t=>!isDemo(t)))action(box,showDemos?'내 보관함 열기':'데모 보관함 열기','note',()=>switchLibrary(!showDemos));
  action(box,'음악 추가','add',addMenu);
  action(box,'재생 종료 및 알림 닫기','close',()=>{send('stop');closeSheet()});
- box.append(node('p','','SyncNote Music  ·  Android 4.3.18\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
+ box.append(node('p','','SyncNote Music  ·  Android 4.3.21\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
 }
 function applyPrefs(){
  store('prefs',prefs);
@@ -2653,6 +2669,7 @@ function renderLines(){
  const reading=twoLineReading();
  $('translate').setAttribute('aria-pressed',!!(layerPrefs().mask&6)&&doc.rows.some(r=>r.text.includes('||')));
  root.classList.toggle('emptyLyrics',!doc.rows.length);
+ backdrop.lyrics(!!doc.rows.length);
  if(!doc.rows.length){
   root.append(btn('가사 파일 연결',()=>pickLyrics(song),'add'),btn('가사 직접 입력',rawEditor,'pen'));return;
  }
@@ -2764,7 +2781,15 @@ function nudge(ms,session=lyricSession()){
 function paint(force=false,tapped=null){
  if(mode==='queue'||sheetType==='queue')paintQueueTime();
  if(!id)return;
- if(!seeking){const pct=lengthMs?clamp(time/lengthMs,0,1):0;$('seek').value=Math.round(pct*10000);$('seek').setAttribute('aria-valuetext',short(time));$('seek').style.setProperty('--pct',pct*100+'%');$('miniProgress').style.width=pct*100+'%';const e=short(time),d=remainingLabel(time);if($('elapsed').textContent!==e)$('elapsed').textContent=e;if($('duration').textContent!==d)$('duration').textContent=d}
+ if(!seeking){const pct=lengthMs?clamp(time/lengthMs,0,1):0;const e=short(time),d=remainingLabel(time);
+  const seekBar=$('seek'),nextValue=String(Math.round(pct*10000));
+  const light=lyricBudgetLimited()&&mode==='lyric'&&!$('player').hidden;
+  if(force||!light||$('elapsed').textContent!==e||!playing){
+   if(seekBar.value!==nextValue)seekBar.value=nextValue;
+   if(seekBar.getAttribute('aria-valuetext')!==e)seekBar.setAttribute('aria-valuetext',e);
+   seekBar.style.setProperty('--pct',pct*100+'%');$('miniProgress').style.width=pct*100+'%';
+  }
+  if($('elapsed').textContent!==e)$('elapsed').textContent=e;if($('duration').textContent!==d)$('duration').textContent=d}
  const now=sourceTime(displayTime(time));
  const simultaneous=paintsAt(doc,now),i=simultaneous.pop()??-1;
  const current=doc.rows[i],root=$('lines');
@@ -2792,6 +2817,7 @@ function paint(force=false,tapped=null){
    alignLyrics(tapped||line,force&&!tapped,!!tapped);
   }
  }
+ requestLyricBoundary(now);
  showInterlude(now);
  if(active>=0&&mode==='lyric'&&!$('player').hidden&&!document.hidden)fillWords(now);else cancelAnimationFrame(fillFrame);
  if(sheetType==='review')paintReview();
@@ -3119,6 +3145,7 @@ function state(s){
  repeat=s.repeat;speed=s.speed;loopA=s.a;loopB=s.b;timerLeft=s.timer;
  $('miniLoop').classList.toggle('on',loopA>=0);$('miniLoop').setAttribute('aria-pressed',loopA>=0);
  const toggleChange=playing!==s.playing;playing=s.playing;backdrop.playback(playing);
+ if(toggleChange&&playing&&mode==='lyric')monitorLyricBudget();
  if(toggleChange&&releaseState.ready)updateBanner(releaseState);
  const newStats=s.statsRevision!=null&&statsRevision!==s.statsRevision;
  if(s.statsRevision!=null)statsRevision=s.statsRevision;
@@ -3153,8 +3180,9 @@ function state(s){
   $('shuffle').classList.toggle('on',shuffled);miniState();
   $('speed').textContent=Number(speed.toFixed(2))+'×';
  }
- $('loopText').textContent=round?(round+' / '+(s.limit||'∞')+'회'+(s.waiting?' · '+(round===1?'시작 ':'휴식 ')+Math.ceil(s.waiting/1000)+'초':'')):sleepAfter?'곡 종료 후 정지':loopA>=0?'A '+loopTime(loopA)+'  –  B '+loopTime(loopB):timerLeft?'취침 '+Math.ceil(timerLeft/60000)+'분':'';
- $('quality').hidden=!!$('loopText').textContent;formatBadge(song);
+ const loopLabel=round?(round+' / '+(s.limit||'∞')+'회'+(s.waiting?' · '+(round===1?'시작 ':'휴식 ')+Math.ceil(s.waiting/1000)+'초':'')):sleepAfter?'곡 종료 후 정지':loopA>=0?'A '+loopTime(loopA)+'  –  B '+loopTime(loopB):timerLeft?'취침 '+Math.ceil(timerLeft/60000)+'분':'';
+ if($('loopText').textContent!==loopLabel)$('loopText').textContent=loopLabel;
+ if($('quality').hidden!==!!loopLabel)$('quality').hidden=!!loopLabel;formatBadge(song);
  paint(changed||routeChange||transportChange);
 }
 window.receive=(type,msg)=>{
@@ -3165,7 +3193,7 @@ window.receive=(type,msg)=>{
  }
  if(type==='facts'){showFacts(msg);return}
  if(type==='albumDates'){receiveDates(msg);return}
- if(type==='environment'){if(typeof msg.night==='boolean'){const changed=androidNight!==msg.night;androidNight=msg.night;paintAppearance();if(changed)updateSystemBars()}if(!msg.visible)savePlace();backdrop.environment(msg);syncMotion(!msg.visible);layoutPlayer();if(!msg.visible)cancelAnimationFrame(fillFrame);return}
+ if(type==='environment'){lyricVisibility(msg.visible);if(typeof msg.night==='boolean'){const changed=androidNight!==msg.night;androidNight=msg.night;paintAppearance();if(changed)updateSystemBars()}if(!msg.visible)savePlace();backdrop.environment(msg);syncMotion(!msg.visible);layoutPlayer();if(!msg.visible)cancelAnimationFrame(fillFrame);return}
  if(type==='insets'){
   const style=document.documentElement.style;
   style.setProperty('--safe-top',msg[0]/devicePixelRatio+'px');

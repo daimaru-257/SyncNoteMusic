@@ -1,0 +1,52 @@
+public static final class Files420 extends android.content.ContentProvider {
+ public boolean onCreate(){return true;}
+ public String getType(Uri u){return u.getPath().endsWith(".flac")?"audio/flac":"text/plain";}
+ public android.database.Cursor query(Uri u,String[] p,String s,String[] a,String o){return null;}
+ public Uri insert(Uri u,ContentValues v){return null;}
+ public int update(Uri u,ContentValues v,String s,String[] a){return 0;}
+ public int delete(Uri u,String s,String[] a){return 0;}
+ public ParcelFileDescriptor openFile(Uri u,String mode)throws FileNotFoundException{
+  String n=u.getLastPathSegment();
+  if(!"r".equals(mode)||n==null||!n.matches("(04|09)[.](flac|lrc)"))throw new FileNotFoundException();
+  return ParcelFileDescriptor.open(new File(getContext().getExternalFilesDir(null),n),ParcelFileDescriptor.MODE_READ_ONLY);
+ }
+}
+final class Bridge{
+ private long startNs;
+ private int drawn,over,late;
+ private final android.view.Window.OnFrameMetricsAvailableListener stats=(w,f,missing)->{
+   if(startNs==0)return;
+   int dur=android.view.FrameMetrics.TOTAL_DURATION;
+   long ts=f.getMetric(android.view.FrameMetrics.INTENDED_VSYNC_TIMESTAMP);
+   long ns=f.getMetric(dur);
+   drawn++;
+   if(ns>16000000L)over++;
+   if(ns>f.getMetric(android.view.FrameMetrics.DEADLINE))late++;
+   if(ns>16000000L) report("FRAME "+(ts-startNs)/1000000+" total="+ns/1000000+" draw="+f.getMetric(4)/1000000+" sync="+f.getMetric(5)/1000000+" issue="+f.getMetric(6)/1000000+" swap="+f.getMetric(7)/1000000+" gpu="+f.getMetric(12)/1000000+" budget="+f.getMetric(13)/1000000);
+ };
+ @JavascriptInterface public void watch421(boolean on){
+  runOnUiThread(()->{
+   if(on){
+    drawn=over=late=0;startNs=System.nanoTime();getWindow().addOnFrameMetricsAvailableListener(stats,main);
+   }else{getWindow().removeOnFrameMetricsAvailableListener(stats);startNs=0;report("COUNT "+drawn+" >16="+over+" jank="+late);}
+  });
+ }
+ @JavascriptInterface public String trial(){getExternalFilesDir(null);return getIntent().getStringExtra("trial");}
+ @JavascriptInterface public void report(String s){android.util.Log.i("File420",s);}
+ @JavascriptInterface public int clock420(){return service.position();}
+ @JavascriptInterface public boolean ready420(){return service!=null&&service.ready;}
+ @JavascriptInterface public void orient420(boolean wide){runOnUiThread(()->setRequestedOrientation(wide?0:1));}
+ @JavascriptInterface public void import420(){
+  Catalog.WORK.execute(()->{
+   try{
+    for(String n:new String[]{"04","09"}){
+     String prefix="content://com.syncnote.filetest420.files/"+n;
+     String key=library.add(Uri.parse(prefix+".flac"),n+".flac",Uri.parse(prefix+".lrc"));
+     if(!library.lyric(key).isFile())throw new IOException("no lyrics");
+     report("IMPORT "+n+" length="+library.songs.get(key).duration+" lrc="+library.lyric(key).length());
+    }
+    library.save();publishList("",false);
+   }catch(Exception e){report("FAIL import "+e);}
+  });
+ }
+

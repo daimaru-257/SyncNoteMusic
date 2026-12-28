@@ -160,3 +160,20 @@ body.musicUI:not(.split) #library #shelf .albumLine .track small{display:block;f
 body.musicUI:not(.split) #library #shelf .albumLine .trackMore{width:44px;min-width:44px;min-height:48px;padding:0;color:var(--muted)}
 body.musicUI:not(.split) #library #shelf .trackMore svg{width:19px;height:19px;stroke-width:4.8}
 .songBadge .runtime{display:block;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Allow for the actual top bar, player and OS insets rather than sizing by width alone. */
+@container (min-width:570px){
+ body.musicUI:not(.split) #library #shelf .albumHero{
+  grid-template-columns:min(35%,320px,max(110px,calc(var(--album-room,100vh) - 26px))) minmax(0,1fr);
+ }
+ @media (orientation:landscape) and (max-height:500px){
+  body.musicUI:not(.split) #library #shelf .albumHero{
+   padding-block:6px 16px;column-gap:clamp(18px,3.8cqw,36px);
+   grid-template-rows:1fr auto auto 1fr;row-gap:0
+  }
+  body.musicUI:not(.split) #library #shelf .albumHero h2{font-size:clamp(16px,4.7vh,21px);line-height:1.18}
+  body.musicUI:not(.split) #library #shelf .albumHero .artistLink{min-height:24px;font-size:clamp(15px,4.3vh,19px)}
+  body.musicUI:not(.split) #library #shelf .albumHero .albumTags{min-height:22px;padding-block:2px}
+  body.musicUI:not(.split) #library #shelf .albumHero .recordActions{margin-top:6px}
+ }
+}
