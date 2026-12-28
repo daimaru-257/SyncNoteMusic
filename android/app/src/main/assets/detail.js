@@ -53,7 +53,7 @@ function recordHeader(hero,ref,items){
  if(!tags.childNodes.length)tags.textContent='크레딧과 음질';
  tags.setAttribute('aria-label',[...meta,format,'대표 곡 크레딧과 음질'].filter(Boolean).join(', '));
  const add=iconBtn('add','앨범을 플레이리스트에 추가',()=>collectionList(orderedAlbum(detailTracks(ref,'album'),ref)));
- mix.replaceChildren(svg('shuffle'));mix.setAttribute('aria-label','임의 재생');
+ mix.replaceChildren(svg('shuffle','albumMix'));mix.setAttribute('aria-label','임의 재생');
  actions.replaceChildren(mix,play,add);actions.classList.add('recordActions')
 }
 function editionBase(title){

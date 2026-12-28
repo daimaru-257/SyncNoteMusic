@@ -9,13 +9,17 @@ function revealPane(el){
  if(quietMotion()||document.hidden)return;
  el._reveal=el.animate([{opacity:.55,transform:'translateY(7px)'},{opacity:1,transform:'none'}],motionTiming(205));
 }
+// A battery-only restriction can still afford a short, compositor-only scroll.
+function lyricSlideEnabled(){
+ return prefs.transitions!=='off'&&!backdrop.reduceLyrics&&!!Element.prototype.animate&&!document.hidden;
+}
 function syncMotion(hidden=false){
  const body=document.body;
  body.dataset.speed=quietMotion()?'off':prefs.transitions||'normal';
  body.style.setProperty('--motion',motionTiming(260).duration+'ms');
  body.style.setProperty('--ease',motionEase);
  if(quietMotion()||hidden){
-  resetPlaybackFeedback();endTravel();endAlbumFlight();endQueueDrag();stopCascade();resetMenuMotion();$('musicNav').clearPress?.();
+  resetPlaybackFeedback();endTravel();endAlbumFlight();endQueueDrag();if(hidden||!lyricSlideEnabled())stopCascade();resetMenuMotion();$('musicNav').clearPress?.();
   for(const el of [$('shelf'),$('content'),$('transport')])el.getAnimations?.().forEach(a=>a.cancel());
   for(const a of coverChanges)a.cancel();
   coverChanges=[];document.querySelectorAll('.retiringArt').forEach(el=>el.remove());
@@ -34,7 +38,7 @@ document.addEventListener('click',e=>{
 function refreshMotionStatus(){
  const el=$('motionStatus');if(!el)return;
  const s=backdrop.status();
- el.textContent=[s.power,'배경 '+s.label,backdrop.limited?'화면 전환 효과 꺼짐':s.paused?'정지 중 효과 없음':''].filter(Boolean).join('   ·   ');
+ el.textContent=[s.power,'배경 '+s.label,backdrop.limited?(lyricSlideEnabled()?'가사만 가볍게 이동':'화면 전환 효과 꺼짐'):s.paused?'정지 중 효과 없음':''].filter(Boolean).join('   ·   ');
 }
 function motionPanel(){
  const box=sheet('움직임과 터치','motion');
@@ -141,18 +145,35 @@ function cascadeTo(line,force){
   Math.min(player.clientHeight*.126,bounds.height*.29);
  root.scrollTop=Math.max(0,prev+line.getBoundingClientRect().top-bounds.top-anchor);
  const dy=root.scrollTop-prev;
- if(force||Math.abs(dy)<2||Math.abs(dy)>bounds.height*1.2||quietMotion()||backdrop.eco||document.hidden)return;
- const index=Number(line.dataset.index),timing=motionTiming(380),moves=[];
+ if(force||Math.abs(dy)>bounds.height*1.2||!lyricSlideEnabled()||hold||seeking)return;
+ if(Math.abs(dy)<2&&!carry.size)return;
+ const index=Number(line.dataset.index),moves=[];
+ // Measure the real distance, including pronunciation, translations and line wraps.
+ // The lead row moves first. Keep the lag bounded even on a tablet.
+ const light=backdrop.eco||backdrop.limited;
+ const rate=(prefs.transitions==='fast'?.66:1)/Math.sqrt(Math.max(1,speed||1));
+ const duration=Math.round(clamp(236+Math.abs(dy)*.95,280,light?330:410)*rate);
+ const beat=duration*(light?.04:.057);
+ const separate='translate' in line.style;
  for(let i=Math.max(0,index-10);i<=Math.min(root.childElementCount-1,index+14);i++){
   const item=root.children[i],rect=item.getBoundingClientRect();
   const shift=carry.has(item)?carry.get(item)-rect.top:dy;
   if(Math.min(rect.top,rect.top+shift)>bounds.bottom||Math.max(rect.bottom,rect.bottom+shift)<bounds.top)continue;
-  moves.push({item,shift,delay:clamp(1+(i-index)*Math.sign(dy),0,6)*timing.duration/13});
+  if(Math.abs(shift)<.5)continue;
+  const delay=clamp(1+(i-index)*Math.sign(dy),0,5)*beat;
+  moves.push({item,shift,delay});
  }
  for(const {item,shift,delay} of moves){
-  const anim=item.animate([{transform:'translateY('+shift+'px)'},{transform:'translateY(0)'}],
-   {...timing,delay,fill:'backwards',easing:'cubic-bezier(.24,.66,.2,1)'});
+  // Individual translate is applied outside the emphasis scale, so a wrapped
+  // row starts at its exact previous position even when it was interrupted.
+  const from=separate?{translate:'0 '+shift+'px'}:{transform:'translateY('+shift+'px)'};
+  const to=separate?{translate:'0 0'}:{transform:'translateY(0)'};
+  if(light&&item.classList.contains('active')&&!document.body.classList.contains('contrast')){
+   from.opacity=.58;to.opacity=1;
+  }
+  const anim=item.animate([from,to],{duration,delay,fill:'backwards',easing:'cubic-bezier(.24,.51,.24,1)'});
   cascade.push(anim);
+  anim.onfinish=()=>{const n=cascade.indexOf(anim);if(n>=0)cascade.splice(n,1)};
  }
 }
 // No vocal detection. Explicit ends and blank timestamps take precedence;

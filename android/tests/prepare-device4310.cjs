@@ -71,5 +71,5 @@ for(const f of fs.readdirSync(base+j).filter(x=>x.endsWith('.java'))){
 const manifest='app/src/main/AndroidManifest.xml';
 fs.writeFileSync(base+manifest,read(manifest).replace('com.syncnote.music',ns).replace('android:label="SyncNote Music"','android:label="SyncNote QA Storage"').replace(/.*(?:permission\.(?:INTERNET|ACCESS_NETWORK_STATE|REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION|RECEIVE_BOOT_COMPLETED)|android.intent.action.VIEW).*\n/g,''));
 fs.writeFileSync(base+a+'mobile.js',read(a+'mobile.js')+'\n'+read('tests/device4310.js'));
-fs.writeFileSync(base+'build.ps1',read('build.ps1').replaceAll("SyncNoteMusic-Android-4.3.15.apk","StorageProbe.apk"));
+fs.writeFileSync(base+'build.ps1',read('build.ps1').replaceAll("SyncNoteMusic-Android-4.3.17.apk","StorageProbe.apk"));
 if(!read(base+manifest).includes('package="'+ns+'"')||!read(base+j+'MainActivity.java').includes('qaHistory'))throw Error('unexpected test configuration');

@@ -7,7 +7,7 @@ function albumBackdrop(canvas){
  // Reuse the sprite decode when quickly cycling through bundled demo art.
  let sprite=null;
  let texture=null,key='',generation=0,from=null,fadeStart=0,phase=0;
- let visible=false,foreground=true,battery=false,ambient=false,mode='auto',playing=false;
+ let animationsOff=false,visible=false,foreground=true,battery=false,ambient=false,mode='auto',playing=false;
  let scene='cover';
  let level=-1,plugged=false,threshold=20,slow=false,idleMotion=true,transitions='normal';
  const low=()=>!plugged&&threshold>0&&level>=0&&level<=threshold;
@@ -222,11 +222,14 @@ function albumBackdrop(canvas){
   },
   environment(value){
    foreground=value.visible;battery=value.saver;
+   // Legacy hosts only reported one bit. Preserve their reduced-motion behavior.
+   animationsOff=value.animationsOff??value.saver;
    if(Number.isFinite(value.level)){level=value.level;plugged=!!value.plugged}
    refresh()
   },
   status,
   get eco(){return economy()},
-  get limited(){return battery||reduced.matches}
+  get limited(){return battery||reduced.matches},
+  get reduceLyrics(){return animationsOff||reduced.matches||!foreground}
  }
 }

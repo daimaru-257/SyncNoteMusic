@@ -1,8 +1,11 @@
 const paths={
+ miniPause:'M4 4Q4 2 6 2H8Q10 2 10 4V20Q10 22 8 22H6Q4 22 4 20ZM14 4Q14 2 16 2H18Q20 2 20 4V20Q20 22 18 22H16Q14 22 14 20Z',
+ miniNext:'M12 11.35V5.9Q12 4.4 13.4 5.15L23 11.1Q24.5 12 23 12.9L13.4 18.85Q12 19.6 12 18.1V12.65L1.9 18.85Q.5 19.6 .5 18.1V5.9Q.5 4.4 1.9 5.15Z',
+ albumMix:'M2.7 7H5C11 7 12.5 17 18 17H21M18 14L21 17L18 20M2.7 17H5Q7.3 17 9 14.6M14.8 9.1Q16.3 7 18 7H21M18 4L21 7L18 10',
  albumBack:'M20.5 12H3.5M11 4.5L3.5 12l7.5 7.5',
  navHome:'M1 10Q1 9 2 8.2L10.6 1Q12 0 13.4 1L22 8.2Q23 9 23 10V21Q23 23 21 23H15V15H9V23H3Q1 23 1 21Z',
  navTiles:'M4 2H8Q11 2 11 5V8Q11 11 8 11H4Q1.5 11 1.5 8V5Q1.5 2 4 2M16 2H20Q22.5 2 22.5 5V8Q22.5 11 20 11H16Q13 11 13 8V5Q13 2 16 2M4 13H8Q11 13 11 16V19Q11 22 8 22H4Q1.5 22 1.5 19V16Q1.5 13 4 13M16 13H20Q22.5 13 22.5 16V19Q22.5 22 20 22H16Q13 22 13 19V16Q13 13 16 13',
- navAir:'M4.4 3a13 13 0 0 0 0 18M19.6 3a13 13 0 0 1 0 18M7 5.7a9 9 0 0 0 0 12.6M17 5.7a9 9 0 0 1 0 12.6M9.4 8.5a5 5 0 0 0 0 7M14.6 8.5a5 5 0 0 1 0 7M12 11v2',
+ navAir:'M4 3.1a12.6 12.6 0 0 0 0 17.8M20 3.1a12.6 12.6 0 0 1 0 17.8M6.6 5.6a9 9 0 0 0 0 12.8M17.4 5.6a9 9 0 0 1 0 12.8M9.2 8.3a5.4 5.4 0 0 0 0 7.4M14.8 8.3a5.4 5.4 0 0 1 0 7.4M12 11.3v1.4M12 11a1 1 0 1 1 0 2a1 1 0 0 1 0-2',
  navLibrary:'M7 1Q7 0 9 0H15Q17 0 17 1ZM5 4Q5 2.3 7 2.3H17Q19 2.3 19 4ZM3 9Q3 5.5 6.5 5.5H17.5Q21 5.5 21 9V20Q21 23.5 17.5 23.5H6.5Q3 23.5 3 20ZM16.5 9L9.5 10.6V17Q6 17 6.8 19.5C7.4 21.4 11 20.2 11 18.1V13L15.2 12V16Q12 16 12.4 18C13 20 16.5 19 16.5 17Z',
  navFind:'M17.6 15.9L23 21.3Q24.4 22.9 22.2 23.5L16 17.5A9 9 0 1 1 17.6 15.9ZM17 10.5A6.6 6.6 0 1 0 3.8 10.5A6.6 6.6 0 1 0 17 10.5Z',
  cycleChoices:'M20 11a8 8 0 1 0-1 5 M20 4v7h-7',
@@ -56,7 +59,7 @@ const paths={
  check:'M4 12l5 5L20 6',trash:'M4 6h16M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7',
  words:'M3 5h18v13H8l-5 4ZM7 10h10M7 14h6',undo:'M8 4L3 9l5 5M3 9h11a6 6 0 010 12H8'
 };
-function svg(name){
+function svg(name,shape=name){
  const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(s.namespaceURI,'path');
- s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',paths[name]);s.append(p);s.classList.add(name);return s;
+ s.setAttribute('viewBox','0 0 24 24');s.setAttribute('aria-hidden','true');p.setAttribute('d',paths[shape]);s.append(p);s.classList.add(name);return s;
 }

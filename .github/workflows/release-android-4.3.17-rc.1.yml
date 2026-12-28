@@ -1,0 +1,71 @@
+name: Publish SyncNote Music Android 4.3.17-rc.1
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-4.3.17-rc.1.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v4.3.17-rc.1' && github.run_attempt == 1 && github.event.before == 'be817cca2d79f7e91405ad82eee5ed728d12dcd6'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v4.3.17-rc.1
+    steps:
+      - name: Assemble and verify original signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          for blob in 46841995d28e3fa4f3007ad6227745cd6437027c; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.17-guide.md"
+          done
+          for blob in 1a35b7eb6569ce2f6b75bf07b35a02cb25d5694b; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.17-source.zip"
+          done
+          for blob in 76cc878521d99bb9fbdd0812148d0ef91e6b41bf 9274e8e081e6e3364b69585a059505410d7d8f7e 970c3931b48cdd7c8f3bae4cdeb8c671c101e95a d8347e44706a634d2d801410f0359cb89b8ab418 536192924ef8e35b8b33bc247cc031f90f040f32 d3fa9bf64f63448e29d04d91c181609192adc578 0a53b964cd87a594d640e6180848b4219e1076dc; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.17.apk"
+          done
+          for blob in 7462e611c3740eb9f9bd2788cb7cff717e05bcf2; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.17-SHA256.txt"
+          done
+          cd assets
+          sha256sum --check <<'HASHES'
+          73debaa5593286b4b60a9337aae7b4f8a7e9fd793e73e2aa5dd2820e1629daf7  SyncNoteMusic-Android-4.3.17-guide.md
+          50789f600210abe7bdf0286d437c9c17d316086788e1910a45ae9643d9fe0218  SyncNoteMusic-Android-4.3.17-source.zip
+          dc02748fc9d36085da3add67bd7080b8c3e2565f24a50b525fcc41fd7b095cfd  SyncNoteMusic-Android-4.3.17.apk
+          adf291a5bb96662232e708bc4e03b4d0930fcf9b676d1ef2fcb282ed408619e5  SyncNoteMusic-Android-4.3.17-SHA256.txt
+          HASHES
+          sha256sum --check SyncNoteMusic-Android-4.3.17-SHA256.txt
+          cd ..
+          cat > notes.md <<'NOTES'
+          **사전 릴리스 · 수동 설치용**
+          정식 자동 업데이트는 4.3.15로 유지합니다. 이번 버전은 실기기 관련 158개 항목의 확인이 남아 있습니다.
+          
+          - 앨범 제목과 곡 목록, 하단 탭의 글자를 키웠습니다. 공유와 더보기 버튼 사이를 넓히고 미니 플레이어 아이콘과 배경을 다듬었습니다.
+          - 다음 가사로 넘어갈 때 원문과 발음, 번역의 높이에 맞춰 줄이 차례로 올라갑니다. 절전 중에도 가볍게 움직이며 앱이나 기기에서 애니메이션을 끄면 바로 전환합니다.
+          - PC WebView2에서 기본 회귀 검사 1,295개, 앨범 화면 검사 51개, 가사 전환 검사 36개가 통과했습니다. 탭 누름 효과가 처음에 늦게 시작한 사례가 있었고 같은 조건으로 두 번 다시 검사했을 때는 모두 통과했습니다.
+          
+          설치를 원하시면 기존 앱을 유지한 채 SyncNoteMusic-Android-4.3.17.apk를 여세요. 중요 데이터는 먼저 백업하세요. 이 버전을 설치하면 버전 코드가 낮은 4.3.15로 바로 되돌리기 어렵습니다.
+          
+          Android 8.0 이상 · 버전 코드 81
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android v4.3.17 RC 1 · 사전 릴리스" --notes-file notes.md --draft --prerelease --latest=false
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and .prerelease==true and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -F prerelease=true -f make_latest=false --jq .html_url

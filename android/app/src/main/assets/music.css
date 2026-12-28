@@ -1,7 +1,7 @@
 /* Music-first navigation. The editor and split view keep their original controls. */
 #musicTop,#musicNav,#localFind{display:none}
-body.musicUI:not(.contrast){--bg:#fff;--ink:#0b0b0c;--muted:#76767b;--line:#00000018;--soft:#efeff1;--coral:#e72c49;--tint:#ffedf0;--selected:#1674cb;--frost:#f6f6f7de;--chip:#e6e6e9}
-body.musicUI.dark:not(.contrast){--bg:#000;--ink:#fff;--muted:#aaaab0;--line:#ffffff24;--soft:#212124;--coral:#ff5a71;--tint:#502027;--selected:#65b2ff;--frost:#242426e3;--chip:#414145}
+body.musicUI:not(.contrast){--bg:#fff;--ink:#0b0b0c;--muted:#76767b;--line:#00000018;--soft:#efeff1;--coral:#e72c49;--tint:#ffedf0;--selected:#1674cb;--frost:#f6f6f7de;--bar-solid:#f6f6f7;--bar-glass:#f6f6f7d1;--chip:#e6e6e9}
+body.musicUI.dark:not(.contrast){--bg:#000;--ink:#fff;--muted:#aaaab0;--line:#ffffff24;--soft:#212124;--coral:#ff5a71;--tint:#502027;--selected:#65b2ff;--frost:#242426e3;--bar-solid:#242426;--bar-glass:#242426d9;--chip:#414145}
 body.musicUI #library{background:var(--bg);--edge:clamp(18px,2.7vw,42px);--g:clamp(14px,1.52vw,24px);max-width:1800px}
 body.musicUI:not(.split) #library>header,body.musicUI:not(.split) #tabs{display:none}
 body.musicUI:not(.split) #musicTop{display:flex;flex:none;align-items:center;justify-content:flex-end;height:77px;gap:10px;padding-inline:var(--edge)}
@@ -244,10 +244,6 @@ body.musicUI #library #shelf .musicTile .listPicture.collage{display:grid;grid-t
 @media(min-width:850px){
  #musicNav button:not(#musicSide):not(#dest-search){padding-inline:21px}
 }
-@media(max-width:375px) and (min-height:551px){
- #musicNav #dest-fresh{flex:1.32}
- #musicNav button:not(#musicSide) span{font-size:10.5px;letter-spacing:-.5px}
-}
 body.musicUI:not(.immersive) #player.lyric #lines:not(.browsing) button[data-index]:not(.active):not(.cloze){opacity:1;color:#ffffff61}
 body.musicUI.contrast #player.lyric #lines:not(.browsing) button[data-index]:not(.active):not(.cloze){color:#ffffffdc}
 body.musicUI:not(.split) #library[data-surface=album] #shelf .detailPin{color:var(--ink)}
@@ -361,12 +357,12 @@ body.musicUI:not(.dark):not(.contrast) #musicNav button.chosen{color:#0089fa}
 #musicNav button[id^=dest-] svg:not(.navAir){fill:currentColor;fill-rule:evenodd;stroke:none}
 #musicNav svg.navAir{stroke-width:2;stroke:currentColor;fill:none;stroke-linecap:round;overflow:visible}
 body.musicUI:not(.split) #library :is(#musicNav,#mini){
- background:var(--card);box-shadow:0 1px 4px #00000004;backdrop-filter:none;-webkit-backdrop-filter:none
+ background:var(--bar-solid,var(--card));box-shadow:0 2px 9px #00000009;backdrop-filter:none;-webkit-backdrop-filter:none
 }
 @supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
  @media not all and (prefers-reduced-transparency:reduce){
   body.musicUI:not(.split,.contrast,.economy) #library :is(#musicNav,#mini){
-   background:var(--frost);backdrop-filter:blur(26px) saturate(1.35);-webkit-backdrop-filter:blur(26px) saturate(1.35)
+   background:var(--bar-glass,var(--card));backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3)
   }
  }
 }
@@ -376,21 +372,26 @@ body.musicUI:not(.split) #library :is(#musicNav,#mini){
 @media(max-width:700px) and (min-height:551px){
  body.musicUI:not(.split) #library #musicNav{width:min(455px,90.2%);bottom:10px;height:62px;gap:0;padding:0 clamp(4px,calc(9vw - 25px),12px)}
  #musicNav button:not(#musicSide){min-height:100%;gap:2px;padding:0}
- #musicNav button:not(#musicSide) span{white-space:nowrap;line-height:1.18;font-size:clamp(10px,2.8vw,11.5px);letter-spacing:-.35px}
+ #musicNav button:not(#musicSide) span{white-space:nowrap;line-height:1.18;font-size:clamp(11.5px,3.3vw,14px);letter-spacing:-.1px}
+ /* Reserve enough room for the longest Korean label and its selected weight. */
+ #musicNav button#dest-fresh{flex:1.14;min-width:min(5.55em,34%);font-size:clamp(11.5px,3.3vw,14px)}
+ #musicNav button#dest-fresh span{font-size:inherit}
+ #musicNav button#dest-home svg{width:25px}
  #musicNav button:not(#musicSide):not(#dest-search) svg,#musicNav #dest-search svg{width:26px;height:26px}
- #musicNav button#dest-radio svg{width:29px}
+ #musicNav button#dest-radio svg{width:28px}
  body.musicUI:not(.split) #library #mini{width:min(455px,90.2%);bottom:80px}
 }
 @media(max-width:700px),(orientation:portrait){
  body.musicUI:not(.split) #library #mini{min-height:48px;height:48px;padding:1px 10px 1px 15px;gap:0}
  body.musicUI:not(.split) #library #mini #miniOpen{order:0;height:44px;min-height:44px;padding:0;margin:0;gap:8px}
  body.musicUI:not(.split) #library #mini .art{width:30px;height:30px;min-width:30px;border-radius:5px}
- body.musicUI:not(.split) #library #mini .desc b{font-size:12px;font-weight:500;line-height:16px}
- body.musicUI:not(.split) #library #mini .desc small{font-size:11px;line-height:14px;margin:0}
+ body.musicUI:not(.split) #library #mini .desc b{font-size:13.5px;font-weight:500;line-height:17px}
+ body.musicUI:not(.split) #library #mini .desc small{font-size:12px;line-height:15px;margin:0}
  body.musicUI:not(.split) #library #mini button:not(#miniOpen,#miniPlay,#miniNext){display:none}
  body.musicUI:not(.split) #library #mini :is(#miniPlay,#miniNext){order:1;min-height:44px;height:44px;width:44px;min-width:44px}
- body.musicUI:not(.split) #library #mini #miniPlay svg{width:23px;height:23px}
- body.musicUI:not(.split) #library #mini #miniNext svg{width:27px;height:27px}
+ body.musicUI:not(.split) #library #mini #miniPlay svg{width:24px;height:24px;margin-left:8px}
+ body.musicUI:not(.split) #library #mini #miniPlay .pause{stroke:none}
+ body.musicUI:not(.split) #library #mini #miniNext svg{width:28px;height:28px;stroke:none}
 }
 
 /* Listening home. Keep these changes local to the root page. */

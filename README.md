@@ -1,6 +1,8 @@
 # SyncNote Music
 
-**Android 4.3.15** · [설치 APK](https://github.com/daimaru-257/SyncNoteMusic/releases/download/android-v4.3.15/SyncNoteMusic-Android-4.3.15.apk) · [릴리스 및 검증용 해시](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/android-v4.3.15) · [Android 소스와 사용 설명서](android/)
+**Android 4.3.15** · [설치 APK](https://github.com/daimaru-257/SyncNoteMusic/releases/download/android-v4.3.15/SyncNoteMusic-Android-4.3.15.apk) · [릴리스 및 검증용 해시](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/android-v4.3.15) · [Android 소스와 사용 설명서](https://github.com/daimaru-257/SyncNoteMusic/tree/android-v4.3.15/android)
+
+[Android 4.3.17 사전 릴리스](https://github.com/daimaru-257/SyncNoteMusic/releases/tag/android-v4.3.17-rc.1) · 수동 설치 전용 · 실기기 검증 진행 전
 
 Android 8.0 이상에서 기기에 저장한 음악을 재생하고 싱크 가사를 편집할 수 있습니다. 기존 Android 사용자는 앱을 지우지 않고 APK를 열어 업데이트하세요.
 

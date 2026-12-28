@@ -20,9 +20,10 @@ public final class MainActivity extends Activity implements Playback.Listener {
     private boolean plugged;
     private void publishEnvironment(){
         PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);
-        boolean saver=pm.isPowerSaveMode()||!android.animation.ValueAnimator.areAnimatorsEnabled();
+        boolean animationsOff=!android.animation.ValueAnimator.areAnimatorsEnabled();
+        boolean saver=pm.isPowerSaveMode()||animationsOff;
         if(service!=null)service.lowPower=saver;
-        try{send("environment",new JSONObject().put("visible",visible).put("saver",saver)
+        try{send("environment",new JSONObject().put("visible",visible).put("saver",saver).put("animationsOff",animationsOff)
                 .put("night",(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES)
                 .put("level",chargeLevel).put("plugged",plugged));}
         catch(JSONException ignored){}

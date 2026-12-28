@@ -10,12 +10,12 @@ function iconBtn(icon,label,fn){const b=btn('',fn,icon);b.setAttribute('aria-lab
 function icon(el,name,alt){
  if(el.dataset.icon!==name){
   const before=el.dataset.icon;
-  el.replaceChildren(svg(name));el.dataset.icon=name;
+  el.replaceChildren(svg(name,el.id==='miniPlay'&&name==='pause'?'miniPause':name));el.dataset.icon=name;
   if(before&&el.matches('#play,#miniPlay'))animatePlaybackIcon(el,name);
  }
  if(alt)el.setAttribute('aria-label',alt);
 }
-for(const b of document.querySelectorAll('[data-i]'))b.prepend(svg(b.dataset.i));
+for(const b of document.querySelectorAll('[data-i]'))b.prepend(svg(b.dataset.i,b.id==='miniNext'?'miniNext':b.dataset.i));
 const short=t=>Math.floor(t/60000)+':'+pad(Math.floor(t/1000)%60);
 const loopTime=ms=>short(ms)+'.'+String(Math.floor(ms)%1000).padStart(3,'0');
 const pref=(key,base)=>{try{return JSON.parse(recordValue(key))??base}catch{return base}};
@@ -2406,7 +2406,7 @@ function trackMenuForAudit(t){
  action(box,'비슷한 파일명 찾기','search',()=>send('lyricCandidate',{id:t.id}));
 }
 
-let releaseState={current:'4.3.15',busy:'',daily:true,wifi:true};
+let releaseState={current:'4.3.17',busy:'',daily:true,wifi:true};
 const updater=(action,value)=>send('updates',{action,value});
 function updateBanner(data){
  releaseState=data;
@@ -2527,7 +2527,7 @@ function settings(){
  if(tracks.some(t=>!isDemo(t)))action(box,showDemos?'내 보관함 열기':'데모 보관함 열기','note',()=>switchLibrary(!showDemos));
  action(box,'음악 추가','add',addMenu);
  action(box,'재생 종료 및 알림 닫기','close',()=>{send('stop');closeSheet()});
- box.append(node('p','','SyncNote Music  ·  Android 4.3.15\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
+ box.append(node('p','','SyncNote Music  ·  Android 4.3.17\n기기에서 선택한 파일을 재생합니다. 앱을 삭제하면 앱 안의 편집본과 목록이 사라지므로 필요한 가사는 LRC로 저장하세요.'));
 }
 function applyPrefs(){
  store('prefs',prefs);
