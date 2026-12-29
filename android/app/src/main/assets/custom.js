@@ -5,6 +5,7 @@ const pinKeyPattern=/^[a-f0-9]{24}$/;
 function validCustom(p){
  const v=p.layerView,facets=a=>uniqueArray(a,k=>facetKinds.includes(k));
  return (p.lyricAlign===undefined||['auto','left','center','right'].includes(p.lyricAlign))&&
+ ['Flow','Preview','Dock','Undo','Groups','Glass'].every(name=>p['display'+name]===undefined||typeof p['display'+name]==='boolean')&&
  (p.lyricWeight===undefined||[500,700,800].includes(p.lyricWeight))&&
  (p.readColumn===undefined||typeof p.readColumn==='boolean')&&
  (p.density===undefined||['auto','large','compact'].includes(p.density))&&

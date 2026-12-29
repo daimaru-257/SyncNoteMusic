@@ -1,0 +1,80 @@
+name: Publish SyncNote Music Android 4.3.24
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-android-4.3.24.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'daimaru-257/SyncNoteMusic' && github.event.head_commit.message == 'Release SyncNote Music Android v4.3.24' && github.run_attempt == 1 && github.event.before == 'd53fba2c06ef58fa9c0a2d250a17225f24d30e74'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: android-v4.3.24
+    steps:
+      - name: Assemble and verify original signed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir assets
+          for blob in f4865ce04cf11eac6a42e3fe78a1e80c75df8906; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.24-guide.md"
+          done
+          for blob in abd2c0838ba03745e177114bcdcaed27fc359a1a; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.24-source.zip"
+          done
+          for blob in 303f3eff7324adc8cc0a5c8c53af9b6c6f171655 62e8c7621ebb2c53a3349767f6561583975a82e7 2f1a92b7ecde01298fb2650ed39d47771eaaa3b8 94a511cb00dec5b6c6a0dcfd07fe75c3c45c0a44 f09e309aaf175bad0e6c3ab6b08eca2f5f77c5c3 fa4be3c88f5e08b1a4ce72f86046859e38265ff8 ad55f6f276aa8c5773b5c218b64a7d576922da60; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.24.apk"
+          done
+          for blob in b2b785ce060149ae81ae57eb990410d53ebb89e9; do
+            gh api "repos/$GH_REPO/git/blobs/$blob" -H 'Accept: application/vnd.github.raw+json' > part
+            test "$(git hash-object part)" = "$blob"
+            cat part >> "assets/SyncNoteMusic-Android-4.3.24-SHA256.txt"
+          done
+          cd assets
+          sha256sum --check <<'HASHES'
+          b3272ec8ab053bc73ff1d3208a8838068ee0ff635f699b4d51e7dd9cf66e651b  SyncNoteMusic-Android-4.3.24-guide.md
+          ff03d85a59403275c228e2567ba3729e9ab4a5604374f597c0f70bf5387cf528  SyncNoteMusic-Android-4.3.24-source.zip
+          0a752581140f313a9b30092e8db999eb5ee6f3fadebcd70496ab9c708cd4f861  SyncNoteMusic-Android-4.3.24.apk
+          5b58ad1c213230ca75ec426e907066ee0917048a5de692a7eb2872e8631e7300  SyncNoteMusic-Android-4.3.24-SHA256.txt
+          HASHES
+          sha256sum --check SyncNoteMusic-Android-4.3.24-SHA256.txt
+          cd ..
+          cat > notes.md <<'NOTES'
+          **SyncNote Music Android 4.3.24 정식 버전**
+
+          - 가사를 누르면 해당 줄부터 움직입니다. 빠른 가사는 이동 시간을 줄이고, 먼 줄로 이동하면 방향을 짧게 표시합니다. 가사 모양과 미리보기에서 앨범 색상과 실제 가사 폭을 반영하고 곡별 모양을 비교할 수 있습니다.
+          - 하단 탭에서 현재 선택한 항목과 누르고 있는 다른 항목을 색으로 구분합니다. 길게 누르면 도움말을 하나만 표시합니다. 검색 키보드를 열 때 탭이 위로 튀는 문제를 수정했습니다.
+          - 세로 보관함을 아래로 스크롤하면 공간이 충분할 때 재생과 검색을 한 줄로 모읍니다. 위로 올리거나 왼쪽 탭 아이콘을 누르면 다시 펼칩니다. 작은 가로 화면의 앨범 재생 버튼 겹침과 회전 시 설정 초기화를 수정했습니다.
+          - 재생 메뉴를 용도별로 묶고 대기열을 이동하거나 삭제한 직후 6초 동안 같은 화면에서 되돌릴 수 있게 했습니다. 편집 중심 화면에서는 기존 메뉴 순서를 유지합니다.
+          - 설정 → 화면과 조작 → 재생 화면과 탐색에서 새 기능 여섯 가지를 개별 조절할 수 있습니다. 절전과 접근성 설정에 따라 일부 효과는 줄어듭니다.
+
+          ### 업데이트 방법
+
+          기존 앱을 유지한 채 설정 → 앱 업데이트 → 지금 확인을 누르거나 SyncNoteMusic-Android-4.3.24.apk를 열어 업데이트하세요. 업데이트 전 중요한 데이터는 백업해 주세요. 테스트용 SyncNote Lab과는 보관함이 분리됩니다.
+
+          ### 검사 범위
+
+          Y704와 스마트폰 에뮬레이터의 별도 검사 앱에서 실제 FLAC과 LRC 두 쌍을 사용해 설정 검사 각 71건, 세로·가로 가사 전환, A–B 반복, 배속 변경과 탐색을 확인했습니다. 검사 앱의 소리는 꺼져 있어 이번 검증에 청취 평가는 포함되지 않습니다.
+
+          정식 APK에서 추출한 화면의 회귀 검사 1,295건을 통과했습니다. 별도 배포 점검표 305건 중 147건은 자동 검사에 연결되었고 158건은 독립 검증이 남아 있습니다.
+
+          Android 8.0 이상 · 버전 코드 88
+          NOTES
+          gh release create "$TAG" assets/* --target "$GITHUB_SHA" --title "SyncNote Music Android v4.3.24" --notes-file notes.md --draft --latest=false
+          gh api "repos/$GH_REPO/releases?per_page=100" > releases.json
+          release_id=$(jq -er --arg tag "$TAG" '.[] | select(.tag_name==$tag and .draft==true and .prerelease==false and (.assets|length)==4) | .id' releases.json)
+          for file in assets/*; do
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --argjson rid "$release_id" --arg name "$(basename "$file")" --arg digest "$digest" --argjson size "$(stat -c %s "$file")" '.[] | select(.id==$rid) | .assets[] | select(.name==$name and .size==$size and .digest==$digest and .state=="uploaded") | .name' releases.json
+          done
+          gh api --method PATCH "repos/$GH_REPO/releases/$release_id" -F draft=false -F prerelease=false -f make_latest=false --jq .html_url

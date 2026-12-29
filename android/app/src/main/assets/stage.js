@@ -137,7 +137,8 @@ function artFlight(source,dest,ms,timing=motionTiming(ms)){
  document.body.append(tile);
  const start='translate('+(source.x-target.x)+'px,'+(source.y-target.y)+'px) scale('+(source.width/target.width)+','+(source.height/target.height)+')';
  const radius=getComputedStyle(dest).borderTopLeftRadius;
- animateStage(tile,[{transform:start,borderRadius:'6%'},{transform:'none',borderRadius:radius}],ms,true,timing);
+ const initial=dest===$('miniArt')?'4%':'16%';
+ animateStage(tile,[{transform:start,borderRadius:initial},{transform:'none',borderRadius:radius}],ms,true,timing);
  animateStage(dest,[{opacity:0},{opacity:0,offset:.94},{opacity:1}],ms,false,timing);
 }
 function travelView(open,from,rect,canvas){

@@ -13,8 +13,11 @@ import java.util.*;
 
 public final class MainActivity extends Activity implements Playback.Listener {
     private int topInset,bottomInset;
+    private boolean keyboardVisible;
     private void publishInsets(){
-        send("insets",new JSONArray().put(topInset).put(bottomInset));
+        JSONArray values=new JSONArray().put(topInset).put(bottomInset);
+        if(Build.VERSION.SDK_INT>=30)values.put(keyboardVisible);
+        send("insets",values);
     }
     private int chargeLevel=-1;
     private boolean plugged;
@@ -311,6 +314,7 @@ public final class MainActivity extends Activity implements Playback.Listener {
                 // The WebView draws artwork under the status/navigation bars. Keep the keyboard
                 // outside the viewport so that text editors still resize when it appears.
                 boolean keyboard=insets.isVisible(WindowInsets.Type.ime());
+                keyboardVisible=keyboard;
                 v.setPadding(i.left,0,i.right,keyboard?i.bottom:0);
                 topInset=i.top;bottomInset=keyboard?0:i.bottom;
                 publishInsets();return WindowInsets.CONSUMED;

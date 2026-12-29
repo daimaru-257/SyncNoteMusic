@@ -49,47 +49,70 @@ function fadeShelf(){
  if(!musicLayout()||quietMotion()||document.hidden||$('library').hidden)return;
  shelf._reveal=shelf.animate([{opacity:.24},{opacity:1}],motionTiming(180))
 }
-// One clipped layer belongs to the bar, not to any individual hit target.
+// Keep the selected destination independent from each touch. The browser's
+// normal click remains the only event which commits navigation.
 function initNavPress(nav){
- let owner=null;
+ const active=new Map(),fading=new Set();
+ let tip=null,tipOwner=null;
+ const removeTip=()=>{tip?.remove();tip=tipOwner=null};
+ function finish(id,immediate=false){
+  const item=active.get(id);if(!item)return;
+  clearTimeout(item.hold);active.delete(id);
+  if(tipOwner===item)removeTip();
+  const dot=item.dot;
+  if(immediate||quietMotion()||document.hidden){dot.remove();return}
+  if(fading.size>=5){const first=fading.values().next().value;first.remove();fading.delete(first)}
+  fading.add(dot);
+  const fx=dot.animate([{opacity:1},{opacity:0}],{duration:175,fill:'forwards',easing:'ease-out'});
+  fx.oncancel=fx.onfinish=()=>{fading.delete(dot);dot.remove()}
+ }
  function clear(){
-  if(!owner)return;
-  owner.dot.remove();owner=null;
+  for(const id of active.keys())finish(id,true);
+  for(const d of fading)d.remove();fading.clear();removeTip()
  }
- function release(id){
-  if(!owner||owner.id!==id)return;
-  const dot=owner.dot;
-  owner.id=null;
-  if(quietMotion()){clear();return}
-  const fade=dot.animate([{opacity:1},{opacity:0}],{duration:165,fill:'forwards'});
-  fade.onfinish=()=>{if(owner?.dot===dot)clear()}
+ function showTip(item){
+  if(!item.button.isConnected||!item.button.offsetWidth)return;
+  removeTip();tipOwner=item;
+  const b=item.button.getBoundingClientRect();
+  tip=node('div','tabHint',item.button.getAttribute('aria-label'));
+  tip.setAttribute('aria-hidden','true');document.body.append(tip);
+  tip.style.left=clamp(b.left+(b.width-tip.offsetWidth)/2,6,innerWidth-tip.offsetWidth-6)+'px';
+  const bounds=nav.getBoundingClientRect(),m=$('mini').getBoundingClientRect();
+  const edge=m.height&&m.bottom<=bounds.top+2?m.top:bounds.top;
+  tip.style.top=(edge>=tip.offsetHeight+8?edge-tip.offsetHeight-6:bounds.bottom+6)+'px'
  }
- function start(button,id,x,y){
-  clear();
+ function start(button,id){
+  finish(id,true);removeTip();
+  for(const it of active.values())clearTimeout(it.hold);
   const box=nav.getBoundingClientRect(),target=button.getBoundingClientRect();
-  const size=Math.max(box.height*1.50,target.width*1.36);
-  const dot=node('i','navPress');
+  const size=Math.min(box.height*1.5,target.width*1.33);
+  const dot=node('i','navPress'+(button.classList.contains('chosen')?' currentPress':''));
   dot.setAttribute('aria-hidden','true');
-  Object.assign(dot.style,{width:size+'px',height:size+'px',left:(x-box.left-nav.clientLeft-size/2)+'px',top:(y-box.top-nav.clientTop-size/2)+'px'});
-  nav.append(dot);owner={id,dot};
-  if(!quietMotion())dot.animate([{transform:'scale(.24)'},{transform:'scale(1)'}],{duration:200,easing:'cubic-bezier(.14,.75,.27,1)'})
+  Object.assign(dot.style,{width:size+'px',height:size+'px',left:(target.left-box.left-nav.clientLeft+(target.width-size)/2)+'px',top:(target.top-box.top-nav.clientTop+(target.height-size)/2)+'px'});
+  const item={button,dot};active.set(id,item);nav.append(dot);
+  if(!quietMotion())dot.animate([{transform:'scale(.32)'},{transform:'scale(1)'}],{duration:205,easing:'cubic-bezier(.16,.73,.23,1)'});
+  item.hold=setTimeout(()=>{if(active.get(id)===item)showTip(item)},510)
  }
  nav.addEventListener('pointerdown',e=>{
   const b=e.target.closest('button[id^="dest-"]');
-  if(b&&e.isPrimary&&e.button===0)start(b,e.pointerId,e.clientX,e.clientY)
+  if(b&&e.button===0)start(b,e.pointerId)
  });
- for(const event of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(event,e=>release(e.pointerId),true);
+ nav.addEventListener('pointermove',e=>{
+  const item=active.get(e.pointerId);if(!item)return;
+  const b=item.button.getBoundingClientRect();
+  if(e.clientX<b.left-6||e.clientX>b.right+6||e.clientY<b.top-8||e.clientY>b.bottom+8)finish(e.pointerId)
+ });
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(event,e=>finish(e.pointerId,event==='pointercancel'),true);
  nav.addEventListener('keydown',e=>{
-  if(e.repeat||!['Enter',' '].includes(e.key)||!e.target.matches('button[id^="dest-"]'))return;
-  const box=e.target.getBoundingClientRect();
-  start(e.target,e.key,box.left+box.width/2,box.top+box.height/2)
+  if(!e.repeat&&['Enter',' '].includes(e.key)&&e.target.matches('button[id^="dest-"]'))start(e.target,e.key)
  });
- window.addEventListener('keyup',e=>release(e.key));
- nav.addEventListener('focusout',()=>{if(typeof owner?.id==='string')clear()});
+ window.addEventListener('keyup',e=>finish(e.key));
+ nav.addEventListener('focusout',()=>{for(const id of active.keys())if(typeof id==='string')finish(id)});
  for(const event of ['resize','blur'])window.addEventListener(event,clear);
  document.addEventListener('visibilitychange',clear);
  nav.clearPress=clear
 }
+
 function initMiniMenu(){
  const mini=$('miniOpen');
  let held=null,block=false;

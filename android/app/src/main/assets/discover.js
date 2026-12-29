@@ -34,7 +34,7 @@ function moveGroup(keys,selected,current,how){
  }
  return next
 }
-function commitOrder(next){
+function commitOrder(next,notice){
  // A repeated key is a malformed reorder, not two valid registrations.
  if(new Set(next).size!==next.length||next.some(k=>!lookup(k)))return false;
  next=playbackKeys(next,id);
@@ -48,6 +48,10 @@ function commitOrder(next){
   queue=next;send('queue',{queue,linear,shuffled:true})
  }
  if(mode==='queue')drawQueue(true);
+ if(displayEnabled('Undo')){
+  const token=queueHistory.at(-1);
+  queueMicrotask(()=>{if(token===queueHistory.at(-1))offerOrderUndo(notice)})
+ }
  return true
 }
 // A queued registration may have its own linked lyrics. Move that entry.
@@ -76,7 +80,8 @@ function queueInsertion(items,how){
 }
 function moveRecording(t,end=false){
  const move=queueInsertion([t],end?'end':'next');
- return !!move&&commitOrder(move.next)
+ const placed=queue.some(k=>recordingId(k)===recordingId(t.id));
+ return !!move&&commitOrder(move.next,(end?'맨 끝에':'바로 다음에')+(placed?' 옮겼습니다':' 추가했습니다'))
 }
 function enqueueMatches(items,how){
  const move=queueInsertion(items.filter(visibleEntry),how);

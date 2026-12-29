@@ -175,7 +175,7 @@ function rememberQueue(){
  queueHistory.push({queue:queue.slice(),linear:linear.slice(),shuffled});
  if(queueHistory.length>10)queueHistory.shift();
 }
-function undoQueue(){
+function undoQueue(stay=false){
  const old=queueHistory.pop();if(!old)return;
  // Restore the current registration in the recording's original slot.
  const restore=keys=>{
@@ -190,7 +190,12 @@ function undoQueue(){
  shuffled=old.shuffled;
  linear=shuffled?restore(old.linear):queue.slice();
  send('queue',{queue,linear:shuffled?linear:[],shuffled});
- $('shuffle').classList.toggle('on',shuffled);miniState();openQueue();toast('이전 대기열로 되돌렸습니다.');
+ $('shuffle').classList.toggle('on',shuffled);miniState();
+ if(stay===true){
+  if(mode==='queue')drawQueue(true);
+  if(sheetType==='queue')$('queueSearch')?.refreshQueue()
+ }else openQueue();
+ toast('이전 대기열로 되돌렸습니다.');
 }
 function validSet(v){
  return !!v&&typeof v.name==='string'&&v.name.length<=48&&
@@ -1909,7 +1914,7 @@ function sheet(name,type='menu',targets=null,timeline=null){
  const entering=$('shade').hidden;
  if(entering)lastFocus=document.activeElement;
  resetMenuMotion();
- if(!entering&&$('sheetTitle').textContent!==name)revealPane($('content'));
+ if(!entering&&!settingsPath.length&&$('sheetTitle').textContent!==name)revealPane($('content'));
  settingsFrame(type,name);
  $('shade').hidden=false;sheetType=type;$('sheet').dataset.page=type;$('shade').dataset.page=type;resetControls();$('sheetTitle').textContent=name;
  const box=$('content');box.onscroll=null;box.replaceChildren();box.scrollTop=0;$('close').focus({preventScroll:true});
@@ -1995,6 +2000,7 @@ function goTab(i){
  clearTimeout(searchTimer);songFilter='all';resultKind='all';searchListReturn=null;searchCategory=null;tab=i;inside=null;$('query').value='';$('searchbox').hidden=true;renderLibrary();refreshListening();
 }
 function renderLibrary(keep=false,saved=null){
+ expandTabs();
  shelfDirty=catalogDirty=false;
  lazyMusicPage.disconnect();queuePlace();syncTabs();$('bar').querySelector('.homeTools')?.remove();
  const root=$('shelf'),top=saved?.top??(keep?(awayScroll??root.scrollTop):0);
@@ -2305,7 +2311,7 @@ function trackMenu(t){
  if(recordingId(t.id)!==recordingId(id)&&!t.missing){
   for(const [name,end] of [['다음에 재생',false],['대기열에 추가',true]])action(box,name,'list',()=>{
    const changed=moveRecording(t,end);closeSheet();toast(changed?'대기열을 수정했습니다.':'이미 해당 위치에 있습니다.');
-  });
+  }).setAttribute('aria-label',end?'대기열 맨 끝에 추가':name)
  }
  const addTrack=action(box,'플레이리스트에 추가','add',()=>toList(t));
  if(musicLayout()){
@@ -2370,7 +2376,7 @@ function trackMenuForAudit(t){
  action(box,'비슷한 파일명 찾기','search',()=>send('lyricCandidate',{id:t.id}));
 }
 
-let releaseState={current:'4.3.23',busy:'',daily:true,wifi:true};
+let releaseState={current:'4.3.24',busy:'',daily:true,wifi:true};
 const updater=(action,value)=>send('updates',{action,value});
 function updateBanner(data){
  releaseState=data;
@@ -2457,6 +2463,7 @@ function saveSettings(changes){
  Object.assign(prefs,changes);return true
 }
 function applyPrefs(){
+ refreshPresentation();
  store('prefs',prefs);
  document.body.classList.toggle('musicUI',musicLayout());
  $('library').dataset.density=prefs.density||'auto';
@@ -2980,15 +2987,15 @@ function options(){
  quick.append(btn('셔플',()=>{closeSheet();$('shuffle').click()},'shuffle',shuffled?'on':''),
   btn(['반복','전체','한 곡'][repeat],()=>{closeSheet();$('repeat').click()},repeat===2?'one':'repeat',repeat?'on':''),btn(speed+'×',speedPanel));
  if(musicLayout()){
-  action(box,'플레이리스트에 추가…','add',()=>toList(song));
+  action(box,'플레이리스트에 추가…','add',()=>toList(song)).dataset.mainTool='list';
   songTools33(box,song)
  }
- action(box,(musicLayout()?'잠자기 타이머':'취침 타이머')+(sleepAfter?' · 곡 종료 후':timerLeft?' · '+Math.ceil(timerLeft/60000)+'분 남음':''),'clock',musicLayout()?musicSleep:sleepPanel);
+ action(box,(musicLayout()?'잠자기 타이머':'취침 타이머')+(sleepAfter?' · 곡 종료 후':timerLeft?' · '+Math.ceil(timerLeft/60000)+'분 남음':''),'clock',musicLayout()?musicSleep:sleepPanel).dataset.mainTool='timer';
  action(box,'곡별 연습 설정','clock',practice);
  action(box,'구간 반복 · 북마크','repeat',bookmarks);
  songPinButton(box,song);
  action(box,'아티스트로 이동','note',()=>openDetail(song,'artist'));
- action(box,'앨범으로 이동','list',()=>openDetail(song,'album'));
+ action(box,'앨범으로 이동','list',()=>openDetail(song,'album')).dataset.mainTool='album';
  if(!musicLayout())action(box,'플레이리스트에 추가','add',()=>toList(song));
  box.append(node('h3','menuSection','가사와 연습'));
  action(box,'싱크 편집','pen',openEditor);
@@ -3001,7 +3008,7 @@ function options(){
  action(box,'가사 검색','search',lyricFinder);
  action(box,'가사 파일 연결','words',()=>pickLyrics(song));
  box.append(node('h3','menuSection','곡 정보와 설정'));
- action(box,'크레딧과 음질','wave',()=>creditsPanel(song));
+ action(box,'크레딧과 음질','wave',()=>creditsPanel(song)).dataset.mainTool='quality';
  action(box,'곡 정보와 표지','pen',()=>trackInfo(song));
  action(box,'별점과 태그','heart',()=>labelPanel(song));
  action(box,'곡별 음량 보정 · '+(trims[song.id]||0)+' dB','settings',()=>volumePanel(song));
@@ -3011,7 +3018,8 @@ function options(){
  action(box,'출력 기기 싱크','clock',syncDevice);
  if(song.missing||song.temporary)action(box,song.temporary?(song.missing?'읽기 권한 다시 받기':'파일 선택으로 연결 유지'):'음원 파일 다시 연결','locate',()=>reconnect(song));
  action(box,'재생 종료 및 알림 닫기','close',()=>{send('stop');closeSheet()});
- action(box,'설정','settings',settings)
+ action(box,'설정','settings',settings);
+ organizeTools(box)
 }
 let point=-1;
 function bookmarks(){
@@ -3050,6 +3058,7 @@ function state(s){
  repeat=s.repeat;speed=s.speed;loopA=s.a;loopB=s.b;timerLeft=s.timer;
  $('miniLoop').classList.toggle('on',loopA>=0);$('miniLoop').setAttribute('aria-pressed',loopA>=0);
  const toggleChange=playing!==s.playing;playing=s.playing;backdrop.playback(playing);
+ if(loopA>=0)expandTabs();
  if(toggleChange&&playing&&mode==='lyric')monitorLyricBudget();
  if(toggleChange&&releaseState.ready)updateBanner(releaseState);
  const newStats=s.statsRevision!=null&&statsRevision!==s.statsRevision;
@@ -3103,6 +3112,7 @@ window.receive=(type,msg)=>{
  if(type==='albumDates'){receiveDates(msg);return}
  if(type==='environment'){lyricVisibility(msg.visible);if(typeof msg.night==='boolean'){const changed=androidNight!==msg.night;androidNight=msg.night;paintAppearance();if(changed)updateSystemBars()}if(!msg.visible)savePlace();backdrop.environment(msg);syncMotion(!msg.visible);layoutPlayer();if(!msg.visible)cancelAnimationFrame(fillFrame);return}
  if(type==='insets'){
+  updateInputLayout(msg[2]);
   const style=document.documentElement.style;
   style.setProperty('--safe-top',msg[0]/devicePixelRatio+'px');
   style.setProperty('--safe-bottom',msg[1]/devicePixelRatio+'px');
@@ -3351,4 +3361,5 @@ click('coverMode',()=>changeMode('cover'));
 installPlaybackFeedback();installScrub();
 window.addEventListener('resize',()=>{panes();waveView?.paint();$('shelf').onscroll?.();$('content').onscroll?.();if((view==='player'||splitView())&&mode==='lyric')requestAnimationFrame(()=>paint(true))});
 initMusic();bindPersonal();bindLibrary();attachStudio();stageEvents();applyPrefs();changeMode('cover');send('ready');
+
 

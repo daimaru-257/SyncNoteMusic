@@ -151,8 +151,8 @@ function albumBackdrop(canvas){
      let value=color;
      if(scene==='cover'&&texture.accents){
       const [top,base]=texture.accents;
-      const f=clip(.56+v*1.23+.08*Math.sin(3*u+t),1);
-      value=.21*color+.79*(top[k]+(base[k]-top[k])*f)
+      const f=clip(.55+v*1.17+.11*Math.sin(3*u+t)+.05*Math.cos(4*v-1.1*t),1);
+      value=.29*color+.71*(top[k]+(base[k]-top[k])*f)
      }
      dst[p+k]=from?from[p+k]*(1-blend)+value*blend:value
     }
@@ -237,6 +237,9 @@ function albumBackdrop(canvas){
    if(request!==generation)return;
    from=texture&&canFade()?out.data.slice():null;
    fadeStart=performance.now();texture=pixels;tones=palette(pixels);controlPalette(pixels);
+   const dim=t=>'rgb('+Array.from(t,v=>Math.round(19+Math.max(0,Math.min(255,v))*.32)).join(',')+')';
+   document.documentElement.style.setProperty('--sample-a',dim(tones[0]));
+   document.documentElement.style.setProperty('--sample-b',dim(tones[1]));
    canvas.dataset.source=kind;canvas.dataset.track=track.id;
    refresh()
   }

@@ -173,7 +173,7 @@ function highlightRow(line,tapped){
  const frame=x=>({maskImage:mask,maskSize:'260% 100%',maskPosition:x+'% 0%',maskRepeat:'no-repeat'});
  const rate=(prefs.transitions==='fast'?.67:1)/Math.sqrt(Math.max(1,speed||1));
  lyricWipe=line.animate([frame(reverse?0:100),frame(reverse?100:0)],{
-  duration:Math.round((tapped?310:540)*rate),delay:Math.round((tapped?0:95)*rate),
+  duration:Math.round((displayEnabled('Flow')?(tapped?220:375):(tapped?310:540))*rate),delay:Math.round((tapped?0:displayEnabled('Flow')?30:95)*rate),
   fill:'backwards',easing:'cubic-bezier(.28,.1,.3,1)'});
  lyricWipe.onfinish=e=>{if(lyricWipe===e.target)lyricWipe=null};
 }
@@ -227,16 +227,22 @@ function cascadeTo(line,force,tapped=false){
  }
  monitorLyricBudget();
  if(Math.abs(dy)>=2||tapped)highlightRow(line,tapped);
- if(Math.abs(dy)>bounds.height*1.2)return;
+ const distant=Math.abs(dy)>bounds.height*1.2;
+ if(distant&&!displayEnabled('Flow'))return;
+ // A remote seek should hint at direction without flying through off-screen rows.
+ const travelY=distant?Math.sign(dy)*Math.min(56,bounds.height*.16):dy;
  if(Math.abs(dy)<2&&!carry.size)return;
  const index=Number(line.dataset.index),moves=[];
  // Measure the real distance, including pronunciation, translations and line wraps.
  // The lead row moves first. Keep the lag bounded even on a tablet.
  const light=backdrop.eco||backdrop.limited||lyricBudgetLimited();
  const rate=(prefs.transitions==='fast'?.66:1)/Math.sqrt(Math.max(1,speed||1));
- const duration=Math.round(clamp(280+Math.abs(dy)*.78,310,light?330:410)*rate);
+ const flow=displayEnabled('Flow'),gap=doc.rows[index+1]?.start-doc.rows[index]?.start;
+ const ceiling=gap>0?Math.max(80,gap*.72/Math.max(1,speed||1)):Infinity;
+ const duration=flow?Math.round(Math.min(ceiling,(tapped?300:light?310:355)*rate)):
+  Math.round(clamp(280+Math.abs(dy)*.78,310,light?330:410)*rate);
  backdrop.deferLyricFrame(duration);
- const beat=duration*(light?.03:.038);
+ const beat=flow?Math.min(light?9:16,duration*.05):duration*(light?.03:.038);
  const separate='translate' in line.style;
  // Walk out from the anchor, stopping at the first row outside both
  // viewports. Read all geometry before starting any compositor work.
@@ -244,12 +250,12 @@ function cascadeTo(line,force,tapped=false){
  for(const step of [-1,1]){
   for(let i=step<0?index-1:index;i>=0&&i<count;i+=step){
    const item=root.children[i],rect=item.getBoundingClientRect();
-   const shift=carry.has(item)?carry.get(item)-rect.top:dy;
+   const shift=!distant&&carry.has(item)?carry.get(item)-rect.top:travelY;
    if(step>0&&Math.min(rect.top,rect.top+shift)>bounds.bottom||
       step<0&&Math.max(rect.bottom,rect.bottom+shift)<bounds.top)break;
    if(Math.abs(shift)<.5)continue;
    // Never freeze a moving line to reapply the stagger during a rapid cue.
-   const delay=carry.size?0:clamp((tapped?0:1)+(i-index)*Math.sign(dy),0,5)*beat;
+   const delay=carry.size?0:flow?clamp((i-index)*Math.sign(dy),0,2)*beat:clamp((tapped?0:1)+(i-index)*Math.sign(dy),0,5)*beat;
    moves.push({item,shift,delay});
   }
  }
@@ -460,7 +466,7 @@ function glidePlayer(open,start,from=null,velocity=0){
  document.body.classList.add('gliding');
  lib.inert=open;player.inert=!open;
  const speed=clamp(velocity*(open?1:-1),0,2.5);
- const ms=Math.round(clamp(135+Math.sqrt(remaining)*(from?225:194)-speed*51,125,360)*(prefs.transitions==='fast'?.65:1));
+ const ms=Math.round(clamp(135+Math.sqrt(remaining)*(from?255:210)-speed*51,125,390)*(prefs.transitions==='fast'?.65:1));
  const timing={duration:ms,easing:speed>.5?'cubic-bezier(.12,.72,.2,1)':'cubic-bezier(.23,.74,.19,1)'};
  const tween=(el,step)=>{
   const effect=el.animate([step(start),step(goal)],timing);
@@ -643,3 +649,4 @@ function installPlaybackFeedback(){
     {transform:'translateX('+(-dir*1.5)+'px) scale(1.04)',offset:.7},{transform:'none'}],260)
  },true);
 }
+
